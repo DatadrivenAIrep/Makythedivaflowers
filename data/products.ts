@@ -8268,6 +8268,38 @@ export const PRODUCTS: Product[] = [
       },
     },
   },
+  {
+    id: "p-dec-rosary-cross",
+    slug: "rosary-cross",
+    addedAt: "2026-12-02",
+    title: { en: "Rosary Cross", es: "Cruz del Rosario" },
+    category: "sympathy",
+    blurb: {
+      en: "A standing cross of white carnations wrapped in a rosary of red roses, crowned with a white dove.",
+      es: "Una cruz en atril de claveles blancos rodeada por un rosario de rosas rojas y coronada con una paloma blanca.",
+    },
+    description: {
+      en: "A tall standing cross of white carnations and baby's breath, wound from top to foot with a rosary of red roses that ends in a small cross of red roses set with crystals, and crowned with a white feathered dove. The easel is dressed with two large white bows edged in black and gold. A tribute of faith and peace for a funeral, wake, or memorial mass. Because it is made to order, please order at least 24 hours ahead. Made by hand in our shop and delivered to the funeral home, church, or home anywhere on Long Island.",
+      es: "Una cruz alta en atril de claveles blancos y gypsophila, recorrida de arriba abajo por un rosario de rosas rojas que termina en una pequeña cruz de rosas rojas con cristales, y coronada con una paloma blanca de plumas. El atril lleva dos grandes moños blancos con borde negro y dorado. Un homenaje de fe y paz para un funeral, velorio o misa memorial. Como se hace por encargo, ordénala con al menos 24 horas de anticipación. Hecha a mano en nuestra tienda y entregada en la funeraria, iglesia o casa en cualquier punto de Long Island.",
+    },
+    images: [
+      { src: "/products/rosary-cross.jpg", alt: { en: "Standing funeral cross of white carnations with a rosary of red roses and a white dove on an easel", es: "Cruz fúnebre en atril de claveles blancos con un rosario de rosas rojas y una paloma blanca" }, aspect: "4/5" },
+    ],
+    variants: [
+      { id: "standing", label: { en: "Standing cross", es: "Cruz de pie" }, priceCents: 49900 },
+    ],
+    tags: [],
+    occasions: ["sympathy"],
+    colorFamily: ["white", "red"],
+    active: true,
+    seo: {
+      title: { en: "Rosary Cross — White Carnation Funeral Cross with Red Roses | Diva Flowers", es: "Cruz del Rosario — Cruz Fúnebre de Claveles y Rosas Rojas | Diva Flowers" },
+      description: {
+        en: "A standing cross of white carnations wrapped in a rosary of red roses, crowned with a white dove. Delivered to funeral homes across Long Island.",
+        es: "Una cruz en atril de claveles blancos rodeada por un rosario de rosas rojas y coronada con una paloma blanca. Entrega en funerarias de Long Island.",
+      },
+    },
+  },
   // ─── TEST PRODUCT — $1 for end-to-end checkout validation. DELETE AFTER TESTING. ─────
   {
     id: "p-test-1usd",

@@ -31,6 +31,7 @@ export const SYMPATHY_PRODUCT_SLUGS = [
   "garden-halo-wreath",
   "faithful-cross-wreath",
   "crimson-grace-cross",
+  "rosary-cross",
   "cloud-cross",
   "beloved-heart",
   "crimson-heart",
