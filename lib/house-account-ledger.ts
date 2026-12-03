@@ -72,9 +72,19 @@ export function entriesForOrder(orderId: string): LedgerEntry[] {
   return rows.map(rowToEntry);
 }
 
+/** Internal note on the charge "Pasar a cuenta" makes; never shown on a statement. */
+export const MOVED_TO_ACCOUNT_NOTE = "Pasada a cuenta";
+
+/** A charge's note is customer-facing detail (e.g. "2 × Arreglo @ $75") unless it is the internal move note. */
+export function chargeDetail(note: string | null | undefined): string | undefined {
+  return note && note !== MOVED_TO_ACCOUNT_NOTE ? note : undefined;
+}
+
 type InsertInput = {
   accountId: string; kind: EntryKind; amountCents: number; orderId?: string;
   method?: AccountPaymentMethod; stripeSessionId?: string; note?: string; actor: string;
+  /** ISO timestamp; defaults to now. Only a historical backfill passes one. */
+  createdAt?: string;
 };
 
 /** Returns null only when an INSERT OR IGNORE (Stripe session) hit a duplicate. */
@@ -85,7 +95,7 @@ function insertEntry(input: InsertInput): LedgerEntry | null {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
   const res = getDb().prepare(sql).run(
     id, input.accountId, input.kind, input.amountCents, input.orderId ?? null, input.method ?? null,
-    input.stripeSessionId ?? null, input.note ?? null, input.actor, new Date().toISOString(),
+    input.stripeSessionId ?? null, input.note ?? null, input.actor, input.createdAt ?? new Date().toISOString(),
   );
   return res.changes === 0 ? null : getEntry(id);
 }
@@ -142,13 +152,13 @@ function assertNote(note: string | undefined): string {
 }
 
 /** Appends a charge; consumes any credit the account already had (oldest open order first). */
-export function recordCharge(i: { accountId: string; orderId: string; amountCents: number; note?: string; actor: string }): LedgerEntry {
+export function recordCharge(i: { accountId: string; orderId: string; amountCents: number; note?: string; actor: string; createdAt?: string }): LedgerEntry {
   runMigrations();
   assertPositiveInt(i.amountCents);
   assertAccount(i.accountId);
   return tx(() => {
     const balanceBefore = accountBalanceCents(i.accountId);
-    const e = insertEntry({ accountId: i.accountId, kind: "charge", amountCents: i.amountCents, orderId: i.orderId, note: i.note, actor: i.actor })!;
+    const e = insertEntry({ accountId: i.accountId, kind: "charge", amountCents: i.amountCents, orderId: i.orderId, note: i.note, actor: i.actor, createdAt: i.createdAt })!;
     if (balanceBefore < 0) applyToOrders(i.accountId, Math.min(-balanceBefore, i.amountCents), e.id, i.actor);
     recomputeSettlement(i.accountId);
     return e;
@@ -302,7 +312,7 @@ export function moveOrderToAccount(orderId: string, accountId: string, actor: st
     const now = new Date().toISOString();
     getDb().prepare("UPDATE orders SET house_account_id = ?, payment_method = 'house-account', updated_at = ? WHERE id = ?")
       .run(accountId, now, orderId);
-    const e = insertEntry({ accountId, kind: "charge", amountCents: remaining, orderId, note: "Pasada a cuenta", actor })!;
+    const e = insertEntry({ accountId, kind: "charge", amountCents: remaining, orderId, note: MOVED_TO_ACCOUNT_NOTE, actor })!;
     if (balanceBefore < 0) applyToOrders(accountId, Math.min(-balanceBefore, remaining), e.id, actor);
     insertOrderChange(orderId, actor, "house_account", `Pasada a cuenta ${account.name} · ${money(remaining)}`);
     recomputeSettlement(accountId);

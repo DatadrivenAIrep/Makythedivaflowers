@@ -7,6 +7,7 @@ import { formatAddressLine, formatMoneyCents, formatPhoneUS } from "@/lib/format
 import { formatDateOnly } from "@/lib/format-datetime";
 import { getLogoDataUri } from "@/lib/print-styles";
 import { dueCents, entryDate } from "@/lib/house-account-settlement";
+import { chargeDetail } from "@/lib/house-account-ledger";
 import { statementUrl } from "@/lib/house-account-templates";
 import type { HouseAccount, Statement, StatementLine, AccountPaymentMethod, EntryKind } from "@/types/house-account";
 
@@ -99,7 +100,7 @@ footer{margin-top:36px;padding-top:16px;border-top:1px solid #e6e0d8;text-align:
 function lineLabel(l: StatementLine, s: Strings): string {
   const num = l.orderNumber != null ? `#${l.orderNumber}` : l.orderId ? `#${l.orderId.slice(-6)}` : "";
   switch (l.kind) {
-    case "charge": return [s.kinds.charge, num, l.recipientName ? `· ${l.recipientName}` : ""].filter(Boolean).join(" ");
+    case "charge": return [s.kinds.charge, num, l.recipientName ? `· ${l.recipientName}` : "", chargeDetail(l.note) ? `· ${l.note}` : ""].filter(Boolean).join(" ");
     case "payment": return [s.kinds.payment, l.method ? `· ${s.methods[l.method]}` : ""].filter(Boolean).join(" ");
     case "credit": return [s.kinds.credit].filter(Boolean).join(" ");
     case "adjustment": return [s.kinds.adjustment, num].filter(Boolean).join(" ");

@@ -10,6 +10,7 @@ import { getAccount, newId, rowToAccount } from "@/lib/house-account-storage";
 import { isIssueDay, scheduleFromPlan } from "@/lib/house-account-plan";
 import { enqueue, cancelForStatement } from "@/lib/house-account-sends";
 import { recomputeSettlement, entryDate } from "@/lib/house-account-settlement";
+import { chargeDetail } from "@/lib/house-account-ledger";
 import type { HouseAccount, Statement, StatementLine, StatementStatus, EntryKind, AccountPaymentMethod } from "@/types/house-account";
 
 type Row = {
@@ -92,7 +93,7 @@ function buildLines(entries: EntryRow[]): StatementLine[] {
     const num = o?.order_number != null ? `#${o.order_number}` : e.order_id ? `#${e.order_id.slice(-6)}` : "";
     let label: string;
     switch (e.kind as EntryKind) {
-      case "charge": label = `Orden ${num}${o ? ` · ${o.recipient_name}` : ""}`; break;
+      case "charge": label = `Orden ${num}${o ? ` · ${o.recipient_name}` : ""}${chargeDetail(e.note) ? ` · ${e.note}` : ""}`; break;
       case "payment": label = `Pago${e.method ? ` · ${METHOD_LABEL[e.method] ?? e.method}` : ""}`; break;
       case "credit": label = `Crédito${e.note ? ` · ${e.note}` : ""}`; break;
       case "adjustment": label = `Ajuste${num ? ` ${num}` : ""}${e.note ? ` · ${e.note}` : ""}`; break;
@@ -126,12 +127,16 @@ export function issueStatement(accountId: string, periodEnd: string, opts: { tod
   db.exec("BEGIN IMMEDIATE");
   try {
     const prev = latestStatement(accountId);
-    const periodStart = prev ? addDaysStr(prev.periodEnd, 1) : shopDateStr(new Date(account.createdAt));
-    if (periodStart > periodEnd) { db.exec("COMMIT"); return null; }
     const unbilled = db.prepare(
       `SELECT id, kind, amount_cents, order_id, method, note, created_at FROM house_account_entries
        WHERE account_id = ? AND statement_id IS NULL ORDER BY created_at ASC, rowid ASC`,
     ).all(accountId) as EntryRow[];
+    // The first statement starts when the account opened, or earlier when
+    // historical orders were loaded onto it with their real dates.
+    const opened = shopDateStr(new Date(account.createdAt));
+    const earliest = unbilled.length ? entryDate(unbilled[0].created_at) : opened;
+    const periodStart = prev ? addDaysStr(prev.periodEnd, 1) : (earliest < opened ? earliest : opened);
+    if (periodStart > periodEnd) { db.exec("COMMIT"); return null; }
     const entries = unbilled.filter((e) => entryDate(e.created_at) <= periodEnd);
     const opening = prev?.closingCents ?? 0;
     if (entries.length === 0 && opening <= 0) { db.exec("COMMIT"); return null; }
