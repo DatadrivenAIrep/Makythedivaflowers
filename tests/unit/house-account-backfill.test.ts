@@ -100,3 +100,27 @@ describe("house account backfill", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("removing mistaken entries", () => {
+  it("deletes net-zero test entries and the payment's cash-close row, leaving orders and balance alone", async () => {
+    const { recordPayment, recordCredit, recordAdjustment, removeMistakenEntries } = await import("@/lib/house-account-ledger");
+    const a = account();
+    const p = recordPayment({ accountId: a.id, amountCents: 15000, method: "check", note: "test", actor: "maky" }).entry!;
+    const c = recordCredit({ accountId: a.id, amountCents: 30000, note: "test credit", actor: "maky" }).entry!;
+    const adj = recordAdjustment({ accountId: a.id, amountCents: 45000, note: "mistake", actor: "maky" });
+    expect((await call(a.id, { batch: "test-3", orders: ORDERS })).status).toBe(201);
+    const payRows = () => (getDb().prepare("SELECT COUNT(*) n FROM payments WHERE house_account_id = ?").get(a.id) as { n: number }).n;
+    expect(payRows()).toBe(1);
+
+    expect(() => removeMistakenEntries(a.id, [p.id, c.id])).toThrow("entries_not_net_zero");
+    const charge = listEntries(a.id).find((e) => e.kind === "charge")!;
+    expect(() => removeMistakenEntries(a.id, [charge.id])).toThrow("entry_kind_not_removable");
+
+    expect(removeMistakenEntries(a.id, [p.id, c.id, adj.id])).toEqual({ removed: 3, paymentRows: 1 });
+    expect(listEntries(a.id).map((e) => e.kind)).toEqual(["charge", "charge"]);
+    expect(accountBalanceCents(a.id)).toBe(78000);
+    expect(payRows()).toBe(0);
+    const paid = getDb().prepare("SELECT SUM(amount_paid_cents) s FROM orders").get() as { s: number };
+    expect(paid.s).toBe(0);
+  });
+});

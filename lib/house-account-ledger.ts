@@ -9,6 +9,7 @@ import { allocate, type Allocation } from "@/lib/house-account-allocate";
 import { recomputeSettlement } from "@/lib/house-account-settlement";
 import { getAccount, newId, accountBalanceCents } from "@/lib/house-account-storage";
 import { recordPaymentRow, toLogMethod } from "@/lib/payments-storage";
+import { shopDateStr } from "@/lib/tv-slots";
 import type { LedgerEntry, EntryKind, AccountPaymentMethod } from "@/types/house-account";
 
 const PAYMENT_METHODS: AccountPaymentMethod[] = ["cash", "zelle", "ach", "check", "card-terminal", "stripe"];
@@ -362,5 +363,49 @@ export function recordStripeStatementPayment(i: { statementId: string; sessionId
   return recordPayment({
     accountId: st.account_id, amountCents: i.amountCents, method: "stripe",
     note: `Stripe · ${st.number}`, actor: "stripe", stripeSessionId: i.sessionId,
+  });
+}
+
+/**
+ * Delete ledger entries that were recorded by mistake (staff tests). Strict on
+ * purpose: only unbilled payment/credit/adjustment entries with no order, no
+ * Stripe session and no allocation to an order, whose amounts net to zero, so
+ * no balance, order or statement changes. A payment's row in the payments log
+ * (cash-close) goes with it.
+ */
+export function removeMistakenEntries(accountId: string, entryIds: string[]): { removed: number; paymentRows: number } {
+  runMigrations();
+  assertAccount(accountId);
+  if (!entryIds.length) throw new Error("no_entries");
+  return tx(() => {
+    const db = getDb();
+    const rows = entryIds.map((id) =>
+      db.prepare("SELECT * FROM house_account_entries WHERE id = ? AND account_id = ?").get(id, accountId) as
+        EntryRow | undefined);
+    if (rows.some((r) => !r)) throw new Error("entry_not_found");
+    let net = 0;
+    for (const r of rows as EntryRow[]) {
+      if (!["payment", "credit", "adjustment"].includes(r.kind)) throw new Error("entry_kind_not_removable");
+      if (r.statement_id) throw new Error("entry_on_statement");
+      if (r.order_id || r.stripe_session_id) throw new Error("entry_not_removable");
+      const applied = db.prepare("SELECT 1 FROM order_changes WHERE summary LIKE ? LIMIT 1").get(`%${r.id}%`);
+      if (applied) throw new Error("entry_applied_to_order");
+      net += r.amount_cents;
+    }
+    if (net !== 0) throw new Error("entries_not_net_zero");
+    let paymentRows = 0;
+    for (const r of rows as EntryRow[]) {
+      if (r.kind === "payment") {
+        const match = db.prepare(
+          `SELECT id FROM payments WHERE house_account_id = ? AND kind = 'payment' AND amount_cents = ? AND method = ?
+             AND day = ? AND COALESCE(note, '') = COALESCE(?, '') AND order_id IS NULL`,
+        ).all(accountId, -r.amount_cents, toLogMethod(r.method as AccountPaymentMethod), shopDateStr(new Date(r.created_at)), r.note) as { id: string }[];
+        if (match.length === 1) paymentRows += db.prepare("DELETE FROM payments WHERE id = ?").run(match[0].id).changes;
+      }
+      db.prepare("DELETE FROM house_account_entries WHERE id = ?").run(r.id);
+    }
+    recomputeSettlement(accountId);
+    console.log(JSON.stringify({ event: "house_account_entries_removed", accountId, entryIds, paymentRows }));
+    return { removed: rows.length, paymentRows };
   });
 }
