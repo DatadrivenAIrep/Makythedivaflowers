@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { recipientProfile } from "@/lib/recipient-history";
+import { lookupRecipient } from "@/lib/recipient-history";
 
 export const runtime = "nodejs";
 
@@ -8,6 +8,6 @@ export async function GET(req: Request) {
   if (!phone) {
     return NextResponse.json({ error: "phone_required" }, { status: 400 });
   }
-  const recipient = recipientProfile(phone);
+  const recipient = lookupRecipient(phone);
   return NextResponse.json(recipient ? { found: true, recipient } : { found: false });
 }

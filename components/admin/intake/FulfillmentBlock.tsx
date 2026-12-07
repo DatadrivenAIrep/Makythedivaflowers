@@ -10,6 +10,7 @@ import { sameAddress } from "@/lib/address-key";
 import { CARD_MESSAGE_LONG_HINT_AT, CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
 import AddressAutocomplete from "./AddressAutocomplete";
 import FuneralHomePicker from "./FuneralHomePicker";
+import { appendDictation, useDictation } from "./useDictation";
 
 type Method = "in-store" | "delivery" | "pickup";
 
@@ -35,13 +36,31 @@ type Props = {
   onChange: (v: FulfillmentState) => void;
   /** Repeating an order: last time's card message, offered instead of copied. */
   previousCardMessage?: string;
+  /** Language the customer is being written to; dictation starts in it. */
+  messageLocale?: DictationLocale;
 };
 
-export default function FulfillmentBlock({ value, onChange, previousCardMessage }: Props) {
+type DictationLocale = "en" | "es";
+const DICTATION_LANG: Record<DictationLocale, string> = { en: "en-US", es: "es-US" };
+
+export default function FulfillmentBlock({ value, onChange, previousCardMessage, messageLocale }: Props) {
   const t = useTranslations("admin_intake");
   const to = useTranslations("admin_orders");
   const locale = useLocale();
-  const known = useRecipientLookup(value, onChange);
+  const { known, isNew } = useRecipientLookup(value, onChange);
+
+  // Dictated phrases land after a pause; append to the freshest form state.
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+  const [pickedLang, setPickedLang] = useState<DictationLocale | null>(null);
+  const dictationLocale: DictationLocale = pickedLang ?? messageLocale ?? (locale === "en" ? "en" : "es");
+  const dictation = useDictation({
+    lang: DICTATION_LANG[dictationLocale],
+    onFinal: (phrase) => {
+      const { value: cur, onChange: emit } = latest.current;
+      emit({ ...cur, cardMessage: appendDictation(cur.cardMessage, phrase, CARD_MESSAGE_MAX) });
+    },
+  });
   const segs: { id: Method; label: string }[] = [
     { id: "in-store", label: t("fulfillment_in_store") },
     { id: "delivery", label: t("fulfillment_delivery") },
@@ -69,26 +88,29 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage 
       {value.method !== "in-store" && (
         <div className="grid gap-2">
           <input
-            value={value.recipient.name}
-            onChange={(e) => onChange({ ...value, recipient: { ...value.recipient, name: e.target.value } })}
-            placeholder={t("fulfillment_recipient_name_placeholder")}
-            className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
-          />
-          <input
             inputMode="tel"
             value={value.recipient.phone}
             onChange={(e) => onChange({ ...value, recipient: { ...value.recipient, phone: e.target.value } })}
             placeholder={t("fulfillment_recipient_phone_placeholder")}
             className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
           />
+          <input
+            value={value.recipient.name}
+            onChange={(e) => onChange({ ...value, recipient: { ...value.recipient, name: e.target.value } })}
+            placeholder={t("fulfillment_recipient_name_placeholder")}
+            className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+          />
           {known && (
             <div className="px-3 py-2 rounded-lg bg-rouge/[0.06] border-l-2 border-rouge text-[12.5px] text-mute-700">
-              {t(known.orderCount === 1 ? "recipient_known_one" : "recipient_known_other", {
-                count: known.orderCount,
-                sender: known.senders[0]?.name || "—",
-              })}
+              {known.orderCount > 0
+                ? t(known.orderCount === 1 ? "recipient_known_one" : "recipient_known_other", {
+                    count: known.orderCount,
+                    sender: known.senders[0]?.name || "—",
+                  })
+                : t(buyerKey(known.buyerOrderCount ?? 0), { count: known.buyerOrderCount ?? 0 })}
             </div>
           )}
+          {isNew && <div className="px-1 text-[12px] text-mute-400">{t("recipient_new")}</div>}
           {known && known.addresses.length > 0 && (
             <div>
               <div className="text-[11px] uppercase tracking-widest text-mute-400 mb-1.5">{t("recipient_addresses_label")}</div>
@@ -117,7 +139,9 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage 
                       </span>
                       <span className="shrink-0 text-[11px] text-mute-500 tabular-nums">
                         {selected ? "✓ " : ""}
-                        {t(a.orderCount === 1 ? "recipient_address_used_one" : "recipient_address_used_other", { count: a.orderCount })}
+                        {a.orderCount === 0
+                          ? t("recipient_address_own")
+                          : t(a.orderCount === 1 ? "recipient_address_used_one" : "recipient_address_used_other", { count: a.orderCount })}
                       </span>
                     </button>
                   );
@@ -223,8 +247,48 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage 
       )}
 
       <div className="mt-4">
-        <label className="block text-[11px] uppercase tracking-widest text-mute-400 mb-2">{t("card_message_label")}</label>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <label htmlFor="intake-card-message" className="block text-[11px] uppercase tracking-widest text-mute-400">
+            {t("card_message_label")}
+          </label>
+          {dictation.supported && (
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex p-0.5 bg-mute-100 rounded-full" role="radiogroup" aria-label={t("dictate_lang_label")}>
+                {(["es", "en"] as const).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    role="radio"
+                    aria-checked={dictationLocale === l}
+                    disabled={dictation.listening}
+                    onClick={() => setPickedLang(l)}
+                    className={`px-2 py-1 rounded-full text-[11px] uppercase tracking-wider transition ${
+                      dictationLocale === l ? "bg-white text-ink font-medium shadow-sm" : "text-mute-500"
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-pressed={dictation.listening}
+                onClick={dictation.listening ? dictation.stop : dictation.start}
+                disabled={!dictation.listening && value.cardMessage.length >= CARD_MESSAGE_MAX}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-40 ${
+                  dictation.listening
+                    ? "bg-rouge text-white border-rouge"
+                    : "bg-bone text-ink border-mute-200 hover:border-ink/40"
+                }`}
+              >
+                <MicIcon pulsing={dictation.listening} />
+                {t(dictation.listening ? "dictate_stop" : "dictate_start")}
+              </button>
+            </div>
+          )}
+        </div>
         <textarea
+          id="intake-card-message"
           value={value.cardMessage}
           onChange={(e) => onChange({ ...value, cardMessage: e.target.value })}
           placeholder={t("card_message_placeholder")}
@@ -232,6 +296,16 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage 
           maxLength={CARD_MESSAGE_MAX}
           className="w-full p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white resize-y"
         />
+        {dictation.listening && (
+          <p className="mt-1 text-xs text-rouge" aria-live="polite">
+            {t("dictate_listening")} <span className="text-mute-500">{dictation.interim}</span>
+          </p>
+        )}
+        {dictation.error && !dictation.listening && (
+          <p className="mt-1 text-xs text-rouge" role="alert">
+            {t(dictation.error === "denied" ? "dictate_denied" : "dictate_failed")}
+          </p>
+        )}
         {previousCardMessage && !value.cardMessage && (
           <div className="mt-2 rounded-xl border border-mute-200 bg-white/60 p-3 text-sm">
             <p className="text-[11px] uppercase tracking-widest text-mute-400">{t("card_message_previous")}</p>
@@ -305,24 +379,52 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage 
 
 
 
+function buyerKey(count: number): "recipient_buyer_zero" | "recipient_buyer_one" | "recipient_buyer_other" {
+  if (count === 0) return "recipient_buyer_zero";
+  return count === 1 ? "recipient_buyer_one" : "recipient_buyer_other";
+}
+
+function MicIcon({ pulsing }: { pulsing: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="15"
+      height="15"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={pulsing ? "animate-pulse" : undefined}
+    >
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  );
+}
+
 /**
- * Looks the recipient's phone up in past orders. A known recipient fills the
- * name and, for a delivery with no street yet, their last address — never
- * overwriting what staff already typed.
+ * Looks the recipient's phone up in the shop's history (past recipients, then
+ * buyers). A known phone fills the name and, for a delivery, their address —
+ * replacing only what an earlier lookup filled, never what staff typed.
  */
-function useRecipientLookup(value: FulfillmentState, onChange: (v: FulfillmentState) => void): RecipientProfile | null {
-  const [known, setKnown] = useState<RecipientProfile | null>(null);
+function useRecipientLookup(
+  value: FulfillmentState,
+  onChange: (v: FulfillmentState) => void,
+): { known: RecipientProfile | null; isNew: boolean } {
+  // `phone` records which number the answer is for, so a stale one is never shown.
+  const [result, setResult] = useState<{ phone: string; recipient: RecipientProfile | null } | null>(null);
   // The lookup resolves after a debounce; read the freshest form state then.
   const latest = useRef({ value, onChange });
   latest.current = { value, onChange };
+  // What the last lookup wrote, so correcting the phone can replace it.
+  const filled = useRef<{ name?: string; address?: Address }>({});
   const digits = value.recipient.phone.replace(/\D/g, "");
   const active = value.method !== "in-store" && digits.length >= 10;
 
   useEffect(() => {
-    if (!active) {
-      setKnown(null);
-      return;
-    }
+    if (!active) return;
     let cancelled = false;
     const handle = setTimeout(async () => {
       try {
@@ -331,16 +433,30 @@ function useRecipientLookup(value: FulfillmentState, onChange: (v: FulfillmentSt
         const data = (await res.json()) as { found: boolean; recipient?: RecipientProfile };
         if (cancelled) return;
         const r = data.found ? data.recipient ?? null : null;
-        setKnown(r);
-        if (!r) return;
+        setResult({ phone: digits, recipient: r });
         const { value: cur, onChange: emit } = latest.current;
-        const fillName = !cur.recipient.name.trim() && r.name;
-        const fillAddress = cur.method === "delivery" && !cur.address.street1.trim() && r.lastAddress;
-        if (fillName || fillAddress) {
+        // Only what a lookup wrote (or an empty field) is the lookup's to change:
+        // a corrected phone must not leave the previous person's name or address behind.
+        const name = cur.recipient.name.trim();
+        const ownsName = !name || name === filled.current.name;
+        const ownsAddress =
+          !cur.address.street1.trim() || (filled.current.address ? sameAddress(cur.address, filled.current.address) : false);
+        const nextName = ownsName ? r?.name ?? "" : cur.recipient.name;
+        const nextAddress: Address =
+          cur.method === "delivery" && ownsAddress
+            ? r?.lastAddress
+              ? { ...r.lastAddress }
+              : { street1: "", city: "", state: cur.address.state, zip: "", country: cur.address.country }
+            : cur.address;
+        if (ownsName) filled.current.name = r?.name || undefined;
+        if (cur.method === "delivery" && ownsAddress) filled.current.address = r?.lastAddress;
+        const nameChanged = nextName !== cur.recipient.name;
+        const addressChanged = nextAddress !== cur.address && JSON.stringify(nextAddress) !== JSON.stringify(cur.address);
+        if (nameChanged || addressChanged) {
           emit({
             ...cur,
-            recipient: fillName ? { ...cur.recipient, name: r.name } : cur.recipient,
-            address: fillAddress ? { ...r.lastAddress! } : cur.address,
+            recipient: nameChanged ? { ...cur.recipient, name: nextName } : cur.recipient,
+            address: addressChanged ? nextAddress : cur.address,
           });
         }
       } catch {
@@ -353,7 +469,8 @@ function useRecipientLookup(value: FulfillmentState, onChange: (v: FulfillmentSt
     };
   }, [active, digits]);
 
-  return active ? known : null;
+  const current = active && result?.phone === digits ? result : null;
+  return { known: current?.recipient ?? null, isNew: current !== null && current.recipient === null };
 }
 
 /** Only a dated order for someone other than "the shop's own counter sale" has a day worth remembering. */

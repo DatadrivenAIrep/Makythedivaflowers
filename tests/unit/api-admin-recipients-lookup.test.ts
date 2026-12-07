@@ -42,4 +42,19 @@ describe("GET /api/admin/recipients/lookup", () => {
     expect(body.found).toBe(true);
     expect(body.recipient).toMatchObject({ name: "Carmen", lastAddress: address, senders: [{ name: "Luis", orderCount: 1 }] });
   });
+
+  it("recognizes a buyer who never received flowers, by their own name", async () => {
+    await saveOrder({
+      id: "o_2", source: "phone", locale: "es",
+      lines: [{ kind: "custom", title: "Ramo", priceCents: 5000, qty: 1 }],
+      fulfillment: { method: "pickup", recipient: { name: "Luis", phone: "5165550200" }, window: { date: "2026-07-02", slot: "midday" } },
+      contact: { name: "Luis Pérez", phone: "5165550200" },
+      totals: { subtotalCents: 5000, deliveryCents: 0, discountCents: 0, tipCents: 0, taxCents: 0, totalCents: 5000 },
+      status: "delivered", paymentStatus: "paid",
+      createdAt: "2026-07-02T12:00:00.000Z", updatedAt: "2026-07-02T12:00:00.000Z",
+    } as Order);
+    const body = await (await GET(get("+1 (516) 555-0200"))).json();
+    expect(body.found).toBe(true);
+    expect(body.recipient).toMatchObject({ name: "Luis Pérez", orderCount: 0, buyerOrderCount: 1, senders: [], addresses: [] });
+  });
 });

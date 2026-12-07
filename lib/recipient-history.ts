@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import type { Address } from "@/types/address";
 import { addressKey } from "@/lib/address-key";
+import { getByPhoneUS } from "@/lib/customer-storage";
 
 // Recipients have no table of their own: every order already stores who it went
 // to, so their history is read straight from `orders`. Phones are stored as
@@ -40,6 +41,11 @@ export type RecipientSender = {
 
 export type RecipientProfile = Omit<KnownRecipient, "lastOrderId" | "days"> & {
   senders: RecipientSender[];
+  /**
+   * Set when the phone never received an order but belongs to someone who buys
+   * from the shop: `orderCount` is then 0 and this counts their own purchases.
+   */
+  buyerOrderCount?: number;
 };
 
 type Row = {
@@ -201,4 +207,38 @@ export function recipientProfile(phoneInput: string): RecipientProfile | null {
     // Stable sort: ties keep the newest-first order they were met in.
     senders: [...senders.values()].sort((a, b) => b.orderCount - a.orderCount),
   };
+}
+
+/**
+ * A phone nobody has sent flowers to yet, but that the shop knows as a buyer:
+ * the customer record, or — for orders never linked to one — the name on their
+ * latest order. Only their own saved address is offered; where they send
+ * flowers says nothing about where they live.
+ */
+function buyerAsRecipient(phone: string): RecipientProfile | null {
+  const customer = getByPhoneUS(phone);
+  const rows = getDb()
+    .prepare(`${SELECT} WHERE ${digitsSql("contact_phone")} = ? AND ${LIVE} ${NEWEST_FIRST}`)
+    .all(phone) as Row[];
+  const name = customer?.name?.trim() || rows.find((r) => (r.contact_name ?? "").trim())?.contact_name?.trim() || "";
+  if (!name) return null;
+
+  const own = customer?.buyerAddress?.street1?.trim() ? customer.buyerAddress : undefined;
+  return {
+    name,
+    phone,
+    ...(own ? { lastAddress: own } : {}),
+    addresses: own ? [{ address: own, orderCount: 0, lastDate: "" }] : [],
+    orderCount: 0,
+    lastDate: "",
+    senders: [],
+    buyerOrderCount: Math.max(rows.length, customer?.orderCount ?? 0),
+  };
+}
+
+/** Anyone the shop already knows by this phone: a past recipient first, else a buyer. */
+export function lookupRecipient(phoneInput: string): RecipientProfile | null {
+  const phone = last10(phoneInput);
+  if (!phone) return null;
+  return recipientProfile(phone) ?? buyerAsRecipient(phone);
 }

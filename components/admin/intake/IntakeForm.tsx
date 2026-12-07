@@ -568,6 +568,7 @@ export default function IntakeForm({
                 value={fulfillment}
                 onChange={setFulfillment}
                 previousCardMessage={repeatInfo?.previousCardMessage}
+                messageLocale={customer.locale}
               />
             </SectionCard>
           </div>
