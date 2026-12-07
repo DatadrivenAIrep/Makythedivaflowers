@@ -21,7 +21,7 @@
     "weddings": "Weddings",
     "events": "Events",
     "story": "Story",
-    "journal": "Journal",
+    "blog": "Blog",
     "contact": "Contact",
     "cart": "Bag",
     "search": "Search",
@@ -520,16 +520,6 @@
       "error": "Couldn't save. Try again.",
       "error_invalid": "Check the name and the date.",
       "error_too_many": "You already have {max} dates. Delete one to add another."
-    }
-  },
-  "journal": {
-    "page_title": "Journal — Diva Flowers",
-    "page_description": "Notes from the studio: color, craft, and the thinking behind every arrangement.",
-    "eyebrow": "Journal",
-    "title": "Notes from the studio.",
-    "article": {
-      "back": "Back to journal",
-      "reading": "{minutes} min read"
     }
   },
   "story": {
@@ -1299,6 +1289,18 @@
     "caller_received_other": "This number also received {count} orders (latest from {sender})",
     "recipient_known_one": "Received once · from {sender}",
     "recipient_known_other": "Received {count} times · latest from {sender}",
+    "recipient_buyer_one": "Already a customer · 1 order as buyer",
+    "recipient_buyer_other": "Already a customer · {count} orders as buyer",
+    "recipient_buyer_zero": "Already a customer",
+    "recipient_new": "New number: not in the system",
+    "recipient_address_own": "customer's address",
+    "dictate_start": "Dictate",
+    "dictate_stop": "Stop",
+    "dictate_listening": "Listening…",
+    "dictate_lang_label": "Dictation language",
+    "dictate_denied": "Allow the microphone in the browser to dictate.",
+    "dictate_failed": "Dictation failed. Try again or type it.",
+    "dictate_full": "The message reached the character limit.",
     "recipient_addresses_label": "Past addresses",
     "recipient_address_used_one": "once",
     "recipient_address_used_other": "{count} times",

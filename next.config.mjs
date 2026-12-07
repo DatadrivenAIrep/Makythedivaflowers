@@ -29,6 +29,10 @@ const nextConfig = {
         destination: "https://makythedivaflowers.com/:path*",
         permanent: true,
       },
+      // The three-piece "journal" became the blog (2026-12). Its seed articles
+      // were retired, so every old URL lands on the blog index.
+      { source: "/:locale(en|es)/journal", destination: "/:locale/blog", permanent: true },
+      { source: "/:locale(en|es)/journal/:slug", destination: "/:locale/blog", permanent: true },
       { source: "/:locale(en|es)/prom", destination: "/:locale/corsages-boutonnieres", permanent: true },
       // Sign-in is by SMS code, so there is nothing to sign up for: the
       // account exists once you have ordered.

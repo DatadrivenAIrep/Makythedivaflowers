@@ -16,7 +16,7 @@ const NAV_LINKS = (locale: Locale) => [
   { href: `/${locale}/weddings`, key: "weddings" },
   { href: `/${locale}/events`, key: "events" },
   { href: `/${locale}/story`, key: "story" },
-  { href: `/${locale}/journal`, key: "journal" },
+  { href: `/${locale}/blog`, key: "blog" },
   { href: `/${locale}/contact`, key: "contact" },
 ];
 

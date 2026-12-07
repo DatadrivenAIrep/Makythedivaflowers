@@ -21,7 +21,7 @@
     "weddings": "Bodas",
     "events": "Eventos",
     "story": "Historia",
-    "journal": "Editorial",
+    "blog": "Blog",
     "contact": "Contacto",
     "cart": "Bolsa",
     "search": "Buscar",
@@ -520,16 +520,6 @@
       "error": "No se pudo guardar. Intenta de nuevo.",
       "error_invalid": "Revisa el nombre y la fecha.",
       "error_too_many": "Ya tienes {max} fechas. Borra una para agregar otra."
-    }
-  },
-  "journal": {
-    "page_title": "Editorial — Diva Flowers",
-    "page_description": "Notas desde el estudio: color, oficio y el pensamiento detrás de cada arreglo.",
-    "eyebrow": "Editorial",
-    "title": "Notas desde el estudio.",
-    "article": {
-      "back": "Volver al editorial",
-      "reading": "{minutes} min de lectura"
     }
   },
   "story": {
@@ -1299,6 +1289,18 @@
     "caller_received_other": "Este número también recibió {count} pedidos (el último de {sender})",
     "recipient_known_one": "Ya recibió 1 vez · de {sender}",
     "recipient_known_other": "Ya recibió {count} veces · la última de {sender}",
+    "recipient_buyer_one": "Ya es cliente · 1 pedido como comprador",
+    "recipient_buyer_other": "Ya es cliente · {count} pedidos como comprador",
+    "recipient_buyer_zero": "Ya es cliente",
+    "recipient_new": "Número nuevo: no está en el sistema",
+    "recipient_address_own": "dirección del cliente",
+    "dictate_start": "Dictar",
+    "dictate_stop": "Detener",
+    "dictate_listening": "Escuchando…",
+    "dictate_lang_label": "Idioma del dictado",
+    "dictate_denied": "Permite el micrófono en el navegador para dictar.",
+    "dictate_failed": "No se pudo dictar. Intenta de nuevo o escríbelo.",
+    "dictate_full": "El mensaje llegó al máximo de caracteres.",
     "recipient_addresses_label": "Direcciones anteriores",
     "recipient_address_used_one": "1 vez",
     "recipient_address_used_other": "{count} veces",

@@ -2,7 +2,7 @@
 import type { MetadataRoute } from "next";
 import { PRODUCTS } from "@/data/products";
 import { isAvailableNow } from "@/data/product-helpers";
-import { journalArticles } from "@/data/journal";
+import { BLOG_ARTICLES } from "@/data/blog";
 import { locales } from "@/types/locale";
 import { LOCAL_CITIES, LOCAL_OCCASIONS } from "@/data/local-seo";
 import { OCCASIONS_ALL } from "@/data/occasion-content";
@@ -38,7 +38,7 @@ const STATIC_PATHS: { path: string; priority: number; changeFrequency: MetadataR
   { path: "mothers-day", priority: 0.6, changeFrequency: "monthly" },
   { path: "digital-cards", priority: 0.7, changeFrequency: "monthly" },
   { path: "story", priority: 0.6, changeFrequency: "yearly" },
-  { path: "journal", priority: 0.7, changeFrequency: "weekly" },
+  { path: "blog", priority: 0.8, changeFrequency: "weekly" },
   { path: "contact", priority: 0.8, changeFrequency: "yearly" },
   { path: "flower-delivery", priority: 0.9, changeFrequency: "monthly" },
   { path: "legal/privacy", priority: 0.2, changeFrequency: "yearly" },
@@ -129,13 +129,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
         });
       }
     }
-    for (const article of journalArticles) {
+    for (const article of BLOG_ARTICLES) {
       entries.push({
-        url: `${SITE}/${locale}/journal/${article.slug}`,
-        lastModified: new Date(article.date + "T00:00:00"),
-        changeFrequency: "yearly",
-        priority: 0.5,
-        alternates: { languages: langs(`journal/${article.slug}`) },
+        url: `${SITE}/${locale}/blog/${article.slug}`,
+        lastModified: new Date((article.updated ?? article.date) + "T00:00:00"),
+        changeFrequency: "monthly",
+        priority: 0.7,
+        alternates: { languages: langs(`blog/${article.slug}`) },
       });
     }
   }

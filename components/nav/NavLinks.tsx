@@ -12,6 +12,7 @@ export async function NavLinks({ locale }: { locale: Locale }) {
     { href: `/${locale}/weddings`, label: t("weddings") },
     { href: `/${locale}/events`, label: t("events") },
     { href: `/${locale}/story`, label: t("story") },
+    { href: `/${locale}/blog`, label: t("blog") },
   ];
   return (
     <ul className="hidden md:flex items-center gap-7">

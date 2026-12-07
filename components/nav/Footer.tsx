@@ -126,7 +126,7 @@ export async function Footer({ locale }: { locale: Locale }) {
             <Link href={`/${locale}/gift-cards`} className="hover:text-bone transition-colors">{tNav("gift_cards")}</Link>
             <Link href={`/${locale}/digital-cards`} className="hover:text-bone transition-colors">{tNav("digital_cards")}</Link>
             <Link href={`/${locale}/orchids`} className="hover:text-bone transition-colors">{tNav("orchids")}</Link>
-            <Link href={`/${locale}/journal`} className="hover:text-bone transition-colors">{tNav("journal")}</Link>
+            <Link href={`/${locale}/blog`} className="hover:text-bone transition-colors">{tNav("blog")}</Link>
             <Link href={`/${locale}/contact`} className="hover:text-bone transition-colors">{tNav("contact")}</Link>
             <Link href={`/${locale}/legal/privacy`} className="hover:text-bone transition-colors">{t("legal.privacy")}</Link>
             <Link href={`/${locale}/legal/terms`} className="hover:text-bone transition-colors">{t("legal.terms")}</Link>
