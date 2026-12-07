@@ -156,6 +156,12 @@ function Worksheet({ order }: { order: Order }) {
 
       {/* Col 2 — internal notes + card message */}
       <div className="ws-col">
+        {/* Column 1 leaves with the driver; this copy of the number stays in the shop. */}
+        <div className="ws-shop-order">
+          <div className="lbl">{t.order}</div>
+          <div className="num">#{order.orderNumber ?? order.id}</div>
+          <div className="who">{order.fulfillment.recipient.name}</div>
+        </div>
         {notes ? (
           <div className="ws-section notes">
             <div className="ws-section-label">{t.internalNotes}</div>

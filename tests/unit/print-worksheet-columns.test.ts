@@ -36,4 +36,13 @@ describe("worksheet column layout", () => {
     expect(notesPos).toBeGreaterThan(-1);
     expect(deliveryPos).toBeLessThan(notesPos);
   });
+
+  it("repeats the order number, large, in column 2 so the shop keeps a copy", async () => {
+    const html = await buildSheetHtml(deliveryOrder());
+    const body = html.slice(html.indexOf("<body>"));
+    const shopCopy = body.indexOf('class="ws-shop-order"');
+    expect(shopCopy).toBeGreaterThan(body.indexOf('class="ws-title"'));
+    expect(shopCopy).toBeLessThan(body.indexOf("Nota interna de prueba"));
+    expect(body.slice(shopCopy, shopCopy + 300)).toContain("#1042");
+  });
 });

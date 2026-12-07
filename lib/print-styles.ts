@@ -145,6 +145,16 @@ export function getPrintStyles(): string {
       background: var(--ink); color: var(--bone);
       font-size: 7.5pt; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
     }
+    /* The shop's own copy of the order number (column 2): column 1 goes with the driver. */
+    .ws-shop-order { border: 1.5px solid var(--ink); border-radius: 4pt; padding: 0.07in 0.14in 0.08in; background: #fff; }
+    .ws-shop-order .lbl { font-size: 7pt; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; color: var(--rouge); }
+    .ws-shop-order .num {
+      font-family: var(--font-display);
+      font-size: 34pt; font-weight: 600; line-height: 1; letter-spacing: -1px;
+      font-variation-settings: "opsz" 96;
+      overflow-wrap: anywhere;
+    }
+    .ws-shop-order .who { font-size: 9pt; font-weight: 600; margin-top: 2pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ws-paid { font-size: 9pt; color: var(--mute-600); line-height: 1.45; }
     .ws-paid strong { color: var(--ink); font-weight: 600; }
     .ws-window {
