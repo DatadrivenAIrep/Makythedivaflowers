@@ -47,11 +47,12 @@ function order(locale: "es" | "en", id = "do_dc01"): Order {
 }
 
 describe("buildSheetHtml with a digital card", () => {
-  it("puts the digital QR and the Spanish caption in the message panel, instead of the message", async () => {
+  it("puts the digital QR and whose message it is in the message panel, instead of the message", async () => {
     const html = await buildSheetHtml(order("es"), { digitalCardUrl: CARD_URL });
     const msg = panel(html, "inside-msg");
     expect(msg).toContain(`src="${await qrSvgDataUri(CARD_URL)}"`);
-    expect(msg).toContain("Escanea para abrir tu sorpresa");
+    expect(msg).toContain("Un mensaje de quien te regala estas flores");
+    expect(msg).toContain("Escanea para abrirlo");
     expect(msg).not.toContain("Feliz 50");
   });
   it("keeps the website QR on the cover, with no caption", async () => {
@@ -59,17 +60,19 @@ describe("buildSheetHtml with a digital card", () => {
     const cover = panel(html, "brand-cover");
     expect(cover).toContain(`src="${getQrWebsiteDataUri()}"`);
     expect(cover).not.toContain(await qrSvgDataUri(CARD_URL));
-    expect(cover).not.toContain("sorpresa");
+    expect(cover).not.toContain("Escanea para abrirlo");
   });
   it("uses the English caption for English orders", async () => {
     const msg = panel(await buildSheetHtml(order("en"), { digitalCardUrl: CARD_URL }), "inside-msg");
-    expect(msg).toContain("Scan to open your surprise");
+    expect(msg).toContain("A message from the one who sent your flowers");
+    expect(msg).toContain("Scan to open it");
   });
   it("prints the customer's message and no digital QR without one", async () => {
     const html = await buildSheetHtml(order("es"));
     const msg = panel(html, "inside-msg");
     expect(msg).toContain("Feliz 50");
     expect(msg).not.toContain("msg-qr");
+    expect(msg).not.toContain("quien te regala");
     expect(panel(html, "brand-cover")).toContain(`src="${getQrWebsiteDataUri()}"`);
   });
 });

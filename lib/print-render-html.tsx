@@ -353,7 +353,8 @@ type MessagePanelProps = {
 };
 
 // With a digital card the inside panel carries its QR instead of the written
-// message: the card itself is the message.
+// message: the card itself is the message. It says whose it is, because the
+// sheet can carry Maky's own holiday QR right next to it.
 function MessageBody({
   message,
   digitalQrUri,
@@ -361,11 +362,15 @@ function MessageBody({
   funeral,
 }: MessagePanelProps & { funeral?: boolean }) {
   if (digitalQrUri) {
+    const en = locale === "en";
+    // Never the buyer's name: some flowers are sent anonymously.
+    const from = en ? "A message from the one who sent your flowers" : "Un mensaje de quien te regala estas flores";
     const scanLine = funeral
-      ? (locale === "en" ? "Scan to open the card" : "Escanea para abrir la tarjeta")
-      : (locale === "en" ? "Scan to open your surprise" : "Escanea para abrir tu sorpresa");
+      ? (en ? "Scan to open the card" : "Escanea para abrir la tarjeta")
+      : (en ? "Scan to open it" : "Escanea para abrirlo");
     return (
       <>
+        {funeral ? null : <div className="msg-qr-from">{from}</div>}
         <div className="msg-qr">
           <img className="msg-qr-img" src={digitalQrUri} alt={scanLine} />
         </div>

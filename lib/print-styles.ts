@@ -307,6 +307,11 @@ export function getPrintStyles(): string {
       box-shadow: 0 1pt 4pt rgba(14,13,12,0.12);
     }
     .inside-msg .msg-qr-img { width: 1.6in; height: 1.6in; display: block; }
+    .inside-msg .msg-qr-from {
+      font-family: var(--font-display); font-style: italic;
+      font-size: 16pt; line-height: 1.2; color: var(--rouge);
+      max-width: 2.7in; margin-bottom: 9pt; font-variation-settings: "opsz" 96;
+    }
     .inside-msg .msg-qr-caption {
       font-family: var(--font-display); font-style: italic;
       font-size: 13pt; line-height: 1.3; color: var(--ink);
