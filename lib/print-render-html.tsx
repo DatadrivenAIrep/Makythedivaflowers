@@ -414,12 +414,24 @@ function FuneralMessagePanel({ logoUri, ...props }: MessagePanelProps & { logoUr
   );
 }
 
-function LogoPanel({ logoUri }: { logoUri: string }) {
+// During the holidays the QR of Maky's greeting card takes the logo's place.
+function LogoPanel({ logoUri, holidayQrUri, locale }: { logoUri: string; holidayQrUri?: string; locale: Locale }) {
+  const en = locale === "en";
   return (
     <div className="card-panel logo-panel">
-      <div className="logo-frame">
-        <img className="logo-img" src={logoUri} alt="Maky the Diva Flowers" />
-      </div>
+      {holidayQrUri ? (
+        <>
+          <div className="holiday-title">{en ? "Happy Holidays from Maky" : "Maky te desea felices fiestas"}</div>
+          <div className="logo-frame holiday">
+            <img className="holiday-qr" src={holidayQrUri} alt="" />
+          </div>
+          <div className="holiday-scan">{en ? "Scan to open the card" : "Escanea para abrir la tarjeta"}</div>
+        </>
+      ) : (
+        <div className="logo-frame">
+          <img className="logo-img" src={logoUri} alt="Maky the Diva Flowers" />
+        </div>
+      )}
       <div className="socials">
         <div className="handle">@Makythediva</div>
         <div className="icons">
@@ -440,25 +452,25 @@ function LogoPanel({ logoUri }: { logoUri: string }) {
   );
 }
 
-type QrUris = { websiteQrUri: string; digitalQrUri?: string };
+type QrUris = { websiteQrUri: string; digitalQrUri?: string; holidayQrUri?: string };
 
-function CardRow({ order, logoUri, websiteQrUri, digitalQrUri }: { order: Order; logoUri: string } & QrUris) {
-  // Card 1: brand cover + recipient + website QR · Card 2: logo · Card 3: message (or the digital card's QR).
+function CardRow({ order, logoUri, websiteQrUri, digitalQrUri, holidayQrUri }: { order: Order; logoUri: string } & QrUris) {
+  // Card 1: brand cover + recipient + website QR · Card 2: logo (or the holiday card's QR) · Card 3: message (or the digital card's QR).
   const message = { message: order.fulfillment.cardMessage, digitalQrUri, locale: order.locale };
   return (
     <section className="card-row">
       <BrandCoverPanel order={order} qrUri={websiteQrUri} />
-      <LogoPanel logoUri={logoUri} />
+      <LogoPanel logoUri={logoUri} holidayQrUri={holidayQrUri} locale={order.locale} />
       {order.funeral ? <FuneralMessagePanel logoUri={logoUri} {...message} /> : <InsideMessagePanel {...message} />}
     </section>
   );
 }
 
-function Sheet({ order, logoUri, websiteQrUri, digitalQrUri }: { order: Order; logoUri: string } & QrUris) {
+function Sheet({ order, logoUri, ...qrs }: { order: Order; logoUri: string } & QrUris) {
   return (
     <div className="sheet">
       <Worksheet order={order} />
-      <CardRow order={order} logoUri={logoUri} websiteQrUri={websiteQrUri} digitalQrUri={digitalQrUri} />
+      <CardRow order={order} logoUri={logoUri} {...qrs} />
     </div>
   );
 }
@@ -477,18 +489,20 @@ function htmlDocument(body: string, locale: Locale): string {
 </html>`;
 }
 
-export type SheetOptions = { digitalCardUrl?: string };
+export type SheetOptions = { digitalCardUrl?: string; holidayCardUrl?: string };
 
 // Stays DB-free so it can render any Order. lib/print-sheet.ts looks up the
-// order's digital card and passes its short URL here.
+// order's digital card and passes its short URL here, and decides whether the
+// holiday card goes on the sheet.
 export async function buildSheetHtml(order: Order, opts: SheetOptions = {}): Promise<string> {
   const renderToStaticMarkup = await loadRenderToStaticMarkup();
   const logoUri = getLogoDataUri();
   const websiteQrUri = getQrWebsiteDataUri();
   const digitalQrUri = opts.digitalCardUrl ? await qrSvgDataUri(opts.digitalCardUrl) : undefined;
+  const holidayQrUri = opts.holidayCardUrl ? await qrSvgDataUri(opts.holidayCardUrl) : undefined;
   return htmlDocument(
     renderToStaticMarkup(
-      <Sheet order={order} logoUri={logoUri} websiteQrUri={websiteQrUri} digitalQrUri={digitalQrUri} />,
+      <Sheet order={order} logoUri={logoUri} websiteQrUri={websiteQrUri} digitalQrUri={digitalQrUri} holidayQrUri={holidayQrUri} />,
     ),
     order.locale,
   );

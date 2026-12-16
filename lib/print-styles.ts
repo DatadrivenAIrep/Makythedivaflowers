@@ -364,6 +364,19 @@ export function getPrintStyles(): string {
       width: 2.4in; height: 2.4in; object-fit: contain;
       display: block;
     }
+    /* Holiday card (lib/holiday-card.ts): its QR takes the logo's place. */
+    .logo-panel .logo-frame.holiday { padding: 0.1in; }
+    .logo-panel .holiday-qr { width: 1.9in; height: 1.9in; display: block; }
+    .logo-panel .holiday-title {
+      font-family: var(--font-display); font-style: italic;
+      font-size: 16pt; line-height: 1.2; color: var(--rouge);
+      margin-bottom: 9pt; font-variation-settings: "opsz" 96;
+    }
+    .logo-panel .holiday-scan {
+      font-family: var(--font-display); font-style: italic;
+      font-size: 13pt; line-height: 1.3; color: var(--ink);
+      margin-top: 8pt; font-variation-settings: "opsz" 96;
+    }
     .logo-panel .socials {
       margin-top: 10pt; display: flex; flex-direction: column; align-items: center; gap: 4pt;
     }

@@ -9,12 +9,11 @@ import { runMigrations } from "@/lib/db-migrate";
 import { inTransaction, withTransaction } from "@/lib/db-tx";
 import { isValidPersonName, normalizeName } from "@/lib/account-dates";
 import { readCard, yearsInRange, type CardReading } from "@/lib/card-dates";
+import { isSympathyOrder } from "@/lib/condolence-order";
 import type { RelationshipCode } from "@/lib/customer-dates";
 import { addImportantDate, findDateByRelationship, findRecipientDate } from "@/lib/customer-dates-storage";
 import { getCustomerById } from "@/lib/customer-storage";
 import { rowToOrder, type OrderRow } from "@/lib/order-row";
-import { isSympathyProduct } from "@/lib/product-add-ons";
-import { getPricedProducts } from "@/lib/product-prices";
 import { shopDateStr } from "@/lib/tv-slots";
 import type { Order } from "@/types/order";
 
@@ -159,18 +158,6 @@ function placeCardDate(order: Order, buyer: Buyer, placement: Placement, now: Da
   const created = dates.find((d) => d.sourceOrderId === order.id && d.source === "card");
   if (!created) throw new Error("card date missing after insert");
   return { outcome: "saved", dateId: created.id };
-}
-
-/** Funeral orders and orders carrying a sympathy product. Retired products don't count. */
-function isSympathyOrder(order: Order): boolean {
-  if (order.funeral) return true;
-  const catalogIds = order.lines.flatMap((l) => (l.kind === "catalog" ? [l.productId] : []));
-  if (catalogIds.length === 0) return false;
-  const products = new Map(getPricedProducts().map((p) => [p.id, p]));
-  return catalogIds.some((id) => {
-    const product = products.get(id);
-    return product !== undefined && isSympathyProduct(product);
-  });
 }
 
 /** An order the scan can read at all: a card, a customer, not canceled or failed. */

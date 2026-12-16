@@ -7,8 +7,7 @@ import { dateRewardsEnabled } from "@/lib/date-rewards-flags";
 import { getPricedProducts } from "@/lib/product-prices";
 import { isSympathyProduct } from "@/lib/product-add-ons";
 import { inHoliday } from "@/lib/date-suggestions";
-import { listFuneralHomes } from "@/lib/funeral-homes";
-import { sameAddress } from "@/lib/address-key";
+import { looksLikeFuneral } from "@/lib/condolence-order";
 import { findRecipientDate } from "@/lib/customer-dates-storage";
 import { getDatePreferences, preferencesForRecipient, type DatePreferences } from "@/lib/date-preferences-storage";
 import { bonusSlotFree, type BonusSlot } from "@/lib/loyalty-bonus";
@@ -32,24 +31,6 @@ const DEFAULT_REWARD_TIMEOUT_MS = 3000;
 function db() {
   runMigrations();
   return getDb();
-}
-
-function folded(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
-/**
- * A web order never carries the shop's funeral flag, so the product tags alone
- * would decide. Two more signs of a funeral: the delivery goes to a funeral home
- * the shop has saved, or the recipient is one ("Funeraria San José", "Smith Funeral Home").
- */
-function looksLikeFuneral(order: Order): boolean {
-  const recipient = folded(order.fulfillment.recipient.name);
-  if (recipient.includes("funeral") || recipient.includes("funeraria")) return true;
-  if (order.fulfillment.method !== "delivery") return false;
-  const address = order.fulfillment.address;
-  if (!address?.street1?.trim()) return false;
-  return listFuneralHomes().some((h) => sameAddress(h.address, address));
 }
 
 function last10(phone: string | undefined): string {
