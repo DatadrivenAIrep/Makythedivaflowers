@@ -2804,15 +2804,15 @@ export const PRODUCTS: Product[] = [
     title: { en: "Sugarplum", es: "Ciruela Dulce" },
     category: "arrangements",
     blurb: {
-      en: "Plum, blush, and burgundy for the holiday hostess who runs the room.",
-      es: "Ciruela, rubor y borgoña para la anfitriona que mueve la sala.",
+      en: "Lavender, purple, and a touch of yellow for the hostess who runs the room.",
+      es: "Lavanda, morado y un toque de amarillo para la anfitriona que mueve la sala.",
     },
     description: {
-      en: "For the one whose table has assigned seating and a soundtrack — burgundy dahlias, plum lisianthus, and blush garden roses in a low compote. Holiday color, dinner-party scale. Order before 2pm and we'll set it on her Long Island table before the first knock at the door.",
-      es: "Para quien tiene la mesa con lugares asignados y banda sonora — dalias borgoña, lisianthus ciruela y rosas de jardín en compota baja. Color de fiesta, escala de cena. Pídelo antes de las 2pm y lo dejamos en su mesa de Long Island antes del primer toque en la puerta.",
+      en: "For the one whose table has assigned seating and a soundtrack — lavender roses, blue hyacinth, magenta freesia, yellow roses, and lavender hydrangea in a low, rounded design. Party color, dinner-party scale. Order before 2pm and we'll set it on her Long Island table before the first knock at the door.",
+      es: "Para quien tiene la mesa con lugares asignados y banda sonora — rosas lavanda, jacintos azules, fresias magenta, rosas amarillas y hortensia lavanda en un diseño bajo y redondo. Color de fiesta, escala de cena. Pídelo antes de las 2pm y lo dejamos en su mesa de Long Island antes del primer toque en la puerta.",
     },
     images: [
-      { src: "/products/sugarplum.jpg", alt: { en: "Sugarplum holiday arrangement with burgundy dahlias and plum lisianthus", es: "Arreglo navideño Ciruela Dulce con dalias borgoña y lisianthus ciruela" }, aspect: "4/5" },
+      { src: "/products/sugarplum.jpg", alt: { en: "Sugarplum arrangement with lavender roses, blue hyacinth, magenta freesia and yellow roses", es: "Arreglo Ciruela Dulce con rosas lavanda, jacintos azules, fresias magenta y rosas amarillas" }, aspect: "4/5" },
     ],
     variants: [
       { id: "standard", label: { en: "Standard", es: "Estándar" }, priceCents: 10000 },
@@ -2821,13 +2821,13 @@ export const PRODUCTS: Product[] = [
     ],
     tags: ["seasonal"],
     occasions: ["birthday", "mothers-day"],
-    colorFamily: ["pink", "mixed"],
+    colorFamily: ["pastel", "mixed"],
     active: true,
     seo: {
       title: { en: "Sugarplum — Diva Flowers", es: "Ciruela Dulce — Diva Flowers" },
       description: {
-        en: "Holiday arrangement in burgundy, plum, and blush. Same-day delivery on Long Island.",
-        es: "Arreglo navideño en borgoña, ciruela y rubor. Entrega el mismo día en Long Island.",
+        en: "Low arrangement in lavender, purple, and yellow. Same-day delivery on Long Island.",
+        es: "Arreglo bajo en lavanda, morado y amarillo. Entrega el mismo día en Long Island.",
       },
     },
   },
