@@ -16,7 +16,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const es = locale === "es";
-  const towns = LOCAL_CITIES.map((c) => c.name).join(", ");
+  // Seventeen names no longer fit a search result; lead with the nearest few.
+  // The studio's own town is already named as the origin in the sentence.
+  const away = LOCAL_CITIES.filter((c) => c.name !== SITE.address.locality);
+  const named = away.slice(0, 6).map((c) => c.name).join(", ");
+  const rest = away.length - 6;
+  const towns = es ? `${named} y ${rest} pueblos más` : `${named} and ${rest} more towns`;
   return {
     title: es
       ? "Entrega de Flores en Nassau County, NY | Pueblos que Servimos | Diva Flowers"
