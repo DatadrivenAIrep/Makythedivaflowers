@@ -7,9 +7,13 @@ export const valentinesDayFlowers: BlogArticle = {
     en: "Valentine's Day flowers: when to order and what to send besides red roses",
     es: "Flores de San Valentín: cuándo pedir y qué enviar además de rosas rojas",
   },
+  seoTitle: {
+    en: "Valentine's Day Flowers: When to Order and What to Send",
+    es: "Flores de San Valentín: cuándo pedir y qué enviar",
+  },
   description: {
-    en: "How early to order Valentine's flowers, why February 13 can beat the 14th, what to send to a new love or a spouse of twenty years, and what to write on the card.",
-    es: "Con cuánta anticipación pedir flores de San Valentín, por qué el 13 de febrero puede ser mejor que el 14, qué enviar a un amor nuevo o a tu pareja de veinte años, y qué poner en la tarjeta.",
+    en: "How early to order Valentine's flowers, why February 13 can beat the 14th, what to send a new love or a longtime spouse, and what to write.",
+    es: "Cuándo pedir flores de San Valentín, por qué el 13 de febrero puede ser mejor que el 14, qué enviar a un amor nuevo o de años, y qué escribir.",
   },
   date: "2026-12-07",
   readingMinutes: 5,

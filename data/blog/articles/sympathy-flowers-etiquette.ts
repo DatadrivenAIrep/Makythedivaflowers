@@ -7,9 +7,13 @@ export const sympathyFlowersEtiquette: BlogArticle = {
     en: "Sympathy flowers: what to send, where to send it and when",
     es: "Flores de condolencias: qué enviar, a dónde y cuándo",
   },
+  seoTitle: {
+    en: "Sympathy & Funeral Flowers Etiquette: What to Send",
+    es: "Flores de condolencias: qué enviar, a dónde y cuándo",
+  },
   description: {
-    en: "A plain guide to funeral and sympathy flowers: sprays, wreaths, crosses and baskets, what goes to the funeral home versus the house, timing and what the card should say.",
-    es: "Una guía clara sobre flores fúnebres y de condolencias: sprays, coronas, cruces y canastas, qué va a la funeraria y qué a la casa, tiempos y qué poner en la tarjeta.",
+    en: "Funeral and sympathy flowers explained: sprays, wreaths, crosses and baskets, what goes to the funeral home or the house, and when to send.",
+    es: "Flores fúnebres y de condolencias: sprays, coronas, cruces y canastas, qué va a la funeraria y qué a la casa, y cuándo enviarlas.",
   },
   date: "2026-12-07",
   readingMinutes: 6,

@@ -7,9 +7,13 @@ export const sameDayDeliveryLongIsland: BlogArticle = {
     en: "Same-day flower delivery on Long Island: how it really works",
     es: "Entrega de flores el mismo día en Long Island: cómo funciona de verdad",
   },
+  seoTitle: {
+    en: "Same-Day Flower Delivery on Long Island: How It Works",
+    es: "Entrega de flores el mismo día en Long Island: cómo funciona",
+  },
   description: {
     en: "Order cutoff, delivery areas, what a local florist does differently from a national site, and how to make sure your flowers arrive today in Nassau County.",
-    es: "Hora límite, zonas de entrega, qué hace distinto una floristería local frente a un sitio nacional, y cómo asegurarte de que tus flores lleguen hoy en Nassau County.",
+    es: "Hora límite, zonas de entrega y qué hace distinto una floristería local: cómo asegurarte de que tus flores lleguen hoy en Nassau County.",
   },
   date: "2026-12-07",
   readingMinutes: 5,

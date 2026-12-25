@@ -7,9 +7,13 @@ export const makeFlowersLastLonger: BlogArticle = {
     en: "How to make fresh flowers last longer: 8 florist habits",
     es: "Cómo hacer que las flores frescas duren más: 8 hábitos de florista",
   },
+  seoTitle: {
+    en: "How to Keep Flowers Fresh Longer: 8 Florist Tips That Work",
+    es: "Cómo hacer que las flores duren más: 8 trucos de florista",
+  },
   description: {
-    en: "The eight things we do in the shop to keep cut flowers fresh for a week or more — clean water, a fresh cut, the right spot — and the myths that don't help.",
-    es: "Las ocho cosas que hacemos en la floristería para que las flores cortadas duren una semana o más — agua limpia, corte fresco, buen lugar — y los mitos que no ayudan.",
+    en: "Keep cut flowers fresh for a week or more: the 8 things florists do — clean water, a fresh cut, the right spot — and the myths that don't help.",
+    es: "Haz que tus flores duren una semana o más: los 8 hábitos de florista — agua limpia, corte fresco, buen lugar — y los mitos que no ayudan.",
   },
   date: "2026-12-07",
   readingMinutes: 5,

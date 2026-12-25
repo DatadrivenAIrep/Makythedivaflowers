@@ -31,9 +31,9 @@ describe("buildProductJsonLd", () => {
     expect(data.brand.name).toBe("Maky The Diva Flowers");
   });
 
-  it("sets lowPrice to the Standard (lowest) variant", () => {
+  it("prices the offer at the Standard (lowest) variant", () => {
     const data = buildProductJsonLd(fx(), "en", ORIGIN);
-    expect(data.offers?.lowPrice).toBe("79.00");
+    expect(data.offers?.price).toBe("79.00");
     expect(data.offers?.priceCurrency).toBe("USD");
     expect(data.offers?.itemCondition).toBe("https://schema.org/NewCondition");
   });
@@ -48,11 +48,12 @@ describe("buildProductJsonLd", () => {
     expect(data.image).toEqual([`${ORIGIN}/products/roses.jpg`]);
   });
 
-  it("states the real price range, not just the floor", () => {
-    const data = buildProductJsonLd(fx(), "en", ORIGIN);
-    expect(data.offers?.lowPrice).toBe("79.00");
-    expect(data.offers?.highPrice).toBe("105.00");
-    expect(data.offers?.offerCount).toBe(2);
+  it("emits a plain Offer, which merchant listings require (never AggregateOffer)", () => {
+    const offers = buildProductJsonLd(fx(), "en", ORIGIN).offers as Record<string, unknown>;
+    expect(offers["@type"]).toBe("Offer");
+    expect(offers.lowPrice).toBeUndefined();
+    expect(offers.highPrice).toBeUndefined();
+    expect(offers.offerCount).toBeUndefined();
   });
 
   it("carries a return policy Google will accept, inside the offer", () => {

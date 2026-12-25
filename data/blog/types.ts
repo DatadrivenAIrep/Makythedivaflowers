@@ -26,6 +26,12 @@ export type BlogArticle = {
   slug: string;
   category: BlogCategory;
   title: L;
+  /**
+   * The <title> tag only (the page keeps `title` as its H1). Written around
+   * the words people actually search — Search Console, Dec 2026 — and short
+   * enough to show whole: 66 characters at most, no brand suffix.
+   */
+  seoTitle?: L;
   /** Excerpt on the index and the meta description (aim for 140–160 characters). */
   description: L;
   /** YYYY-MM-DD */

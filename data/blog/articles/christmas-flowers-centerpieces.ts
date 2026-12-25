@@ -7,9 +7,13 @@ export const christmasFlowersCenterpieces: BlogArticle = {
     en: "Christmas flowers and centerpieces: what to choose and how to keep them fresh",
     es: "Flores y centros de mesa de Navidad: qué elegir y cómo mantenerlos frescos",
   },
+  seoTitle: {
+    en: "Christmas Flowers & Centerpieces: What to Choose",
+    es: "Flores y centros de mesa de Navidad: cómo elegirlos",
+  },
   description: {
-    en: "The classic Christmas flowers, how to size a centerpiece for your table, when to order for the holidays and how to keep evergreens and amaryllis fresh through New Year's.",
-    es: "Las flores clásicas de Navidad, cómo elegir el tamaño del centro para tu mesa, cuándo pedir para las fiestas y cómo mantener frescos el pino y el amarilis hasta Año Nuevo.",
+    en: "The classic Christmas flowers, how to size a centerpiece for your table, when to order, and how to keep evergreens and amaryllis fresh.",
+    es: "Las flores clásicas de Navidad, cómo elegir el tamaño del centro de mesa, cuándo pedir y cómo mantener frescos el pino y el amarilis.",
   },
   date: "2026-12-07",
   readingMinutes: 5,

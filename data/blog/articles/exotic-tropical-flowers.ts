@@ -7,6 +7,10 @@ export const exoticTropicalFlowers: BlogArticle = {
     en: "A guide to exotic flowers: orchids, anthurium, protea and more",
     es: "Guía de flores exóticas: orquídeas, anturios, proteas y más",
   },
+  seoTitle: {
+    en: "Exotic Flowers Guide: Orchids, Anthurium, Protea & More",
+    es: "Flores exóticas: guía de orquídeas, anturios y proteas",
+  },
   description: {
     en: "Meet the tropical flowers behind our exotic arrangements — what each one is, how long it lasts, how to care for it and when an exotic piece is the right gift.",
     es: "Conoce las flores tropicales de nuestros arreglos exóticos — qué es cada una, cuánto dura, cómo cuidarla y cuándo una pieza exótica es el regalo correcto.",

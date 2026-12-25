@@ -6,14 +6,6 @@ import { productRichDescription } from "@/lib/seo/product-detail";
 
 const usd = (cents: number) => (cents / 100).toFixed(2);
 
-/** Cheapest and dearest variant, so AggregateOffer can state a real range. */
-function priceRange(product: Product): { low: number; high: number } {
-  const prices = product.variants.map((v) => v.priceCents);
-  return {
-    low: startingPriceCents(product),
-    high: prices.length ? Math.max(...prices) : startingPriceCents(product),
-  };
-}
 
 /**
  * Delivery, as we actually charge it: 16 zones between $10 and $25, same-day
@@ -74,7 +66,6 @@ export function buildProductJsonLd(
   origin: string = SITE.url,
   now: Date = new Date(),
 ) {
-  const { low, high } = priceRange(product);
   const url = `${origin}/${locale}/product/${product.slug}`;
   const available = isAvailableNow(product, now);
 
@@ -104,11 +95,15 @@ export function buildProductJsonLd(
     offers: product.quoteOnly
       ? undefined
       : {
-          "@type": "AggregateOffer",
+          // A plain Offer, not AggregateOffer. Google's merchant listings
+          // "require an Offer as the merchant has to be the seller"; with
+          // AggregateOffer every product stayed out of that report
+          // (Search Console showed no merchant-listing data, 2026-12).
+          // The price is the starting price: the same figure the Merchant
+          // Center feed publishes, so feed and page never disagree.
+          "@type": "Offer",
           priceCurrency: "USD",
-          lowPrice: usd(low),
-          highPrice: usd(high),
-          offerCount: product.variants.length,
+          price: usd(startingPriceCents(product)),
           priceValidUntil,
           // Seasonal pieces go OutOfStock out of season instead of advertising
           // stock we cannot build.
