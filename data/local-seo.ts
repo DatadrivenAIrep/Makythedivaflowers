@@ -30,6 +30,21 @@ export type LocalCity = {
 
 export const LOCAL_CITIES: LocalCity[] = [
   {
+    // The shop's own town. Added 2026-12 — Search Console showed people
+    // searching "diva florist albertson" with no page to land on.
+    slug: "albertson-ny",
+    name: "Albertson",
+    kind: "hamlet",
+    zips: ["11507"],
+    neighbors: ["Williston Park", "Roslyn Heights", "Searingtown", "East Williston"],
+    miles: 0.5,
+    driveMinutes: 3,
+    note: {
+      en: "Albertson is home: the studio is at 1077 Willis Avenue, so this is our shortest delivery run and our lowest delivery fee. You can also skip delivery altogether — order online or by phone, choose pickup, and collect your arrangement from the shop the same day.",
+      es: "Albertson es nuestra casa: el taller está en 1077 Willis Avenue, así que este es nuestro recorrido más corto y nuestra tarifa de entrega más baja. También puedes prescindir de la entrega — pide en línea o por teléfono, elige recoger en tienda y pasa por tu arreglo el mismo día.",
+    },
+  },
+  {
     slug: "roslyn-ny",
     name: "Roslyn",
     kind: "village",
@@ -271,6 +286,22 @@ export const getOccasion = (slug: string) => LOCAL_OCCASIONS.find((o) => o.slug 
  * Keyed `${citySlug}:${occasionSlug}`.
  */
 export const LOCAL_INTERSECTIONS: Record<string, { en: string; es: string }> = {
+  "albertson-ny:wedding": {
+    en: "For an Albertson wedding the studio is minutes from wherever you are getting ready, and that changes how we work: the personal flowers — bridal bouquet, boutonnières, corsages — can be collected from the shop or delivered that same morning, finished as late as possible so they are at their freshest. Come by beforehand and choose with real flowers in front of you rather than from photos.",
+    es: "Para una boda en Albertson el taller queda a minutos de donde te estés arreglando, y eso cambia cómo trabajamos: las flores personales — ramo de novia, boutonnières, corsages — se pueden recoger en la tienda o entregar esa misma mañana, terminadas lo más tarde posible para que estén en su punto. Pasa antes y elige con flores reales delante, no con fotos.",
+  },
+  "albertson-ny:sympathy": {
+    en: "When the service or the family home is in Albertson we are already in town, so there is no long drive between our bench and the door. Tell us whether the piece goes to the funeral home, the church or the house, and what time the visitation starts — sympathy flowers should be in place before the family arrives, not carried in while they are receiving people.",
+    es: "Cuando el servicio o la casa de la familia está en Albertson ya estamos en el pueblo, así que no hay un trayecto largo entre nuestra mesa de trabajo y la puerta. Dinos si la pieza va a la funeraria, a la iglesia o a la casa, y a qué hora empieza la velación — las flores de condolencias deben estar colocadas antes de que llegue la familia, no entrar mientras recibe a la gente.",
+  },
+  "albertson-ny:birthday": {
+    en: "A birthday in Albertson is the simplest order we take: the address is minutes from the studio, the delivery fee is the lowest we charge, and if the plan changes you can pick the arrangement up at 1077 Willis Avenue instead. Order before the cutoff for same-day delivery, or stop by the shop and tell us what the birthday person loves.",
+    es: "Un cumpleaños en Albertson es el pedido más sencillo que recibimos: la dirección está a minutos del taller, la tarifa de entrega es la más baja que cobramos y, si cambian los planes, puedes recoger el arreglo en 1077 Willis Avenue. Pide antes de la hora límite para entrega el mismo día, o pasa por la tienda y cuéntanos qué le gusta a quien cumple años.",
+  },
+  "albertson-ny:anniversary": {
+    en: "For an anniversary in Albertson you have an option most of our customers do not: collect the flowers yourself on the way home and hand them over in person. Call ahead with the time you will pass 1077 Willis Avenue and we will have them wrapped and waiting — or let us deliver, at the lowest fee we charge anywhere.",
+    es: "Para un aniversario en Albertson tienes una opción que la mayoría de nuestros clientes no tiene: recoger las flores tú mismo camino a casa y entregarlas en persona. Llama antes con la hora a la que pasarás por 1077 Willis Avenue y las tendremos envueltas y listas — o deja que las entreguemos, con la tarifa más baja que cobramos.",
+  },
   // ---- Roslyn ----------------------------------------------------------
   "roslyn-ny:wedding": {
     en: "Roslyn weddings tend to split between the harbour and the hill, and the two want different things. Waterfront ceremonies get wind off the water, so we build bouquets with a tighter binding point and skip the top-heavy focal flowers that look magnificent indoors and shred outside. For the country club and estate sites up the hill, we can deliver, install and be gone before a morning ceremony because we are seven minutes away — no staging trip the day before.",
