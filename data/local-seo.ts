@@ -135,6 +135,126 @@ export const LOCAL_CITIES: LocalCity[] = [
       es: "Williston Park es el siguiente pueblo bajando por Willis Avenue — tan cerca que recoger en tienda suele ser más rápido que la entrega. Si pides antes del mediodía solemos tenerlo listo para cuando llegues, y los pedidos de Hillside Avenue salen en el primer recorrido del día.",
     },
   },
+  // Added 2026-12: the nine towns that already had their own delivery fee in
+  // data/delivery-zones.ts but no page. ZIPs come from that table; the
+  // operational sentences are drafts for the owner to confirm, like the rest.
+  {
+    slug: "carle-place-ny",
+    name: "Carle Place",
+    kind: "hamlet",
+    zips: ["11514"],
+    neighbors: ["Westbury", "Mineola", "Garden City", "Old Westbury"],
+    miles: 3.3,
+    driveMinutes: 9,
+    note: {
+      en: "Carle Place sits between Mineola and Westbury along Old Country Road, about nine minutes from the studio. Most of our Carle Place orders go to homes on the side streets rather than the shopping strip, so a house number and a phone number for the recipient are what get flowers to the right door the first time.",
+      es: "Carle Place queda entre Mineola y Westbury sobre Old Country Road, a unos nueve minutos del taller. La mayoría de nuestros pedidos para Carle Place van a casas en las calles laterales y no a la zona comercial, así que el número de la casa y un teléfono de quien recibe son lo que lleva las flores a la puerta correcta a la primera.",
+    },
+  },
+  {
+    slug: "westbury-ny",
+    name: "Westbury",
+    kind: "village",
+    zips: ["11590"],
+    neighbors: ["New Cassel", "Old Westbury", "Carle Place", "Salisbury"],
+    miles: 4.4,
+    driveMinutes: 12,
+    note: {
+      en: "Westbury is about twelve minutes east of the studio, with Post Avenue as its main street. Many of our Westbury customers order in Spanish, and so can you: call or text us in either language, and the card message is written exactly as you dictate it, accents included.",
+      es: "Westbury queda a unos doce minutos al este del taller, con Post Avenue como calle principal. Muchos de nuestros clientes de Westbury piden en español, y tú también puedes: llámanos o escríbenos en cualquiera de los dos idiomas, y el mensaje de la tarjeta se escribe tal como lo dictas, con sus acentos.",
+    },
+  },
+  {
+    slug: "old-westbury-ny",
+    name: "Old Westbury",
+    kind: "village",
+    zips: ["11568"],
+    neighbors: ["Westbury", "Roslyn Heights", "East Hills", "Jericho"],
+    miles: 3.6,
+    driveMinutes: 10,
+    note: {
+      en: "Old Westbury is about ten minutes east, and it is a village of long driveways: many houses sit far back from the road behind a gate. Give us the gate code or a number that will be answered, and tell us whether to leave flowers with staff at the house — otherwise the driver is standing at an intercom with nobody on the other end.",
+      es: "Old Westbury queda a unos diez minutos al este, y es un pueblo de entradas largas: muchas casas están muy retiradas de la calle, detrás de un portón. Danos el código del portón o un teléfono que sí contesten, y dinos si dejamos las flores con el personal de la casa — de lo contrario el conductor queda frente a un intercomunicador sin nadie al otro lado.",
+    },
+  },
+  {
+    slug: "greenvale-ny",
+    name: "Greenvale",
+    kind: "hamlet",
+    zips: ["11548"],
+    neighbors: ["Roslyn Harbor", "East Hills", "Glen Head", "Old Brookville"],
+    miles: 3.7,
+    driveMinutes: 10,
+    note: {
+      en: "Greenvale is a small hamlet where Northern Boulevard meets Glen Cove Road, about ten minutes north of the studio. It is on the way to everything else we deliver on the North Shore, so Greenvale orders ride along on the Roslyn and Glen Head runs and rarely wait for a vehicle of their own.",
+      es: "Greenvale es un hamlet pequeño donde Northern Boulevard se cruza con Glen Cove Road, a unos diez minutos al norte del taller. Queda de camino a todo lo demás que entregamos en la costa norte, así que los pedidos de Greenvale viajan en los recorridos de Roslyn y Glen Head y rara vez esperan un vehículo propio.",
+    },
+  },
+  {
+    slug: "glen-head-ny",
+    name: "Glen Head",
+    kind: "hamlet",
+    zips: ["11545"],
+    neighbors: ["Sea Cliff", "Glenwood Landing", "Old Brookville", "Greenvale"],
+    miles: 5.8,
+    driveMinutes: 16,
+    note: {
+      en: "Glen Head is roughly sixteen minutes north of the studio, past Greenvale on Glen Cove Road. We group Glen Head with Sea Cliff and Glenwood Landing on one North Shore run, so the earlier in the day you order, the more choice you have over when it arrives.",
+      es: "Glen Head queda a unos dieciséis minutos al norte del taller, pasando Greenvale por Glen Cove Road. Agrupamos Glen Head con Sea Cliff y Glenwood Landing en un solo recorrido de la costa norte, así que cuanto más temprano pidas, más puedes elegir a qué hora llega.",
+    },
+  },
+  {
+    slug: "sea-cliff-ny",
+    name: "Sea Cliff",
+    kind: "village",
+    zips: ["11579"],
+    neighbors: ["Glen Cove", "Glen Head", "Glenwood Landing", "Roslyn Harbor"],
+    miles: 6.8,
+    driveMinutes: 19,
+    note: {
+      en: "Sea Cliff is one of our longer runs, close to twenty minutes, and the village is about a square mile of steep, narrow streets above Hempstead Harbor. Many of its Victorian houses have steps up from the road, so we build Sea Cliff arrangements to be carried by hand and keep the tallest pieces well secured for the climb.",
+      es: "Sea Cliff es uno de nuestros recorridos más largos, cerca de veinte minutos, y el pueblo es más o menos una milla cuadrada de calles empinadas y angostas sobre Hempstead Harbor. Muchas de sus casas victorianas tienen escalones desde la calle, así que armamos los arreglos de Sea Cliff para llevarlos a mano y aseguramos bien las piezas más altas para la subida.",
+    },
+  },
+  {
+    slug: "glenwood-landing-ny",
+    name: "Glenwood Landing",
+    kind: "hamlet",
+    zips: ["11547"],
+    neighbors: ["Glen Head", "Sea Cliff", "Roslyn Harbor", "Greenvale"],
+    miles: 5.2,
+    driveMinutes: 14,
+    note: {
+      en: "Glenwood Landing is a small hamlet on the east shore of Hempstead Harbor, about fourteen minutes from the studio. It shares a run with Glen Head and Sea Cliff. House numbers here can be hard to spot from the road, so a description of the house or a phone number for the recipient helps more than you would expect.",
+      es: "Glenwood Landing es un hamlet pequeño en la orilla este de Hempstead Harbor, a unos catorce minutos del taller. Comparte recorrido con Glen Head y Sea Cliff. Aquí los números de las casas a veces cuestan de ver desde la calle, así que una descripción de la casa o un teléfono de quien recibe ayuda más de lo que uno pensaría.",
+    },
+  },
+  {
+    slug: "floral-park-ny",
+    name: "Floral Park",
+    kind: "village",
+    zips: ["11001"],
+    neighbors: ["Bellerose", "Stewart Manor", "New Hyde Park", "Elmont"],
+    miles: 5.8,
+    driveMinutes: 16,
+    note: {
+      en: "Floral Park is about sixteen minutes southwest, on the Queens line. The village was named for the seed and flower business that once grew here, and many of its streets still carry flower names — so please give us the full street name and house number, because Tulip, Carnation and Violet are easier to confuse than you might think.",
+      es: "Floral Park queda a unos dieciséis minutos al suroeste, en el límite con Queens. El pueblo debe su nombre al negocio de semillas y flores que alguna vez creció aquí, y muchas de sus calles todavía llevan nombres de flores — así que danos el nombre completo de la calle y el número, porque Tulip, Carnation y Violet se confunden más fácil de lo que parece.",
+    },
+  },
+  {
+    slug: "elmont-ny",
+    name: "Elmont",
+    kind: "hamlet",
+    zips: ["11003"],
+    neighbors: ["Franklin Square", "Valley Stream", "Floral Park", "North Valley Stream"],
+    miles: 7.8,
+    driveMinutes: 21,
+    note: {
+      en: "Elmont is our longest named run, a little over twenty minutes down to the Queens border, and Hempstead Turnpike is busy most of the day. On event days at Belmont Park and the arena the traffic doubles, so tell us early if your delivery falls on one — we will send it out ahead of the crowd.",
+      es: "Elmont es nuestro recorrido con nombre más largo, poco más de veinte minutos hasta el límite con Queens, y Hempstead Turnpike va cargada casi todo el día. Los días de evento en Belmont Park y en la arena el tráfico se duplica, así que avísanos temprano si tu entrega cae en uno — la sacamos antes de que llegue la multitud.",
+    },
+  },
 ];
 
 export type LocalOccasion = {
@@ -426,6 +546,150 @@ export const LOCAL_INTERSECTIONS: Record<string, { en: string; es: string }> = {
   "williston-park-ny:anniversary": {
     en: "Being this close means we can do the thing that is otherwise impossible: deliver at a specific minute. If you want roses to arrive while you are both at the table, tell us the time and for Williston Park we can actually hold to it. That is a promise we would not make to Port Washington.",
     es: "Estar tan cerca nos permite hacer lo que de otro modo es imposible: entregar a un minuto concreto. Si quieres que las rosas lleguen mientras estáis los dos en la mesa, dinos la hora y para Williston Park sí podemos cumplirla. Esa es una promesa que no haríamos para Port Washington.",
+  },
+  "carle-place-ny:wedding": {
+    en: "A Carle Place wedding usually means a ceremony in one town and a reception in another, with Old Country Road in between. Give us both addresses and both times when you book: we plan the bouquets, the ceremony pieces and the centrepieces as separate deliveries so nothing waits in a warm car while the photographs are being taken.",
+    es: "Una boda en Carle Place suele significar ceremonia en un pueblo y recepción en otro, con Old Country Road en medio. Danos las dos direcciones y las dos horas al reservar: planificamos los ramos, las piezas de ceremonia y los centros de mesa como entregas separadas para que nada espere en un auto caliente mientras se toman las fotos.",
+  },
+  "carle-place-ny:sympathy": {
+    en: "For a sympathy order in Carle Place, tell us first where the family is receiving people — the funeral home, the church or the house — because each one takes a different kind of piece. Standing sprays and wreaths belong at the service; a low arrangement or a plant is kinder for a home that will be full of visitors all week.",
+    es: "Para un pedido de condolencias en Carle Place, dinos primero dónde recibe la familia — la funeraria, la iglesia o la casa — porque cada lugar pide una pieza distinta. Los sprays de pie y las coronas van al servicio; un arreglo bajo o una planta es más considerado para una casa que estará llena de visitas toda la semana.",
+  },
+  "carle-place-ny:birthday": {
+    en: "Birthday flowers for Carle Place leave on the same run as Mineola and Westbury, so an order placed before the cutoff is normally there that afternoon. If the birthday person works on Old Country Road, send to the workplace with the business name and a contact number — a desk delivery at midday is a better surprise than a doorstep at six.",
+    es: "Las flores de cumpleaños para Carle Place salen en el mismo recorrido que Mineola y Westbury, así que un pedido antes de la hora límite normalmente llega esa tarde. Si quien cumple años trabaja en Old Country Road, envía al trabajo con el nombre del negocio y un teléfono — una entrega en el escritorio al mediodía sorprende más que una en la puerta a las seis.",
+  },
+  "carle-place-ny:anniversary": {
+    en: "For an anniversary in Carle Place, decide whether the flowers should be waiting at home or arrive while you are both there, and tell us which. We can deliver earlier in the day so they are on the table when you walk in, or you can collect them from the studio on Willis Avenue and carry them through the door yourself.",
+    es: "Para un aniversario en Carle Place, decide si las flores deben estar esperando en casa o llegar cuando estén los dos, y dinos cuál. Podemos entregar más temprano para que estén en la mesa cuando entren, o puedes recogerlas en el taller de Willis Avenue y cruzar la puerta con ellas en la mano.",
+  },
+  "westbury-ny:wedding": {
+    en: "Westbury weddings often bring two families and two traditions to the same room, and the flowers have to speak to both. Tell us what matters at home — a colour, a flower your mother carried, a saint's day — and we build it into the bouquet and the church pieces instead of handing you a standard package.",
+    es: "Las bodas en Westbury suelen reunir a dos familias y dos tradiciones en un mismo salón, y las flores tienen que hablarle a las dos. Cuéntanos qué importa en casa — un color, una flor que llevó tu mamá, el día de un santo — y lo incorporamos al ramo y a las piezas de la iglesia en lugar de darte un paquete estándar.",
+  },
+  "westbury-ny:sympathy": {
+    en: "When a family in Westbury is grieving, relatives often order from far away and in a hurry. We take sympathy orders by phone in English or Spanish, write the ribbon or card in the language the family reads, and confirm the service time with you before the piece leaves, so it arrives ahead of the visitation and not after it.",
+    es: "Cuando una familia de Westbury está de luto, los parientes suelen pedir desde lejos y con prisa. Tomamos pedidos de condolencias por teléfono en inglés o español, escribimos la cinta o la tarjeta en el idioma que lee la familia y confirmamos contigo la hora del servicio antes de que salga la pieza, para que llegue antes de la velación y no después.",
+  },
+  "westbury-ny:birthday": {
+    en: "For a birthday in Westbury, the card matters as much as the flowers. Dictate the message in whichever language the birthday person grew up with and we will print it exactly that way. Orders placed before the cutoff go out the same afternoon; for a quinceañera or a big family party, call a few days ahead instead.",
+    es: "Para un cumpleaños en Westbury, la tarjeta importa tanto como las flores. Dicta el mensaje en el idioma con el que creció quien cumple años y lo imprimimos tal cual. Los pedidos antes de la hora límite salen esa misma tarde; para una quinceañera o una fiesta familiar grande, mejor llama con unos días de anticipación.",
+  },
+  "westbury-ny:anniversary": {
+    en: "An anniversary delivery to Westbury works best with a time window rather than just a date. Tell us when someone will be home, or send to the workplace on Post Avenue or Old Country Road with the business name. Roses are the usual request, but ask what came in that morning — the best stems of the day are rarely the obvious ones.",
+    es: "Una entrega de aniversario en Westbury funciona mejor con una franja horaria y no solo una fecha. Dinos cuándo habrá alguien en casa, o envía al trabajo en Post Avenue u Old Country Road con el nombre del negocio. Las rosas son lo habitual, pero pregunta qué llegó esa mañana — los mejores tallos del día rara vez son los obvios.",
+  },
+  "old-westbury-ny:wedding": {
+    en: "Old Westbury weddings are often held on private grounds, which means there is no venue coordinator to receive the flowers. We need one named person on site, the gate arrangements and the exact spot for each piece before the day. Outdoor ceremonies also change the design: stems are chosen for sun and wind, and installed pieces are weighted to stay put.",
+    es: "Las bodas en Old Westbury suelen hacerse en terrenos privados, lo que significa que no hay un coordinador del lugar que reciba las flores. Necesitamos una persona concreta en el sitio, el acceso por el portón y el punto exacto de cada pieza antes del día. Las ceremonias al aire libre también cambian el diseño: elegimos tallos que aguanten sol y viento, y las piezas instaladas llevan peso para no moverse.",
+  },
+  "old-westbury-ny:sympathy": {
+    en: "For a sympathy delivery to a home in Old Westbury, access is the thing to settle first. Send us the gate code or the name of whoever is answering the door that week, and we will bring the arrangement up to the house rather than leaving it at the road. A low piece or an orchid plant suits a household that is receiving visitors.",
+    es: "Para una entrega de condolencias a una casa en Old Westbury, lo primero es resolver el acceso. Envíanos el código del portón o el nombre de quien abre la puerta esa semana, y llevamos el arreglo hasta la casa en lugar de dejarlo en la calle. Una pieza baja o una orquídea en maceta va bien en un hogar que está recibiendo visitas.",
+  },
+  "old-westbury-ny:birthday": {
+    en: "A birthday order for Old Westbury needs one extra line that other towns do not: how the driver gets in. With a gate code or a contact number we deliver to the front door the same day; if the birthday is on one of the college campuses in the village, give us the building and the recipient's mobile number instead.",
+    es: "Un pedido de cumpleaños para Old Westbury necesita un dato extra que otros pueblos no piden: cómo entra el conductor. Con el código del portón o un teléfono de contacto entregamos en la puerta principal el mismo día; si el cumpleaños es en uno de los campus universitarios del pueblo, danos el edificio y el celular de quien recibe.",
+  },
+  "old-westbury-ny:anniversary": {
+    en: "For an anniversary in Old Westbury we would rather plan than rush. Larger arrangements for an entrance hall or a dining table are built to the size of the space, so tell us where the piece will stand and roughly how tall the ceiling is. Order a day or two ahead and we will source the stems for it specifically.",
+    es: "Para un aniversario en Old Westbury preferimos planear antes que correr. Los arreglos grandes para un recibidor o una mesa de comedor se construyen a la medida del espacio, así que dinos dónde irá la pieza y más o menos qué altura tiene el techo. Pide con uno o dos días de anticipación y conseguimos los tallos pensando en ella.",
+  },
+  "greenvale-ny:wedding": {
+    en: "For a wedding in or near Greenvale, the question we ask first is where the photographs happen, because that is where the bouquet has to look its best. We deliver personal flowers to wherever the couple is getting ready and take the ceremony and reception pieces straight to the venue, timed so each one is set before guests arrive.",
+    es: "Para una boda en Greenvale o cerca, lo primero que preguntamos es dónde se toman las fotos, porque ahí es donde el ramo tiene que verse mejor. Entregamos las flores personales donde la pareja se esté arreglando y llevamos las piezas de ceremonia y recepción directo al lugar, a tiempo para que cada una esté colocada antes de que lleguen los invitados.",
+  },
+  "greenvale-ny:sympathy": {
+    en: "Sympathy flowers for Greenvale travel a short, direct route from our studio, so a piece ordered in the morning can normally be delivered the same day. Tell us the name of the person who has died as well as the family's name — funeral homes file arrangements under the first, and that one detail prevents most misdeliveries.",
+    es: "Las flores de condolencias para Greenvale recorren una ruta corta y directa desde nuestro taller, así que una pieza pedida en la mañana normalmente se entrega el mismo día. Dinos el nombre de la persona fallecida además del apellido de la familia — las funerarias registran los arreglos con el primero, y ese solo dato evita la mayoría de las entregas equivocadas.",
+  },
+  "greenvale-ny:birthday": {
+    en: "Greenvale birthdays are often student birthdays, with the university campus just up Northern Boulevard. For a residence hall we need the building name and the student's mobile number, since flowers cannot be left at a locked door. For a home address in Greenvale, an order before the cutoff arrives the same afternoon.",
+    es: "Los cumpleaños en Greenvale muchas veces son de estudiantes, con el campus universitario a un paso por Northern Boulevard. Para una residencia necesitamos el nombre del edificio y el celular del estudiante, porque las flores no se pueden dejar en una puerta cerrada. Para una casa en Greenvale, un pedido antes de la hora límite llega esa misma tarde.",
+  },
+  "greenvale-ny:anniversary": {
+    en: "An anniversary in Greenvale often ends at a table on Northern Boulevard or Glen Cove Road. If you would like flowers waiting at the restaurant, call them first to make sure they will accept a delivery, then give us the reservation name and time. Otherwise we deliver to the house earlier in the day.",
+    es: "Un aniversario en Greenvale muchas veces termina en una mesa sobre Northern Boulevard o Glen Cove Road. Si quieres que las flores esperen en el restaurante, llámalos primero para confirmar que aceptan la entrega y luego danos el nombre y la hora de la reserva. Si no, entregamos en la casa más temprano ese día.",
+  },
+  "glen-head-ny:wedding": {
+    en: "For a Glen Head wedding we plan the drive as carefully as the design. Bouquets travel upright in water and are finished at the last moment; centrepieces go separately to the reception. Tell us the ceremony time and where the wedding party is dressing, and we work backwards from there so the flowers are never the thing running late.",
+    es: "Para una boda en Glen Head planificamos el trayecto con el mismo cuidado que el diseño. Los ramos viajan de pie y en agua, y se terminan a último momento; los centros de mesa van aparte a la recepción. Dinos la hora de la ceremonia y dónde se viste el cortejo, y trabajamos hacia atrás desde ahí para que las flores nunca sean lo que llega tarde.",
+  },
+  "glen-head-ny:sympathy": {
+    en: "When we deliver sympathy flowers to Glen Head, we ask for the service schedule before anything else. A piece for the first evening of visitation has to be there well ahead of the family; one for the house can follow a day or two later, when the first rush of visitors has passed and the gesture is noticed more.",
+    es: "Cuando entregamos flores de condolencias en Glen Head, antes que nada pedimos el horario del servicio. Una pieza para la primera noche de velación tiene que estar ahí mucho antes que la familia; una para la casa puede llegar uno o dos días después, cuando ya pasó la primera oleada de visitas y el gesto se nota más.",
+  },
+  "glen-head-ny:birthday": {
+    en: "A birthday order for Glen Head is best placed in the morning. The North Shore run leaves once the day's arrangements are built, and orders in before it goes are delivered that afternoon. Tell us if nobody will be home: we would rather agree a neighbour or a later time with you than leave flowers on a step.",
+    es: "Un pedido de cumpleaños para Glen Head conviene hacerlo en la mañana. El recorrido de la costa norte sale cuando los arreglos del día están listos, y los pedidos que entran antes se entregan esa tarde. Avísanos si no habrá nadie en casa: preferimos acordar contigo un vecino o una hora más tarde antes que dejar flores en un escalón.",
+  },
+  "glen-head-ny:anniversary": {
+    en: "For an anniversary in Glen Head, tell us the year you are marking. It changes what we suggest — a first anniversary and a fortieth do not call for the same flowers — and it gives us something true to design around. Order a day ahead if you want a particular rose colour held for you.",
+    es: "Para un aniversario en Glen Head, dinos qué año celebran. Cambia lo que sugerimos — un primer aniversario y un cuadragésimo no piden las mismas flores — y nos da algo verdadero sobre lo cual diseñar. Pide con un día de anticipación si quieres que te apartemos un color de rosa en particular.",
+  },
+  "sea-cliff-ny:wedding": {
+    en: "A Sea Cliff wedding usually has the harbour in the background, and wind off the water in the foreground. We design for it: bouquets wired a little more firmly, ceremony pieces weighted, nothing so delicate that an hour outdoors will undo it. Tell us whether the ceremony is on the water side of the village when you book.",
+    es: "Una boda en Sea Cliff suele tener el puerto de fondo y el viento del agua en primer plano. Diseñamos para eso: ramos con un poco más de alambre, piezas de ceremonia con peso, nada tan delicado que una hora al aire libre lo deshaga. Al reservar, dinos si la ceremonia es del lado del agua.",
+  },
+  "sea-cliff-ny:sympathy": {
+    en: "For sympathy flowers going to Sea Cliff, a house delivery is often the most appreciated: it is a small village and neighbours tend to gather at the home. We suggest something that needs no arranging on arrival — a finished piece in its own vessel — and we carry it up to the door rather than leaving it at the kerb.",
+    es: "Para flores de condolencias que van a Sea Cliff, la entrega en la casa suele ser la más apreciada: es un pueblo pequeño y los vecinos tienden a reunirse en el hogar. Sugerimos algo que no haya que acomodar al llegar — una pieza terminada en su propio recipiente — y la subimos hasta la puerta en lugar de dejarla en la acera.",
+  },
+  "sea-cliff-ny:birthday": {
+    en: "Birthday flowers for Sea Cliff should be ordered early in the day, because it sits at the far end of our North Shore run. Give us a phone number for the recipient: on streets this narrow the driver may need to call from the corner, and a two-minute conversation saves a card left in the door.",
+    es: "Las flores de cumpleaños para Sea Cliff conviene pedirlas temprano, porque queda al final de nuestro recorrido de la costa norte. Danos un teléfono de quien recibe: en calles tan angostas el conductor a veces tiene que llamar desde la esquina, y una conversación de dos minutos evita una tarjeta dejada en la puerta.",
+  },
+  "sea-cliff-ny:anniversary": {
+    en: "For an anniversary in Sea Cliff we like to send something with a longer life than a single evening — orchids, or an arrangement built to open over several days. Tell us the date a few days ahead if you can, and we will time the stems so they are at their best on the day itself.",
+    es: "Para un aniversario en Sea Cliff nos gusta enviar algo que dure más que una sola noche — orquídeas, o un arreglo pensado para abrir a lo largo de varios días. Si puedes, dinos la fecha con unos días de anticipación y calculamos los tallos para que estén en su mejor momento ese mismo día.",
+  },
+  "glenwood-landing-ny:wedding": {
+    en: "For a wedding in Glenwood Landing the guest list is often small and the setting does much of the work. That suits how we design: fewer pieces, each one made properly. Tell us the number of tables and whether anything stands outdoors by the harbour, and we will quote for exactly that, not for a package.",
+    es: "Para una boda en Glenwood Landing la lista de invitados suele ser corta y el lugar hace buena parte del trabajo. Eso va con nuestra forma de diseñar: menos piezas, cada una bien hecha. Dinos cuántas mesas hay y si algo queda al aire libre junto al puerto, y cotizamos exactamente eso, no un paquete.",
+  },
+  "glenwood-landing-ny:sympathy": {
+    en: "Sympathy orders for Glenwood Landing usually go to a home, and usually come from someone who cannot be there. Tell us what you would like the card to say and we will write it by hand; if you are unsure what to send, a white and green arrangement at a moderate size is right for almost every household.",
+    es: "Los pedidos de condolencias para Glenwood Landing casi siempre van a una casa, y casi siempre vienen de alguien que no puede estar ahí. Dinos qué quieres que diga la tarjeta y la escribimos a mano; si no sabes qué enviar, un arreglo blanco y verde de tamaño medio es apropiado para casi cualquier hogar.",
+  },
+  "glenwood-landing-ny:birthday": {
+    en: "A birthday delivery to Glenwood Landing goes out with the rest of the North Shore orders, so before the cutoff means the same day. If it is a surprise, say so: we will ring the recipient only to confirm someone is home, without saying who the flowers are from.",
+    es: "Una entrega de cumpleaños en Glenwood Landing sale con el resto de los pedidos de la costa norte, así que antes de la hora límite significa el mismo día. Si es sorpresa, dilo: llamamos a quien recibe solo para confirmar que hay alguien en casa, sin decir de parte de quién son las flores. Así la sorpresa sigue intacta.",
+  },
+  "glenwood-landing-ny:anniversary": {
+    en: "For an anniversary in Glenwood Landing, think about where the flowers will live once they arrive. A kitchen table, a mantel and a bedside each want a different shape and height. Tell us the spot and your budget, and we will build to it rather than sending a standard dozen and hoping it fits.",
+    es: "Para un aniversario en Glenwood Landing, piensa dónde van a vivir las flores cuando lleguen. Una mesa de cocina, una repisa y una mesa de noche piden cada una otra forma y otra altura. Dinos el lugar y tu presupuesto, y lo construimos a la medida en lugar de enviar una docena estándar y esperar que quepa.",
+  },
+  "floral-park-ny:wedding": {
+    en: "For a Floral Park wedding, the ceremony and the reception are frequently on opposite sides of the county line. We deliver to both, in Nassau and in Queens, on separate timed runs. Give us the church or venue name and its exact address when you book, since several share similar names across the border.",
+    es: "Para una boda en Floral Park, la ceremonia y la recepción muchas veces quedan en lados opuestos del límite del condado. Entregamos en ambos, en Nassau y en Queens, en recorridos separados y con hora. Al reservar danos el nombre de la iglesia o del salón y su dirección exacta, porque varios tienen nombres parecidos a uno y otro lado.",
+  },
+  "floral-park-ny:sympathy": {
+    en: "Sympathy flowers for Floral Park often need to cross into Queens for the service and come back to a home in the village afterwards. Tell us both addresses. We can send a standing piece to the funeral home and a smaller arrangement to the family's house on the same order, each with its own card.",
+    es: "Las flores de condolencias para Floral Park muchas veces tienen que cruzar a Queens para el servicio y volver después a una casa en el pueblo. Dinos las dos direcciones. Podemos enviar una pieza de pie a la funeraria y un arreglo más pequeño a la casa de la familia en el mismo pedido, cada uno con su tarjeta.",
+  },
+  "floral-park-ny:birthday": {
+    en: "A birthday order for Floral Park should reach us by late morning: it is one of our longer drives and Jericho Turnpike slows in the afternoon. Tell us whether the address is a house or an apartment, and include the bell or unit number — it is the detail most often missing from Floral Park orders.",
+    es: "Un pedido de cumpleaños para Floral Park conviene que nos llegue antes del final de la mañana: es uno de nuestros trayectos más largos y Jericho Turnpike se pone lento por la tarde. Dinos si la dirección es casa o apartamento, e incluye el timbre o el número de unidad — es el dato que más falta en los pedidos de Floral Park.",
+  },
+  "floral-park-ny:anniversary": {
+    en: "In a village named for flowers, an anniversary bouquet has something to live up to. For Floral Park we suggest ordering a day ahead so the stems can be chosen for you rather than pulled from what is left at four o'clock. Tell us the colours in the room and we will work with them.",
+    es: "En un pueblo que lleva nombre de flores, un ramo de aniversario tiene que estar a la altura. Para Floral Park sugerimos pedir con un día de anticipación para que los tallos se elijan para ti y no salgan de lo que queda a las cuatro de la tarde. Dinos los colores de la habitación y trabajamos con ellos.",
+  },
+  "elmont-ny:wedding": {
+    en: "An Elmont wedding is often a large one, with a full church and a long guest list. Large does not have to mean generic. Give us the number of tables, the colours of the bridal party and the church's rules about aisle and altar flowers, and we will plan pieces that can be moved from ceremony to reception where that makes sense.",
+    es: "Una boda en Elmont suele ser grande, con la iglesia llena y una lista larga de invitados. Grande no tiene por qué ser genérico. Danos el número de mesas, los colores del cortejo y las reglas de la iglesia sobre flores en el pasillo y el altar, y planificamos piezas que puedan pasar de la ceremonia a la recepción donde tenga sentido.",
+  },
+  "elmont-ny:sympathy": {
+    en: "For a funeral in Elmont, family members often order together from several places at once. We can coordinate: tell us who else is sending flowers and we will keep the pieces in one palette, label each with its own card, and deliver them together before the first viewing so the room looks considered rather than assembled.",
+    es: "Para un funeral en Elmont, los familiares muchas veces piden juntos desde varios lugares a la vez. Podemos coordinar: dinos quién más envía flores y mantenemos las piezas en una misma paleta, marcamos cada una con su tarjeta y las entregamos juntas antes de la primera velación, para que la sala se vea pensada y no improvisada.",
+  },
+  "elmont-ny:birthday": {
+    en: "Birthday flowers for Elmont need the earliest order of any town we serve by name, because of the distance. Order in the morning for the same day, or the evening before to be safe. Include a phone number for the recipient — if nobody answers the door, the driver will call before deciding what to do.",
+    es: "Las flores de cumpleaños para Elmont necesitan el pedido más temprano de todos los pueblos que atendemos por nombre, por la distancia. Pide en la mañana para el mismo día, o la noche anterior para ir a lo seguro. Incluye un teléfono de quien recibe — si nadie abre la puerta, el conductor llama antes de decidir qué hacer.",
+  },
+  "elmont-ny:anniversary": {
+    en: "For an anniversary in Elmont, book the delivery for the morning even if the dinner is at night. The flowers will have the whole day to be enjoyed, and you avoid the evening traffic on Hempstead Turnpike altogether. Tell us the message for the card when you order, so there is nothing left to chase later.",
+    es: "Para un aniversario en Elmont, pide la entrega para la mañana aunque la cena sea de noche. Las flores tendrán todo el día para disfrutarse, y evitas por completo el tráfico de la tarde en Hempstead Turnpike. Dinos el mensaje de la tarjeta al pedir, para que no quede nada pendiente después.",
   },
 };
 
