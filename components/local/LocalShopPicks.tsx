@@ -26,10 +26,15 @@ export function LocalShopPicks({
   locale,
   city,
   products,
+  heading,
+  intro,
 }: {
   locale: Locale;
   city: LocalCity;
   products: Product[];
+  /** Override for occasion pages, e.g. "Valentine's Day flowers for Roslyn". */
+  heading?: string;
+  intro?: string;
 }) {
   const es = locale === "es";
   const zone = findDeliveryZoneByZip(city.zips[0]);
@@ -43,12 +48,14 @@ export function LocalShopPicks({
     <section className="border-t border-ink/10">
       <div className="mx-auto max-w-[var(--container-max)] px-6 pt-20 md:pt-24">
         <h2 className="font-display text-3xl leading-tight tracking-tight md:text-4xl">
-          {es ? `Flores para enviar a ${city.name} hoy` : `Flowers to send to ${city.name} today`}
+          {heading ??
+            (es ? `Flores para enviar a ${city.name} hoy` : `Flowers to send to ${city.name} today`)}
         </h2>
         <p className="mt-4 max-w-2xl font-sans text-lg leading-relaxed text-ink/80">
-          {es
-            ? `Los arreglos más pedidos de la tienda, hechos a mano en ${SITE.address.locality}.`
-            : `The shop's most-ordered arrangements, made by hand in ${SITE.address.locality}.`}{" "}
+          {intro ??
+            (es
+              ? `Los arreglos más pedidos de la tienda, hechos a mano en ${SITE.address.locality}.`
+              : `The shop's most-ordered arrangements, made by hand in ${SITE.address.locality}.`)}{" "}
           {fee &&
             (es
               ? `La entrega en ${city.name} (${city.zips.join(", ")}) cuesta ${fee}; pide antes de las ${SITE.cutoffTime} para recibir el mismo día.`
