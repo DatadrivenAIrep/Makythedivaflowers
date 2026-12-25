@@ -12,6 +12,12 @@ import { LocalDeliveryNote } from "@/components/local/LocalDeliveryNote";
 import { LocalFaq } from "@/components/local/LocalFaq";
 import { LocalLinks } from "@/components/local/LocalLinks";
 import { Grain } from "@/components/brand/Grain";
+import { LocalShopPicks } from "@/components/local/LocalShopPicks";
+import { PRODUCTS } from "@/data/products";
+import { sortProducts } from "@/data/product-helpers";
+import { getAllImageOverrides, applyImageOverrides } from "@/lib/product-images";
+import { getAllPriceOverrides, applyPriceOverrides } from "@/lib/product-prices";
+import { getSalesRanking } from "@/lib/product-sales";
 
 export function generateStaticParams() {
   return LOCAL_CITIES.map((c) => ({ city: c.slug }));
@@ -47,6 +53,15 @@ export default async function CityPage({
   if (!city) notFound();
   setRequestLocale(locale);
   const es = locale === "es";
+  const isHome = city.name === SITE.address.locality;
+
+  // Same ranking and overridden prices as the shop's default shelf, so a town
+  // page never quotes a price checkout would not charge.
+  const catalog = applyImageOverrides(
+    applyPriceOverrides(PRODUCTS, getAllPriceOverrides()),
+    getAllImageOverrides(),
+  ).filter((p) => p.active && !p.giftExtra && !p.quoteOnly && p.category !== "sympathy");
+  const picks = sortProducts(catalog, "recommended", { sales: getSalesRanking() }).slice(0, 8);
 
   return (
     <main className="bg-bone text-ink">
@@ -69,12 +84,17 @@ export default async function CityPage({
             : `Same-day flower delivery in ${city.name}, NY`
         }
         body={
-          es
+          isHome
+            ? es
+              ? `Nuestro taller está aquí mismo: ${SITE.address.line1}, ${city.name}. Entregamos en el pueblo o puedes recoger en tienda. Todo se diseña a mano el día que sale.`
+              : `Our studio is right here: ${SITE.address.line1}, ${city.name}. We deliver across town, or you can pick up at the shop. Everything is designed by hand on the day it goes out.`
+            : es
             ? `Somos una floristería con taller propio en ${SITE.address.line1}, ${SITE.address.locality} — a unos ${city.driveMinutes} minutos de ${city.name}. Todo se diseña a mano el día que sale.`
             : `We are a working studio florist at ${SITE.address.line1}, ${SITE.address.locality} — about ${city.driveMinutes} minutes from ${city.name}. Everything is designed by hand on the day it goes out.`
         }
       />
       <LocalDeliveryNote locale={locale} city={city} />
+      <LocalShopPicks locale={locale} city={city} products={picks} />
       <LocalFaq locale={locale} city={city} />
       <LocalLinks locale={locale} city={city} />
     </main>
