@@ -390,6 +390,34 @@ export const LOCAL_OCCASIONS: LocalOccasion[] = [
       },
     ],
   },
+  {
+    // Added 2026-12 for Valentine's 2027. The lead-in and guidance are drafts
+    // for the owner to confirm, like the rest of this file.
+    slug: "valentines",
+    label: { en: "Valentine's Day Flowers", es: "Flores de San Valentín" },
+    keyword: { en: "Valentine's Day flowers", es: "flores de San Valentín" },
+    shopHref: "/shop/valentines",
+    leadIn: {
+      en: "Roses, mixed arrangements and orchids for February 14, designed in our Albertson studio and delivered by us — order early, because the day fills up.",
+      es: "Rosas, arreglos mixtos y orquídeas para el 14 de febrero, diseñados en nuestro taller de Albertson y entregados por nosotros — pide temprano, porque el día se llena.",
+    },
+    guidance: [
+      {
+        heading: { en: "Order in the first week of February", es: "Pide en la primera semana de febrero" },
+        body: {
+          en: "Valentine's Day is the one date when every florist is working with the same limited supply of roses. Ordering a week or more ahead means your stems are set aside for you; ordering on the 13th means choosing from what is left. We keep taking orders for as long as we have flowers and delivery slots, but neither lasts through the afternoon of February 14.",
+          es: "San Valentín es la única fecha en que todas las floristerías trabajan con la misma oferta limitada de rosas. Pedir con una semana o más de anticipación significa que tus tallos quedan apartados; pedir el 13 significa elegir entre lo que queda. Seguimos tomando pedidos mientras tengamos flores y cupos de entrega, pero ninguno de los dos dura hasta la tarde del 14 de febrero.",
+        },
+      },
+      {
+        heading: { en: "Why February 13 can be the better day", es: "Por qué el 13 de febrero puede ser mejor día" },
+        body: {
+          en: "Flowers delivered the day before have a night to open, so they look their best on the 14th itself. The delivery is calmer, the recipient is easier to find, and the surprise comes a day before anyone expects it. When the 14th falls on a weekend, as it does in 2027, flowers for a workplace should go on the last working day before it, and flowers for a home can still arrive on the day.",
+          es: "Las flores entregadas el día anterior tienen una noche para abrir, así que se ven mejor el propio 14. La entrega es más tranquila, es más fácil encontrar a quien recibe, y la sorpresa llega un día antes de lo esperado. Cuando el 14 cae en fin de semana, como en 2027, las flores para un trabajo deben ir el último día laboral anterior, y las flores para una casa pueden llegar el mismo día.",
+        },
+      },
+    ],
+  },
 ];
 
 export const getCity = (slug: string) => LOCAL_CITIES.find((c) => c.slug === slug);
@@ -690,6 +718,74 @@ export const LOCAL_INTERSECTIONS: Record<string, { en: string; es: string }> = {
   "elmont-ny:anniversary": {
     en: "For an anniversary in Elmont, book the delivery for the morning even if the dinner is at night. The flowers will have the whole day to be enjoyed, and you avoid the evening traffic on Hempstead Turnpike altogether. Tell us the message for the card when you order, so there is nothing left to chase later.",
     es: "Para un aniversario en Elmont, pide la entrega para la mañana aunque la cena sea de noche. Las flores tendrán todo el día para disfrutarse, y evitas por completo el tráfico de la tarde en Hempstead Turnpike. Dinos el mensaje de la tarjeta al pedir, para que no quede nada pendiente después.",
+  },
+  "albertson-ny:valentines": {
+    en: "Valentine's Day in Albertson has one advantage no other town gets: the studio is right here on Willis Avenue. If the delivery slots fill up — and on February 14 they do — you can still order ahead, choose pickup and collect the roses yourself on the way home, which is often the surest way to have them in hand at the right moment.",
+    es: "San Valentín en Albertson tiene una ventaja que ningún otro pueblo tiene: el taller está aquí mismo, en Willis Avenue. Si los cupos de entrega se llenan — y el 14 de febrero se llenan — igual puedes pedir con anticipación, elegir recoger en tienda y pasar por las rosas camino a casa, que suele ser la forma más segura de tenerlas en la mano en el momento justo.",
+  },
+  "roslyn-ny:valentines": {
+    en: "Roslyn is our shortest run north, straight up Willis Avenue, so Valentine's orders for Roslyn go out on the first trips of the day. Order for February 13 or for the morning of the 14th and the flowers are there before dinner plans begin; a restaurant delivery in the village needs the reservation name and the restaurant's agreement first.",
+    es: "Roslyn es nuestro recorrido más corto hacia el norte, derecho por Willis Avenue, así que los pedidos de San Valentín para Roslyn salen en los primeros viajes del día. Pide para el 13 de febrero o para la mañana del 14 y las flores llegan antes de que empiecen los planes de cena; una entrega en un restaurante del pueblo necesita primero el nombre de la reserva y el visto bueno del restaurante.",
+  },
+  "manhasset-ny:valentines": {
+    en: "For Valentine's Day in Manhasset, the afternoon is the problem: Northern Boulevard is slow on an ordinary weekday and slower on February 14. We schedule Manhasset deliveries for the morning and early afternoon, so ask for a morning window, and if the flowers are going to a workplace, send them on a working day before lunch rather than hoping for a five o'clock doorstep.",
+    es: "Para San Valentín en Manhasset, el problema es la tarde: Northern Boulevard va lento un día cualquiera y más lento el 14 de febrero. Programamos las entregas de Manhasset para la mañana y las primeras horas de la tarde, así que pide una franja en la mañana, y si las flores van a un trabajo, envíalas un día laboral antes del almuerzo en lugar de esperar una entrega en la puerta a las cinco.",
+  },
+  "great-neck-ny:valentines": {
+    en: "Valentine's deliveries to Great Neck depend on the building as much as the address. Many go to apartments with a doorman or to villages with their own gate rules, and on February 14 a driver cannot wait. Tell us the village, the building name and whether the front desk will accept flowers, and the roses go up instead of coming back.",
+    es: "Las entregas de San Valentín en Great Neck dependen del edificio tanto como de la dirección. Muchas van a apartamentos con portero o a pueblos con sus propias reglas de acceso, y el 14 de febrero un conductor no puede esperar. Dinos el pueblo, el nombre del edificio y si la recepción recibe flores, y las rosas suben en lugar de regresar.",
+  },
+  "port-washington-ny:valentines": {
+    en: "Port Washington is a long run out a peninsula with one road in, so on Valentine's Day we send a single early trip rather than several late ones. Order Port Washington flowers a few days ahead and ask for February 13 if you can: the roses will be fully open on the 14th and nobody is watching the clock.",
+    es: "Port Washington es un recorrido largo por una península con una sola vía de entrada, así que en San Valentín enviamos un solo viaje temprano en lugar de varios tardíos. Pide las flores para Port Washington con unos días de anticipación y, si puedes, para el 13 de febrero: las rosas estarán completamente abiertas el 14 y nadie estará mirando el reloj.",
+  },
+  "garden-city-ny:valentines": {
+    en: "Many Valentine's flowers for Garden City go to an office, where staffed front desks take deliveries all afternoon — on a working day. In a year when February 14 is a weekend, send office flowers the Friday before, with the company name, the floor and a mobile number for the recipient. For a home in Garden City, tell us when someone will be in, since February is no weather for a doorstep.",
+    es: "Muchas flores de San Valentín para Garden City van a una oficina, donde las recepciones atendidas reciben entregas toda la tarde — en día laboral. En un año en que el 14 de febrero cae en fin de semana, envía las flores de oficina el viernes anterior, con el nombre de la empresa, el piso y un celular de quien recibe. Para una casa en Garden City, dinos cuándo habrá alguien, porque febrero no es clima para dejar flores en la puerta.",
+  },
+  "mineola-ny:valentines": {
+    en: "Valentine's Day in Mineola means the courthouse offices and the hospital as often as a home. For an office, send on a working day, and the department and a phone number get the flowers past security. For a patient or a nurse at the hospital, ask us for something low and lightly scented, and check first that the unit accepts flowers at all.",
+    es: "San Valentín en Mineola significa las oficinas del juzgado y el hospital con tanta frecuencia como una casa. Para una oficina, envía en día laboral, y el departamento y un teléfono hacen que las flores pasen seguridad. Para un paciente o una enfermera del hospital, pídenos algo bajo y de poco perfume, y confirma primero que la unidad acepte flores.",
+  },
+  "williston-park-ny:valentines": {
+    en: "Williston Park is close enough that Valentine's Day here is mostly a pickup day: customers order ahead and stop at the studio on the way home. If you would rather we deliver, book it early in the week, because the nearby addresses are the ones people leave to the last minute and the afternoon run fills first.",
+    es: "Williston Park queda tan cerca que San Valentín aquí es sobre todo un día de recoger en tienda: los clientes piden antes y pasan por el taller camino a casa. Si prefieres que entreguemos, resérvalo a comienzos de la semana, porque las direcciones cercanas son las que la gente deja para última hora y el recorrido de la tarde es el primero en llenarse.",
+  },
+  "carle-place-ny:valentines": {
+    en: "For Valentine's Day in Carle Place, think about where the person will actually be on February 14. On a weekday, many of our Carle Place orders go to a shop or office on Old Country Road, where someone is always there to receive them; on a weekend, a home delivery with a time window works better than a guess.",
+    es: "Para San Valentín en Carle Place, piensa dónde va a estar realmente la persona el 14 de febrero. Entre semana, muchos de nuestros pedidos para Carle Place van a un negocio u oficina en Old Country Road, donde siempre hay alguien que los reciba; en fin de semana, una entrega en casa con franja horaria funciona mejor que adivinar.",
+  },
+  "westbury-ny:valentines": {
+    en: "In Westbury, Valentine's Day is el Día del Amor y la Amistad for many families, and flowers go to mothers, sisters and friends as well as partners. Tell us who they are for and dictate the card in Spanish or English; we will write it as you say it and suggest colours beyond red where red is not the point.",
+    es: "En Westbury, San Valentín es el Día del Amor y la Amistad para muchas familias, y las flores van a mamás, hermanas y amigas además de la pareja. Dinos para quién son y dicta la tarjeta en español o en inglés; la escribimos como la dices y sugerimos colores más allá del rojo cuando el rojo no es lo importante.",
+  },
+  "old-westbury-ny:valentines": {
+    en: "A Valentine's delivery to Old Westbury fails for one reason only: the gate. On February 14 the driver has a full route and cannot wait at an intercom. Send the gate code or a number that will be answered, tell us whether staff may receive the flowers, and we will bring them to the house rather than turn back.",
+    es: "Una entrega de San Valentín en Old Westbury falla por una sola razón: el portón. El 14 de febrero el conductor lleva la ruta llena y no puede esperar frente a un intercomunicador. Envía el código del portón o un teléfono que contesten, dinos si el personal puede recibir las flores, y las llevamos hasta la casa en lugar de devolvernos.",
+  },
+  "greenvale-ny:valentines": {
+    en: "Valentine's Day in Greenvale is partly a campus day: a good share of the orders are for students nearby. For a residence hall we need the building and the student's mobile number, and we will call when the driver is outside. For a home in Greenvale, a morning delivery keeps the flowers out of the February cold.",
+    es: "San Valentín en Greenvale es en parte un día de campus: buena parte de los pedidos son para estudiantes de la zona. Para una residencia necesitamos el edificio y el celular del estudiante, y llamamos cuando el conductor esté afuera. Para una casa en Greenvale, una entrega en la mañana mantiene las flores lejos del frío de febrero.",
+  },
+  "glen-head-ny:valentines": {
+    en: "Glen Head sits on our North Shore run, which leaves once on a busy day rather than several times. For Valentine's Day that means ordering Glen Head flowers before the 14th itself. Ask for delivery on February 13 and they will be on the table when the day starts, not arriving somewhere in the middle of it.",
+    es: "Glen Head está en nuestro recorrido de la costa norte, que en un día de mucho trabajo sale una vez y no varias. Para San Valentín eso significa pedir las flores de Glen Head antes del propio 14. Pide la entrega para el 13 de febrero y estarán en la mesa cuando empiece el día, en lugar de llegar a mitad de él.",
+  },
+  "sea-cliff-ny:valentines": {
+    en: "Sea Cliff in February means steep streets and, some years, ice on them. For Valentine's Day we wrap every Sea Cliff arrangement against the cold and carry it up the steps by hand, so it helps to know which door to use. Order early, since Sea Cliff is the far end of the route and the last stop to be added.",
+    es: "Sea Cliff en febrero significa calles empinadas y, algunos años, hielo en ellas. Para San Valentín envolvemos cada arreglo de Sea Cliff contra el frío y lo subimos a mano por los escalones, así que ayuda saber qué puerta usar. Pide temprano, porque Sea Cliff es el extremo de la ruta y la última parada que se agrega.",
+  },
+  "glenwood-landing-ny:valentines": {
+    en: "For Valentine's Day in Glenwood Landing, the detail that matters is being found. House numbers are hard to read from the road and it is dark early in February. Give us a description of the house and a phone number, and tell us whether it is a surprise, so the driver knows whether to call the recipient or you.",
+    es: "Para San Valentín en Glenwood Landing, el detalle que importa es que nos encuentren. Los números de las casas cuestan de leer desde la calle y en febrero oscurece temprano. Danos una descripción de la casa y un teléfono, y dinos si es sorpresa, para que el conductor sepa si llamar a quien recibe o a ti.",
+  },
+  "floral-park-ny:valentines": {
+    en: "In Floral Park, check the street name twice before a Valentine's order goes in: Tulip, Carnation, Violet and the rest are easy to mix up when you are ordering in a hurry. Apartment and bell numbers matter too. With those right, flowers ordered for the morning of February 14 arrive while the day is still young.",
+    es: "En Floral Park, revisa dos veces el nombre de la calle antes de hacer un pedido de San Valentín: Tulip, Carnation, Violet y las demás se confunden fácil cuando uno pide con prisa. El número de apartamento y de timbre también importa. Con eso bien, las flores pedidas para la mañana del 14 de febrero llegan cuando el día apenas empieza.",
+  },
+  "elmont-ny:valentines": {
+    en: "Elmont is our longest drive, and on Valentine's Day distance is what decides the schedule. We take Elmont orders for a morning run only, so please order by the day before. If there is an event at the arena that evening, Hempstead Turnpike will be at a standstill by late afternoon — one more reason to have the flowers there early.",
+    es: "Elmont es nuestro trayecto más largo, y en San Valentín la distancia es la que decide el horario. Tomamos pedidos de Elmont solo para un recorrido en la mañana, así que por favor pide a más tardar el día anterior. Si hay evento en la arena esa noche, Hempstead Turnpike estará detenida al final de la tarde — una razón más para que las flores lleguen temprano.",
   },
 };
 
