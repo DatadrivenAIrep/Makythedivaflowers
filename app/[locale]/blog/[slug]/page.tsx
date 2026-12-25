@@ -38,7 +38,7 @@ export async function generateMetadata({
   const article = getBlogArticle(slug);
   if (!article) return {};
   const cover = blogCatalog().get(article.coverProduct)?.images[0];
-  const title = `${article.title[locale]} | ${SITE.brand}`;
+  const title = article.seoTitle?.[locale] ?? `${article.title[locale]} | ${SITE.brand}`;
   return {
     title,
     description: article.description[locale],

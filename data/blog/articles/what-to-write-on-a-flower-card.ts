@@ -7,9 +7,13 @@ export const whatToWriteOnAFlowerCard: BlogArticle = {
     en: "What to write on a flower card: 50 messages for every occasion",
     es: "Qué escribir en la tarjeta de unas flores: 50 mensajes para cada ocasión",
   },
+  seoTitle: {
+    en: "Flower Card Messages: 50 Ideas for What to Write",
+    es: "Mensajes para tarjetas de flores: 50 ideas por ocasión",
+  },
   description: {
-    en: "Stuck on the card? Short, honest messages for birthdays, anniversaries, sympathy, get well, new babies and thank-yous — plus a simple formula to write your own.",
-    es: "¿Sin ideas para la tarjeta? Mensajes cortos y sinceros para cumpleaños, aniversarios, condolencias, mejórate pronto, bebés y agradecimientos — y una fórmula para escribir el tuyo.",
+    en: "Short, honest flower card messages for birthdays, anniversaries, sympathy, get well, new babies and thank-yous — plus a formula to write your own.",
+    es: "Mensajes cortos y sinceros para tarjetas de flores: cumpleaños, aniversarios, condolencias, bebés y agradecimientos — y una fórmula para el tuyo.",
   },
   date: "2026-12-07",
   readingMinutes: 6,

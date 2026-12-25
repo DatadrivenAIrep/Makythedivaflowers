@@ -7,9 +7,13 @@ export const roseColorMeanings: BlogArticle = {
     en: "Rose color meanings — and how many roses to send",
     es: "El significado de los colores de las rosas — y cuántas enviar",
   },
+  seoTitle: {
+    en: "Rose Color Meanings and How Many Roses to Send",
+    es: "Significado de los colores de las rosas y cuántas enviar",
+  },
   description: {
     en: "What red, pink, white, yellow, orange and lavender roses say, what a dozen, two dozen or a hundred mean, and how to pick the right roses for the person.",
-    es: "Qué dicen las rosas rojas, rosadas, blancas, amarillas, naranjas y lavanda, qué significa una docena, dos docenas o cien, y cómo elegir las rosas correctas para cada persona.",
+    es: "Qué significan las rosas rojas, rosadas, blancas, amarillas y lavanda, qué dice una docena o cien, y cómo elegir las rosas para cada persona.",
   },
   date: "2026-12-07",
   readingMinutes: 5,

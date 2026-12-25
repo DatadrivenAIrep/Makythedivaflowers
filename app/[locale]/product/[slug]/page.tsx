@@ -59,7 +59,7 @@ export default async function ProductPage({
   const rawProduct = getProductBySlug(slug);
   if (!rawProduct || !rawProduct.active) notFound();
   // Checkout charges the admin's overridden price, so the page — and the
-  // lowPrice/highPrice we now publish to Google — has to quote the same number.
+  // price we now publish to Google — has to quote the same number.
   // Without this the PDP advertised the catalog price while checkout billed the
   // override, which is both a bad surprise and a Merchant Center violation.
   const [priced] = applyPriceOverrides([rawProduct], getAllPriceOverrides());

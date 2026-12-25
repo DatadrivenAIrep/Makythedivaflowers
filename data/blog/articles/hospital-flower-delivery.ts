@@ -7,9 +7,13 @@ export const hospitalFlowerDelivery: BlogArticle = {
     en: "Sending flowers to a hospital on Long Island: what to know first",
     es: "Enviar flores a un hospital en Long Island: lo que debes saber antes",
   },
+  seoTitle: {
+    en: "Sending Flowers to a Hospital on Long Island: What to Know",
+    es: "Enviar flores a un hospital en Long Island: qué saber",
+  },
   description: {
     en: "Which hospital units accept flowers, the details a florist needs, the best get-well flowers for a hospital room and when to send to the home instead.",
-    es: "Qué áreas de un hospital reciben flores, los datos que necesita tu floristería, las mejores flores para un cuarto de hospital y cuándo es mejor enviarlas a la casa.",
+    es: "Qué áreas de un hospital reciben flores, los datos que necesita tu floristería, las mejores flores para el cuarto y cuándo enviarlas a casa.",
   },
   date: "2026-12-07",
   readingMinutes: 4,

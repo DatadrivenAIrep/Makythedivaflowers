@@ -71,6 +71,17 @@ describe("blog articles", () => {
     }
   });
 
+  it("gives every article a search title short enough to show whole", () => {
+    for (const a of BLOG_ARTICLES) {
+      for (const t of [a.seoTitle?.en, a.seoTitle?.es]) {
+        expect(t, a.slug).toBeTruthy();
+        expect(t!.length, `${a.slug}: ${t}`).toBeLessThanOrEqual(66);
+      }
+    }
+    const en = BLOG_ARTICLES.map((a) => a.seoTitle?.en);
+    expect(new Set(en).size).toBe(en.length);
+  });
+
   it("only features products the shop sells today", () => {
     for (const a of BLOG_ARTICLES) {
       expect(sellable.has(a.coverProduct), `${a.slug} cover ${a.coverProduct}`).toBe(true);

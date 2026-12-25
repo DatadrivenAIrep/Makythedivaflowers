@@ -7,6 +7,10 @@ export const petSafeFlowers: BlogArticle = {
     en: "Pet-safe flowers: what to send to a home with cats or dogs",
     es: "Flores seguras para mascotas: qué enviar a una casa con gatos o perros",
   },
+  seoTitle: {
+    en: "Pet-Safe Flowers for Cats and Dogs: Safe and Toxic Flowers",
+    es: "Flores seguras para gatos y perros: cuáles no son tóxicas",
+  },
   description: {
     en: "Which flowers are safe around cats and dogs, which to avoid — lilies above all — and how to order a pet-friendly bouquet from a florist.",
     es: "Qué flores son seguras cerca de gatos y perros, cuáles evitar — sobre todo los lirios — y cómo pedir un ramo apto para mascotas a tu floristería.",
