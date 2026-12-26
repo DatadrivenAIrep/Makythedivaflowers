@@ -33,7 +33,7 @@ describe("event print page", () => {
     const piece = screen.getByRole("article", { name: "12 × Centro de mesa alto" });
     expect(piece).toHaveTextContent("Alto y redondo");
     expect(piece).toHaveTextContent("Sin eucalipto");
-    expect(within(piece).getByRole("row", { name: "Hydrangea · blanca 5 tallos" })).toBeInTheDocument();
+    expect(within(piece).getByRole("row", { name: "5 tallos Hydrangea · blanca" })).toBeInTheDocument();
     expect(piece).toHaveTextContent("Renta de base: $15.00 (por pieza)");
     const totals = screen.getByRole("region", { name: "Material del evento" });
     expect(totals).toHaveTextContent("64 tallos");

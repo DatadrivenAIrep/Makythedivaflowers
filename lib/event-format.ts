@@ -27,3 +27,7 @@ export function formatExact({ exact, display }: Pick<MaterialTotal, "exact" | "d
 
 export const formatBreakdown = (breakdown: MaterialTotal["breakdown"]) =>
   breakdown.map((b) => `${b.itemName} ${formatQty(b.qty)}`).join(" · ");
+
+/** Whole calendar days from `today` to `date` ("YYYY-MM-DD"); UTC so a clock change never eats one. */
+export const daysUntil = (date: string, today: string) =>
+  Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);

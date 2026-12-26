@@ -29,6 +29,8 @@ export type EventSummary = {
   venue: string;
   itemCount: number;
   pendingBases: number;
+  /** Token of the event's oldest photo, for the board's picture. */
+  coverToken: string | null;
 };
 
 export type EventHeaderPatch = Partial<
@@ -281,6 +283,14 @@ export function getEventIdsForInquiries(inquiryIds: string[]): Record<string, st
   );
 }
 
+/** eventId → token of its oldest photo. */
+function coverTokens(): Map<string, string> {
+  const rows = getDb()
+    .prepare("SELECT event_id, token FROM event_files WHERE kind = 'photo' ORDER BY created_at DESC, rowid DESC")
+    .all() as { event_id: string; token: string }[];
+  return new Map(rows.map((r) => [r.event_id, r.token])); // the last write per event is its oldest photo
+}
+
 /** Dated events first (soonest first), then the undated ones. */
 export function listEvents(opts: { q?: string } = {}): EventSummary[] {
   runMigrations();
@@ -288,6 +298,7 @@ export function listEvents(opts: { q?: string } = {}): EventSummary[] {
   const ids = getDb()
     .prepare("SELECT id FROM events ORDER BY event_date IS NULL, event_date, created_at")
     .all() as { id: string }[];
+  const covers = coverTokens();
   return ids
     .map(({ id }) => loadSheet(id)!)
     .filter((e) => [e.name, e.venue, ...e.people.map((p) => p.name)].some((text) => normalizeText(text).includes(q)))
@@ -299,6 +310,7 @@ export function listEvents(opts: { q?: string } = {}): EventSummary[] {
       venue: e.venue,
       itemCount: e.sections.reduce((n, s) => n + s.items.length, 0),
       pendingBases: baseStatus(e).reduce((n, b) => n + b.pending, 0),
+      coverToken: covers.get(e.id) ?? null,
     }));
 }
 

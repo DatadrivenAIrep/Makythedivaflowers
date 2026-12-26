@@ -2,7 +2,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Plus } from "@phosphor-icons/react/dist/ssr";
+import { Flower, Plus } from "@phosphor-icons/react/dist/ssr";
+import { daysUntil } from "@/lib/event-format";
 import { classifyEvent } from "@/lib/events";
 import type { EventSummary } from "@/lib/event-storage";
 import NewEventForm from "./NewEventForm";
@@ -13,12 +14,16 @@ type Props = { locale: string; initial: Payload & { today: string } };
 const SEARCH_DEBOUNCE_MS = 250;
 
 /** "YYYY-MM-DD" read as a local calendar day, so it never shifts with the time zone. */
-function formatDay(ymd: string, locale: string, upcoming: boolean): string {
+function localDay(ymd: string): Date {
   const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function formatDay(ymd: string, locale: string, upcoming: boolean): string {
   const options: Intl.DateTimeFormatOptions = upcoming
     ? { weekday: "short", day: "2-digit", month: "short" }
     : { day: "numeric", month: "short", year: "numeric" };
-  const text = new Date(y, m - 1, d).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", options);
+  const text = localDay(ymd).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", options);
   return upcoming ? text.replace(/,/g, "") : text;
 }
 
@@ -63,45 +68,45 @@ export default function EventsBoard({ locale, initial }: Props) {
 
   const newButton = (
     <button type="button" onClick={() => setAdding(true)}
-      className="flex min-h-11 items-center gap-1 rounded-lg bg-rouge px-3 text-sm text-bone">
+      className="flex min-h-11 items-center gap-1.5 rounded-full bg-rouge px-5 text-[15px] font-medium text-bone transition-transform active:scale-[0.97]">
       <Plus size={16} weight="bold" /> {t("new_event")}
     </button>
   );
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold">{t("title")}</h1>
+    <div className="mx-auto max-w-5xl pb-16">
+      <div className="mb-6 mt-2 flex flex-wrap items-end gap-3">
+        <h1 className="font-display text-4xl leading-none tracking-tight">{t("title")}</h1>
         <div className="ml-auto flex items-center gap-2">
           <Link href={`/${locale}/admin/events/materials`}
-            className="flex min-h-11 items-center rounded-lg border border-ink/20 px-3 text-sm hover:bg-ink/5">
+            className="flex min-h-11 items-center rounded-full bg-white px-5 text-[15px] font-medium transition-transform active:scale-[0.97]">
             {t("materials")}
           </Link>
           {newButton}
         </div>
-        <input type="search" value={query} aria-label={t("search")} placeholder={t("search")}
-          onChange={(e) => { searched.current = true; setQuery(e.target.value); }}
-          className="min-h-11 w-full rounded border border-ink/20 bg-bone px-2 text-sm" />
       </div>
+      <input type="search" value={query} aria-label={t("search")} placeholder={t("search")}
+        onChange={(e) => { searched.current = true; setQuery(e.target.value); }}
+        className="mb-8 min-h-12 w-full rounded-full border-0 bg-bone px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
 
       {error && <div role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>}
 
       {nothingYet ? (
-        <div className="flex flex-col items-center gap-3 rounded border border-dashed border-ink/15 p-8 text-sm text-ink/60">
+        <div className="flex flex-col items-center gap-4 rounded-3xl bg-bone px-6 py-16 text-center text-mute-500">
           <p>{t("empty")}</p>
           {newButton}
         </div>
       ) : data.events.length === 0 ? (
-        <p className="rounded border border-dashed border-ink/15 p-3 text-center text-sm text-ink/60">{t("no_results")}</p>
+        <p className="rounded-3xl bg-bone px-6 py-12 text-center text-mute-500">{t("no_results")}</p>
       ) : (
         <>
-          <Section title={t("upcoming")} events={upcoming} locale={locale} upcoming />
+          <Section title={t("upcoming")} events={upcoming} locale={locale} today={initial.today} />
           {basesOut.length > 0 && <Section title={t("bases_out")} events={basesOut} locale={locale} />}
-          <Section title={t("archive")} events={archive} locale={locale} />
+          <Section title={t("archive")} events={archive} locale={locale} gallery />
         </>
       )}
 
-      <p className="mt-6 text-center text-xs text-ink/60">
+      <p className="mt-10 text-center text-sm text-mute-500">
         {t("usage", {
           used: gigabytes(data.usage.bytes).toFixed(1),
           max: String(Number(gigabytes(data.usage.maxBytes).toFixed(1))),
@@ -113,36 +118,98 @@ export default function EventsBoard({ locale, initial }: Props) {
   );
 }
 
-function Section({ title, events, locale, upcoming = false }: {
-  title: string; events: EventSummary[]; locale: string; upcoming?: boolean;
-}) {
+type SectionProps = {
+  title: string;
+  events: EventSummary[];
+  locale: string;
+  /** Set for the upcoming list: big date and countdown. */
+  today?: string;
+  /** Photo cards instead of rows. */
+  gallery?: boolean;
+};
+
+function Section({ title, events, locale, today, gallery = false }: SectionProps) {
   const t = useTranslations("admin_events");
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="mb-5">
-      <h2 id={headingId} className="mb-2 text-sm font-semibold">{title}</h2>
+    <section aria-labelledby={headingId} className="mb-10">
+      <h2 id={headingId} className="mb-3 font-display text-2xl tracking-tight">{title}</h2>
       {events.length === 0 ? (
-        <p className="rounded border border-dashed border-ink/15 p-3 text-center text-xs text-ink/60">{t("empty_section")}</p>
+        <p className="text-[15px] text-mute-500">{t("empty_section")}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className={gallery ? "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4" : "flex flex-col gap-2.5"}>
           {events.map((e) => (
             <li key={e.id}>
-              <Link href={`/${locale}/admin/events/${e.id}`}
-                className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-ink/10 bg-bone p-3 text-sm hover:border-ink/30">
-                <span className="text-ink/60">{e.eventDate ? formatDay(e.eventDate, locale, upcoming) : t("no_date")}</span>
-                <span className="font-semibold">{e.name}</span>
-                {e.venue && <span className="text-ink/60">{e.venue}</span>}
-                <span className="ml-auto text-xs text-ink/60">{t("items", { count: e.itemCount })}</span>
-                {e.pendingBases > 0 && (
-                  <span className="rounded-full bg-rouge/10 px-2 text-xs font-medium text-rouge">
-                    {t("pending_bases", { count: e.pendingBases })}
-                  </span>
-                )}
-              </Link>
+              {gallery ? <GalleryCard event={e} locale={locale} /> : <Row event={e} locale={locale} today={today} />}
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function PendingBases({ count }: { count: number }) {
+  const t = useTranslations("admin_events");
+  if (count === 0) return null;
+  return (
+    <span className="rounded-full bg-petal px-3 py-1 text-sm font-medium text-ink">{t("pending_bases", { count })}</span>
+  );
+}
+
+function Cover({ token, className }: { token: string | null; className: string }) {
+  if (!token) return <span aria-hidden className={`${className} grid place-items-center bg-mute-100 text-mute-300`}><Flower size={28} weight="light" /></span>;
+  // Private file behind the admin session: next/image would have to fetch it without the cookie.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`/api/admin/event-files/${token}`} alt="" loading="lazy" className={`${className} bg-mute-100 object-cover`} />;
+}
+
+const LINK = "transition-[background-color,transform] hover:bg-white active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge";
+
+function Row({ event: e, locale, today }: { event: EventSummary; locale: string; today?: string }) {
+  const t = useTranslations("admin_events");
+  const upcoming = today !== undefined;
+  const day = e.eventDate ? localDay(e.eventDate) : null;
+  return (
+    <Link href={`/${locale}/admin/events/${e.id}`}
+      className={`flex items-center gap-4 rounded-3xl bg-bone p-3 pr-5 ${LINK}`}>
+      <Cover token={e.coverToken} className="h-20 w-16 shrink-0 rounded-b-xl rounded-t-[2rem]" />
+      <span aria-hidden className="w-14 shrink-0 text-center leading-none">
+        <span className="block font-display text-3xl tabular-nums">{day ? day.getDate() : "–"}</span>
+        {day && (
+          <span className="mt-1 block text-sm text-mute-500">
+            {day.toLocaleDateString(locale === "es" ? "es-ES" : "en-US", { month: "short" })}
+          </span>
+        )}
+      </span>
+      <span className="sr-only">{e.eventDate ? formatDay(e.eventDate, locale, upcoming) : t("no_date")}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-lg font-medium leading-snug">{e.name}</span>
+        <span className="block truncate text-[15px] text-mute-500">
+          {[e.venue, t("items", { count: e.itemCount })].filter(Boolean).join(", ")}
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1.5">
+        {upcoming && e.eventDate && (
+          <span className="text-[15px] font-medium text-rouge">{t("days_left", { count: daysUntil(e.eventDate, today) })}</span>
+        )}
+        <PendingBases count={e.pendingBases} />
+      </span>
+    </Link>
+  );
+}
+
+function GalleryCard({ event: e, locale }: { event: EventSummary; locale: string }) {
+  const t = useTranslations("admin_events");
+  return (
+    <Link href={`/${locale}/admin/events/${e.id}`} className={`block h-full rounded-3xl bg-bone p-3 ${LINK}`}>
+      <Cover token={e.coverToken} className="aspect-[4/5] w-full rounded-b-2xl rounded-t-[10rem]" />
+      <span className="mt-3 block px-1 pb-1">
+        <span className="block text-base font-medium leading-snug">{e.name}</span>
+        <span className="block text-sm text-mute-500">{e.eventDate && formatDay(e.eventDate, locale, false)}</span>
+        <span className="block text-sm text-mute-500">{[e.venue, t("items", { count: e.itemCount })].filter(Boolean).join(", ")}</span>
+        {e.pendingBases > 0 && <span className="mt-2 inline-block"><PendingBases count={e.pendingBases} /></span>}
+      </span>
+    </Link>
   );
 }

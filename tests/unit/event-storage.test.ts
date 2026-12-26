@@ -343,7 +343,7 @@ describe("listEvents", () => {
     const c = centerpieces();
     ok(c.id, { op: "returns.set", materialId: c.baseId, returnedQty: 5 });
     expect(listEvents()).toEqual([
-      { id: c.id, name: "Boda A", type: "wedding", eventDate: null, venue: "", itemCount: 1, pendingBases: 7 },
+      { id: c.id, name: "Boda A", type: "wedding", eventDate: null, venue: "", itemCount: 1, pendingBases: 7, coverToken: null },
     ]);
   });
 

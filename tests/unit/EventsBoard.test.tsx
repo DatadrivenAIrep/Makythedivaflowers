@@ -17,7 +17,7 @@ function wrap(ui: React.ReactNode) {
 }
 
 function ev(id: string, eventDate: string | null, extra: Partial<EventSummary> = {}): EventSummary {
-  return { id, name: `Evento ${id}`, type: "wedding", eventDate, venue: "", itemCount: 0, pendingBases: 0, ...extra };
+  return { id, name: `Evento ${id}`, type: "wedding", eventDate, venue: "", itemCount: 0, pendingBases: 0, coverToken: null, ...extra };
 }
 
 function board(events: EventSummary[]) {
@@ -57,6 +57,17 @@ describe("EventsBoard", () => {
     expect(ene).toHaveTextContent("sáb 16 ene");
     expect(ene).toHaveTextContent("1 pieza");
     expect(sin).toHaveTextContent("Sin fecha");
+    expect(ene).toHaveTextContent("faltan 6 días");
+    expect(sin).not.toHaveTextContent("faltan");
+  });
+
+  it("counts today and tomorrow in words, and shows the event's photo", () => {
+    board([ev("hoy", "2027-01-10", { coverToken: "tok1" }), ev("man", "2027-01-11")]);
+    const [hoy, man] = within(section("Próximos")).getAllByRole("link");
+    expect(hoy).toHaveTextContent("es hoy");
+    expect(man).toHaveTextContent("es mañana");
+    expect(hoy.querySelector("img")).toHaveAttribute("src", "/api/admin/event-files/tok1");
+    expect(man.querySelector("img")).toBeNull();
   });
 
   it("hides the bases section when nothing is pending, and shows used space", () => {

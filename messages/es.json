@@ -2581,6 +2581,7 @@
     "no_date": "Sin fecha",
     "items": "{count, plural, one {# pieza} other {# piezas}}",
     "pending_bases": "{count, plural, one {# base por volver} other {# bases por volver}}",
+    "days_left": "{count, plural, =0 {es hoy} =1 {es mañana} other {faltan # días}}",
     "usage": "{used} GB de {max} GB",
     "form_name": "Nombre del evento",
     "form_type": "Tipo",
