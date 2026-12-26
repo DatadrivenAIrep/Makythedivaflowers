@@ -183,17 +183,19 @@ function Row({ event: e, locale, today }: { event: EventSummary; locale: string;
         )}
       </span>
       <span className="sr-only">{e.eventDate ? formatDay(e.eventDate, locale, upcoming) : t("no_date")}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-lg font-medium leading-snug">{e.name}</span>
-        <span className="block truncate text-[15px] text-mute-500">
-          {[e.venue, t("items", { count: e.itemCount })].filter(Boolean).join(", ")}
+      <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+        <span className="min-w-0 sm:flex-1">
+          <span className="line-clamp-2 text-lg font-medium leading-snug">{e.name}</span>
+          <span className="line-clamp-2 text-[15px] leading-snug text-mute-500">
+            {[e.venue, t("items", { count: e.itemCount })].filter(Boolean).join(", ")}
+          </span>
         </span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1.5">
-        {upcoming && e.eventDate && (
-          <span className="text-[15px] font-medium text-rouge">{t("days_left", { count: daysUntil(e.eventDate, today) })}</span>
-        )}
-        <PendingBases count={e.pendingBases} />
+        <span className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:flex-col sm:items-end">
+          {upcoming && e.eventDate && (
+            <span className="text-[15px] font-medium text-rouge">{t("days_left", { count: daysUntil(e.eventDate, today) })}</span>
+          )}
+          <PendingBases count={e.pendingBases} />
+        </span>
       </span>
     </Link>
   );

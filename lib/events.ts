@@ -143,8 +143,11 @@ export function classifyEvent(eventDate: string | null, today: string): "upcomin
   return eventDate === null || eventDate >= today ? "upcoming" : "archive";
 }
 
+/** As it is read: the iPad types curly quotes by itself, and two spaces look like one. */
+const asRead = (s: string) => s.normalize("NFC").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+
 /** Whether what was typed to delete an event is its name; the server and the button both ask this. */
-export const confirmsEventName = (typed: string, name: string) => typed.trim() === name;
+export const confirmsEventName = (typed: string, name: string) => asRead(typed) === asRead(name);
 
 export const findItem = (sheet: EventSheet, itemId: string): EventItem | undefined =>
   sheet.sections.flatMap((s) => s.items).find((i) => i.id === itemId);

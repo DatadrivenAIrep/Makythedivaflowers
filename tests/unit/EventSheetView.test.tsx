@@ -35,7 +35,8 @@ const withPiece = (change: Partial<EventItem>): EventSheet => {
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 /** What GET answers: the sheet given to `view`, until a save replaces it. */
-let served: { event: EventSheet; files: EventFile[] };
+let served: { event: EventSheet; files: EventFile[]; today: string };
+const TODAY = "2027-01-10";
 
 /** Opens everything that waits behind a button: the event's details and each piece's empty parts. */
 async function unfold() {
@@ -45,10 +46,10 @@ async function unfold() {
 }
 
 async function view(initial = sheet(), files: EventFile[] = [], folded = false) {
-  served = { event: initial, files };
+  served = { event: initial, files, today: TODAY };
   render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
-      <EventSheetView locale="es" today="2027-01-10" initial={{ sheet: initial, files }} />
+      <EventSheetView locale="es" today={TODAY} initial={{ sheet: initial, files }} />
     </NextIntlClientProvider>,
   );
   await act(async () => {});
@@ -309,7 +310,7 @@ describe("EventSheetView", () => {
     ));
     await press("Borrar uno.jpg");
     await press("Borrar dos.jpg");
-    await act(async () => { lists[1](new Response(JSON.stringify({ event: sheet(), files: [] }))); });
+    await act(async () => { lists[1](new Response(JSON.stringify({ event: sheet(), files: [], today: TODAY }))); });
     await act(async () => { lists[0](new Response(JSON.stringify({ event: sheet(), files: [photo("dos")] }))); });
     expect(screen.queryByRole("img")).toBeNull();
   });
@@ -402,7 +403,7 @@ describe("EventSheetView", () => {
       const fetchMock = serve(() => {
         const event = sheet();
         event.sections[0].items = [piece, { ...piece, id: "ei_2", name: "Pieza nueva" }];
-        served = { event, files: [] };
+        served = { event, files: [], today: TODAY };
         throw new Error("offline");
       });
       await view(sheet({ sections: [sheet().sections[0]] }));
@@ -555,8 +556,60 @@ describe("EventSheetView", () => {
       vi.stubGlobal("confirm", confirm);
       const back = screen.getByRole("link", { name: "← Eventos" });
       await type(field("Descripción"), "Alto");
-      expect(fireEvent.click(back)).toBe(false);
+      await act(async () => { expect(fireEvent.click(back)).toBe(false); });
       expect(confirm).toHaveBeenCalledTimes(1);
+      expect(router.push).not.toHaveBeenCalled();
+      confirm.mockReturnValue(true);
+      await act(async () => { fireEvent.click(back); });
+      expect(router.push).toHaveBeenCalledWith("/es/admin/events");
+    });
+
+    it("saves what is being typed and leaves by a panel tab without asking", async () => {
+      const confirm = vi.fn(() => false);
+      vi.stubGlobal("confirm", confirm);
+      const fetchMock = stubFetch(withPiece({ description: "Alto" }));
+      await view();
+      const tab = document.body.appendChild(document.createElement("a"));
+      tab.href = "/es/admin/pipeline";
+      const reached = vi.fn((e: Event) => e.preventDefault());
+      tab.addEventListener("click", reached);
+      try {
+        act(() => field("Descripción").focus());
+        fireEvent.change(field("Descripción"), { target: { value: "Alto" } });
+        await act(async () => { fireEvent.click(tab); });
+        expect(calls(fetchMock)[0][2]).toEqual({ op: "item.update", id: "ei_1", description: "Alto" });
+        expect(reached).not.toHaveBeenCalled();
+        expect(confirm).not.toHaveBeenCalled();
+        expect(router.push).toHaveBeenCalledWith("/es/admin/pipeline");
+        // With nothing pending the link works by itself.
+        await act(async () => { fireEvent.click(tab); });
+        expect(reached).toHaveBeenCalledTimes(1);
+      } finally {
+        tab.remove();
+      }
+    });
+
+    it("asks when the last save fails while leaving", async () => {
+      const confirm = vi.fn(() => false);
+      vi.stubGlobal("confirm", confirm);
+      stubFetch(sheet(), 400);
+      await view();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Una pieza más" }));
+        fireEvent.click(screen.getByRole("link", { name: "← Eventos" }));
+      });
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("saves a detail still being typed when the details close", async () => {
+      const fetchMock = stubFetch(sheet({ venue: "Leonard's" }));
+      await view();
+      act(() => field("Lugar").focus());
+      fireEvent.change(field("Lugar"), { target: { value: "Leonard's" } });
+      await press("Cerrar datos");
+      expect(calls(fetchMock)[0][2]).toEqual({ venue: "Leonard's" });
+      expect(screen.getByText("Lugar", { selector: "dt" }).nextSibling).toHaveTextContent("Leonard's");
     });
   });
 

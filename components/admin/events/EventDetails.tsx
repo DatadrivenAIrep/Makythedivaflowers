@@ -5,6 +5,7 @@ import { useEventSheet } from "./EventSheetView";
 import EventHeaderForm from "./EventHeaderForm";
 import PeopleList from "./PeopleList";
 import { CARD, TEXT_BUTTON } from "./styles";
+import { leaveField } from "./useLeaveGuard";
 
 /** Who, where and how many, to read at a glance; the fields open on request. */
 export default function EventDetails() {
@@ -15,7 +16,7 @@ export default function EventDetails() {
   const formId = useId();
 
   const phone = sheet.contactPhone && (
-    <a href={`tel:${sheet.contactPhone.replace(/[^+\d]/g, "")}`} className="underline decoration-mute-300 underline-offset-4">{sheet.contactPhone}</a>
+    <a href={`tel:${sheet.contactPhone.replace(/[^+\d]/g, "")}`} className="-my-2.5 inline-flex min-h-11 items-center underline decoration-mute-300 underline-offset-4">{sheet.contactPhone}</a>
   );
   const facts: [string, React.ReactNode][] = [
     [t("form_venue"), [sheet.venue, sheet.venueAddress].filter(Boolean).join(", ")],
@@ -25,8 +26,14 @@ export default function EventDetails() {
   ];
   const known = facts.filter(([, value]) => value !== null && value !== "");
 
+  function toggle() {
+    // Hidden, a field still being typed in would never be left, and so never saved.
+    leaveField();
+    setOpen((o) => !o);
+  }
+
   return (
-    <div>
+    <div className="group">
       {!open && (
         <>
           <dl className="flex flex-wrap gap-x-8 gap-y-3">
@@ -40,9 +47,11 @@ export default function EventDetails() {
           {sheet.notes && <p className="mt-4 max-w-prose whitespace-pre-line text-base text-mute-700">{sheet.notes}</p>}
         </>
       )}
-      <button type="button" aria-expanded={open} aria-controls={formId} onClick={() => setOpen((o) => !o)} className={TEXT_BUTTON}>
+      <button type="button" aria-expanded={open} aria-controls={formId} onClick={toggle} className={TEXT_BUTTON}>
         {t(open ? "hide_details" : "see_details")}
       </button>
+      {/* The field that says so itself is out of sight. */}
+      {!open && <span className="ml-3 hidden text-[15px] text-rose-800 group-has-[[aria-invalid=true]]:inline">{t("unsaved")}</span>}
       {/* Hidden, not removed: a text that could not be saved must still be there. */}
       <div id={formId} hidden={!open} className={`${CARD} mt-1 ${open ? "flex flex-col gap-6" : ""}`}>
         <EventHeaderForm />

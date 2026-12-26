@@ -80,7 +80,7 @@ describe("MaterialTotals", () => {
     const next = fullSheet();
     next.sections[0].items[0].quantity = 13;
     vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) =>
-      new Response(JSON.stringify({ event: init?.method ? next : fullSheet(), files: [] }))));
+      new Response(JSON.stringify({ event: init?.method ? next : fullSheet(), files: [], today: "2027-01-10" }))));
     view(fullSheet());
     await act(async () => {}); // the reload every sheet starts with
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Una pieza más" })[0]); });

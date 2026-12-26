@@ -6,6 +6,8 @@ import type { EventSheet } from "@/lib/events";
 import type { SaveResult, SheetActivity } from "./activity";
 
 const RETRY_WAITS_MS = [700, 2000];
+/** How long leaving the sheet waits for a slow save before asking. */
+const LEAVE_WAIT_MS = 4000;
 
 /** An op, or how to build it from the newest sheet; null when what it edits is no longer there. */
 export type OpInput = EventOp | ((sheet: EventSheet) => EventOp | null);
@@ -30,9 +32,10 @@ async function send(path: string, method: string, body: unknown, repeatable: boo
 }
 
 /** The event sheet as the server last gave it, and every way of changing or reloading it. */
-export function useSheet(initial: { sheet: EventSheet; files: EventFile[] }) {
+export function useSheet(initial: { sheet: EventSheet; files: EventFile[]; today: string }) {
   const [sheet, setSheet] = useState(initial.sheet);
   const [files, setFiles] = useState(initial.files);
+  const [today, setToday] = useState(initial.today);
   const [notice, setNotice] = useState<SheetNotice | null>(null);
   const [printBlocked, setPrintBlocked] = useState(false);
   const latest = useRef(initial.sheet);
@@ -63,10 +66,12 @@ export function useSheet(initial: { sheet: EventSheet; files: EventFile[] }) {
     const turn = ++reads.current.asked;
     const res = await fetch(url, { cache: "no-store", signal });
     if (!res.ok) throw new Error(String(res.status));
-    const next = (await res.json()) as { event: EventSheet; files: EventFile[] };
+    const next = (await res.json()) as { event: EventSheet; files: EventFile[]; today: string };
     if (turn > reads.current.shown) {
       reads.current.shown = turn;
       setFiles(next.files);
+      // A sheet left open overnight still counts the days right.
+      setToday(next.today);
     }
     return next.event;
   }
@@ -144,14 +149,29 @@ export function useSheet(initial: { sheet: EventSheet; files: EventFile[] }) {
   const patchHeader = (patch: EventHeaderPatch) =>
     enqueue(async () => settle(await send(url, "PATCH", patch, true)));
 
-  /** Waits for every save. False, with a notice, when paper would not match what was typed. */
-  async function readyToPrint(): Promise<boolean> {
+  /** Waits for every save, including those asked for meanwhile. */
+  async function idle() {
     background.current?.abort();
     let last: Promise<unknown>;
     do {
       last = queue.current;
       await last;
     } while (last !== queue.current);
+  }
+
+  /** For leaving: false when one of the saves it waited for failed or takes too long. */
+  async function finishSaving(): Promise<boolean> {
+    const failedBefore = lastFailed.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slow = new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), LEAVE_WAIT_MS); });
+    const done = await Promise.race([idle().then(() => true), slow]);
+    clearTimeout(timer);
+    return done && (failedBefore || !lastFailed.current);
+  }
+
+  /** False, with a notice, when paper would not match what was typed. */
+  async function readyToPrint(): Promise<boolean> {
+    await idle();
     const ready = !lastFailed.current && activity.drafts.size === 0;
     setPrintBlocked(!ready);
     return ready;
@@ -188,7 +208,7 @@ export function useSheet(initial: { sheet: EventSheet; files: EventFile[] }) {
   }, []);
 
   return {
-    sheet, files, notice, printBlocked, activity, runOp, patchHeader, refreshFiles, readyToPrint, wouldLoseWork, dismiss,
+    sheet, files, today, notice, printBlocked, activity, runOp, patchHeader, refreshFiles, readyToPrint, wouldLoseWork, finishSaving, dismiss,
     latestSheet: () => latest.current,
   };
 }

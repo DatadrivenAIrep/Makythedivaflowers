@@ -17,6 +17,7 @@ import FileUploader from "./FileUploader";
 import MaterialTotals, { MaterialDock } from "./MaterialTotals";
 import SectionBlock from "./SectionBlock";
 import { CARD, HEADING, ICON_BUTTON, PAGE_BUTTON } from "./styles";
+import { leaveField, useLeaveGuard } from "./useLeaveGuard";
 import { useOneAtATime } from "./useOneAtATime";
 import { useSheet, type OpInput } from "./useSheet";
 
@@ -40,21 +41,16 @@ export function useEventSheet(): EventSheetContextValue {
   return value;
 }
 
-/** Sends what is being typed: Safari on iPad does not leave a field when a button is tapped. */
-function leaveField() {
-  const active = document.activeElement;
-  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) active.blur();
-}
-
 /** `today` is the shop's calendar day, "YYYY-MM-DD": the server's and the iPad's clocks may differ. */
 type Props = { locale: string; today: string; initial: { sheet: EventSheet; files: EventFile[] } };
 
-export default function EventSheetView({ locale, today, initial }: Props) {
+export default function EventSheetView({ locale, today: firstToday, initial }: Props) {
   const t = useTranslations("admin_events");
   const router = useRouter();
   const {
-    sheet, files, notice, printBlocked, activity, runOp, patchHeader, refreshFiles, readyToPrint, wouldLoseWork, dismiss, latestSheet,
-  } = useSheet(initial);
+    sheet, files, today, notice, printBlocked, activity, runOp, patchHeader, refreshFiles, readyToPrint, wouldLoseWork, finishSaving,
+    dismiss, latestSheet,
+  } = useSheet({ ...initial, today: firstToday });
   const [newSection, setNewSection] = useState<string | null>(null);
   const [adding, addOnce] = useOneAtATime();
   const [printing, printOnce] = useOneAtATime();
@@ -80,16 +76,13 @@ export default function EventSheetView({ locale, today, initial }: Props) {
     });
   }
 
-  function leave(e: React.MouseEvent) {
-    leaveField();
-    if (wouldLoseWork() && !window.confirm(t("confirm_leave"))) e.preventDefault();
-  }
+  useLeaveGuard({ wouldLoseWork, finishSaving, confirmLeave: () => window.confirm(t("confirm_leave")), go: (href) => router.push(href) });
 
   return (
     <EventSheetContext.Provider value={{ locale, sheet, files, runOp, patchHeader, latestSheet, refreshFiles }}>
       <ActivityContext.Provider value={activity}>
         <div className="mx-auto max-w-6xl pb-8">
-          <Link href={`/${locale}/admin/events`} onClick={leave}
+          <Link href={`/${locale}/admin/events`}
             className="inline-flex min-h-11 items-center text-[15px] text-mute-500 hover:text-ink">
             {t("back")}
           </Link>

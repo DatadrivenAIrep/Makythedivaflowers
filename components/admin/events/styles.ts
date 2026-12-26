@@ -5,7 +5,7 @@ const FOCUS = "focus:outline-2 focus:outline-offset-0 focus:outline-rouge";
 /** A filled field, for forms. */
 export const FIELD = `min-h-11 min-w-0 rounded-xl bg-mute-100 px-3 text-base placeholder:text-mute-500 focus:bg-white ${FOCUS}`;
 /** Reads as plain text until it is touched, for what is mostly read. */
-export const QUIET_FIELD = `min-h-11 min-w-0 rounded-xl bg-transparent px-3 text-base placeholder:text-mute-500 hover:bg-ink/5 focus:bg-white ${FOCUS}`;
+export const QUIET_FIELD = `min-h-11 min-w-0 rounded-xl bg-transparent text-ellipsis px-3 text-base placeholder:text-mute-500 hover:bg-ink/5 focus:bg-white ${FOCUS}`;
 export const BUTTON = `min-h-11 min-w-11 rounded-full bg-mute-100 px-4 text-[15px] font-medium hover:bg-mute-200 ${PRESS}`;
 /** BUTTON, for use straight on the page's plaster background. */
 export const PAGE_BUTTON = `min-h-11 min-w-11 rounded-full bg-white px-5 text-[15px] font-medium hover:bg-bone ${PRESS}`;

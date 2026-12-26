@@ -38,6 +38,9 @@ type State = {
   failed: boolean;
 };
 
+/** Where the box can't grow with its text (older Safari), enough rows to read it all. */
+const rowsFor = (text: string) => Math.min(20, Math.max(2, text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 40)), 0)));
+
 /**
  * A field that saves itself: text on blur (or Enter), selects on change. Text that could
  * not be saved stays, marked, and is sent again on the next blur; a number or a choice,
@@ -125,7 +128,7 @@ export default function SavedField({ value, label, onSave, multiline, options, s
   return (
     <>
       {multiline ? (
-        <textarea {...shared} ref={ref} rows={2} placeholder={input.placeholder} maxLength={input.maxLength} className={`${shared.className} field-sizing-content resize-none py-2.5 leading-snug`}
+        <textarea {...shared} ref={ref} rows={rowsFor(state.draft)} placeholder={input.placeholder} maxLength={input.maxLength} className={`${shared.className} field-sizing-content resize-none py-2.5 leading-snug`}
           onChange={(e) => edit(e.target.value)} onBlur={(e) => void commit(e.target.value)} />
       ) : (
         <input {...shared} {...input} ref={ref}

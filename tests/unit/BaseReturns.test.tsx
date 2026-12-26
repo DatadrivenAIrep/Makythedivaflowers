@@ -22,7 +22,7 @@ async function view(sheet: EventSheet) {
 
 function stubFetch(event: EventSheet) {
   const mock = vi.fn(async (_url: string, init?: RequestInit) =>
-    new Response(JSON.stringify({ event: init?.method ? event : served, files: [] })));
+    new Response(JSON.stringify({ event: init?.method ? event : served, files: [], today: "2027-01-10" })));
   vi.stubGlobal("fetch", mock);
   return mock;
 }

@@ -13,9 +13,12 @@ export default function MoreMenu({ label, actions }: { label: string; actions: A
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    // Scrolling closes it, so it has to open fully in sight.
+    menu.current?.scrollIntoView?.({ block: "nearest" });
     const onPointer = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -41,10 +44,10 @@ export default function MoreMenu({ label, actions }: { label: string; actions: A
         <DotsThree size={24} weight="bold" />
       </button>
       {open && (
-        <div id={id} className="absolute right-0 top-full z-10 mt-1 min-w-52 origin-top-right rounded-2xl bg-white p-1.5 shadow-[0_12px_40px_rgb(14_13_12/0.18)]">
+        <div ref={menu} id={id} className="absolute right-0 top-full z-20 mt-1 scroll-mb-24 min-w-52 origin-top-right rounded-2xl bg-white p-1.5 shadow-[0_12px_40px_rgb(14_13_12/0.18)]">
           {actions.map((a) => (
             <button key={a.label} type="button" aria-label={a.label} disabled={a.disabled}
-              onClick={() => { setOpen(false); a.onSelect(); }}
+              onClick={() => { trigger.current?.focus(); setOpen(false); a.onSelect(); }}
               className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] hover:bg-mute-100 active:bg-mute-100 disabled:opacity-35 ${a.danger ? "text-error" : ""}`}>
               {a.icon}
               {a.text}

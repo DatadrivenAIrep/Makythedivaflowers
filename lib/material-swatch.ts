@@ -2,29 +2,34 @@
 // before reading. Pure, shared by the sheet, the materials screen and the print view.
 import { normalizeText } from "./events";
 
+/** Whole words only: "redonda" is not red, nor "corona" gold. */
+const words = (list: string) => new RegExp(`\\b(?:${list})\\b`);
+
 /** First match wins, so the compound names go before the plain ones. */
 const COLORS: [RegExp, string][] = [
-  [/blush|rosa palido|rosado claro|light pink/, "#F1C9CC"],
-  [/dusty rose|palo de rosa|mauve|malva/, "#C08E92"],
-  [/hot pink|fucsia|fuchsia|magenta/, "#D0317B"],
-  [/burgundy|borgona|vino|marsala|wine/, "#6B1B2E"],
-  [/marfil|ivory|crema|cream|champagne|champan|nude/, "#EFE3CB"],
-  [/blanc|white/, "#FFFFFF"],
-  [/durazno|melocoton|peach|salmon|coral/, "#F0A184"],
-  [/naranja|orange|terracota|terracotta/, "#D9702F"],
-  [/amarill|yellow/, "#F0C93F"],
-  [/dorad|gold|oro/, "#C9A24B"],
-  [/platead|silver|plata|gris|gray|grey/, "#B9BCC0"],
-  [/lavanda|lavender|lila|lilac/, "#B9A3D0"],
-  [/morad|purpura|purple|violeta|violet/, "#6F4A94"],
-  [/azul|blue|navy/, "#6F93C4"],
-  [/roj|red/, "#B3202E"],
-  [/rosad|rosa|pink/, "#E59AB0"],
-  [/negr|black/, "#23201E"],
-  [/cafe|marron|brown/, "#7A5236"],
-  [/verde|green/, "#7F9A6B"],
+  [words("blush|rosad?[oa]? palid[oa]s?|rosad[oa]s? clar[oa]s?|light pink"), "#F1C9CC"],
+  [words("dusty rose|palo de rosa|mauve|malva"), "#C08E92"],
+  [words("hot pink|fucsias?|fuchsia|magenta"), "#D0317B"],
+  [words("burgundy|borgona|vino|marsala|wine"), "#6B1B2E"],
+  [words("marfil|ivory|crema|cream|champagne|champan|nude"), "#EFE3CB"],
+  [words("blanc[oa]s?|white"), "#FFFFFF"],
+  [words("durazno|melocoton|peach|salmon|coral"), "#F0A184"],
+  [words("naranjas?|orange|terracota|terracotta"), "#D9702F"],
+  [words("amarill[oa]s?|yellow"), "#F0C93F"],
+  [words("dorad[oa]s?|gold|golden|oro"), "#C9A24B"],
+  [words("platead[oa]s?|silver|plata|gris|grises|gray|grey"), "#B9BCC0"],
+  [words("lavanda|lavender|lilas?|lilac"), "#B9A3D0"],
+  [words("morad[oa]s?|purpura|purple|violeta|violet"), "#6F4A94"],
+  [words("azul|azules|blue|navy"), "#6F93C4"],
+  [words("roj[oa]s?|red"), "#B3202E"],
+  [words("rosad[oa]s?|rosas?|pink"), "#E59AB0"],
+  [words("negr[oa]s?|black"), "#23201E"],
+  [words("cafe|marron|marrones|brown"), "#7A5236"],
+  [words("verdes?|green"), "#7F9A6B"],
 ];
-const FOLIAGE = /eucalipt|ruscus|follaje|green|fern|helecho|salal|olivo|olive|hiedra|ivy|pitto|leather|monstera|palma/;
+/** What a glass is for, not its colour. */
+const WINE_GLASS = /\bcopas? (?:de |para )?vino\b|\bwine glass(?:es)?\b/;
+const FOLIAGE = /\b(?:eucalipt|ruscus|follaje|green|fern|helecho|salal|olivo|olive|hiedra|ivy|pitto|leather|monstera|palma)/;
 const FOLIAGE_GREEN = "#8FA58C";
 
 /**
@@ -36,7 +41,7 @@ export function materialSwatch(material: { kind: "flower" | "base"; name: string
   const color = normalizeText(material.color ?? "");
   if (color) return match(color);
   const name = normalizeText(material.name);
-  if (material.kind === "base") return match(name);
+  if (material.kind === "base") return match(name.replace(WINE_GLASS, ""));
   // "Rosa" is a flower here, not a colour, so a flower's name only tells foliage apart.
   return FOLIAGE.test(name) ? FOLIAGE_GREEN : null;
 }

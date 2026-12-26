@@ -122,7 +122,7 @@ export default function FileGallery({ files, arch = false }: Props) {
     <div className="flex flex-col gap-2">
       <ul className={arch ? "" : "grid grid-cols-2 items-start gap-2.5 sm:grid-cols-3"}>
         {sorted.map((file) => (
-          <li key={file.id} className={`relative overflow-hidden bg-mute-100 ${arch ? "rounded-b-2xl rounded-t-[10rem]" : "rounded-2xl"}`}>
+          <li key={file.id} className={`relative overflow-hidden bg-mute-100 ${file.kind === "video" ? "col-span-2 sm:col-span-1" : ""} ${arch ? "rounded-b-2xl rounded-t-[10rem]" : "rounded-2xl"}`}>
             {preview(file)}
             <button type="button" aria-label={t("delete_file", { name: file.originalName })}
               disabled={deleting.includes(file.id)} onClick={() => void remove(file)}

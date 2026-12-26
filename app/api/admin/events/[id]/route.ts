@@ -4,6 +4,7 @@ import { withTransaction } from "@/lib/db-tx";
 import { detachEventFiles, listEventFiles, unlinkFiles } from "@/lib/event-files";
 import { deleteEvent, getEvent, updateEventHeader } from "@/lib/event-storage";
 import { confirmsEventName } from "@/lib/events";
+import { shopDateStr } from "@/lib/tv-slots";
 import { eventDeleteSchema, eventHeaderPatchSchema } from "@/schemas/event-admin";
 
 export const runtime = "nodejs";
@@ -15,7 +16,7 @@ export async function GET(req: Request, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
   const event = getEvent(id);
   if (!event) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  return NextResponse.json({ event, files: listEventFiles(id) });
+  return NextResponse.json({ event, files: listEventFiles(id), today: shopDateStr(new Date()) });
 }
 
 export async function PATCH(req: Request, ctx: Ctx): Promise<Response> {

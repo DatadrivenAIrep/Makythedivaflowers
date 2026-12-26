@@ -19,5 +19,9 @@ describe("materialSwatch", () => {
   it("reads a base's colour from its name", () => {
     expect(materialSwatch({ kind: "base", name: "Base dorada alta", color: null })).toBe("#C9A24B");
     expect(materialSwatch({ kind: "base", name: "Cilindro", color: null })).toBeNull();
+    expect(materialSwatch({ kind: "base", name: "Base vino", color: null })).toBe("#6B1B2E");
+  });
+  it.each(["Base redonda", "Plataforma", "Corona", "Copa de vino", "Copa vino alta"])("sees no colour in «%s»", (name) => {
+    expect(materialSwatch({ kind: "base", name, color: null })).toBeNull();
   });
 });
