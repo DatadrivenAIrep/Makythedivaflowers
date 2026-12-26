@@ -40,17 +40,31 @@ function permanentLocaleRedirect(req: NextRequest, res: NextResponse): NextRespo
 
 const SESSION_COOKIE = "intake_session";
 
-const PROTECTED_PREFIXES = ["/admin", "/en/admin", "/es/admin"];
+/**
+ * `[locale]` accepts ANY first segment, so `/x.y/admin/pipeline` reaches the
+ * admin page too. The layout answers "not found", but the page's data is still
+ * in the response, so every `/<anything>/admin` needs the session.
+ */
+const PROTECTED_UI = /^\/(?:[^/]+\/)?admin(?:\/|$)/i;
 const PROTECTED_API_PREFIX = "/api/admin";
 const PUBLIC_ADMIN = ["/admin/login", "/en/admin/login", "/es/admin/login"];
 const PUBLIC_API = ["/api/admin/session"];
 
+/** `/en/%61dmin` is routed like `/en/admin`, so it has to be read the same way. */
+function decodedPath(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
 function isProtectedUi(pathname: string): boolean {
-  return PROTECTED_PREFIXES.some((p) => pathname.startsWith(p)) && !PUBLIC_ADMIN.includes(pathname);
+  return PROTECTED_UI.test(decodedPath(pathname)) && !PUBLIC_ADMIN.includes(pathname);
 }
 
 function isProtectedApi(pathname: string): boolean {
-  return pathname.startsWith(PROTECTED_API_PREFIX) && !PUBLIC_API.includes(pathname);
+  return decodedPath(pathname).startsWith(PROTECTED_API_PREFIX) && !PUBLIC_API.includes(pathname);
 }
 
 async function adminAuthMiddleware(req: NextRequest) {
@@ -87,5 +101,8 @@ export const config = {
   matcher: [
     "/((?!api|_next|_vercel|c/|s/|i/|.*\\..*).*)",
     "/api/admin/:path*",
+    // The first pattern skips paths with a dot and a few prefixes; the admin
+    // must never be skipped, whatever comes before it.
+    "/:locale/admin/:path*",
   ],
 };
