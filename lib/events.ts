@@ -25,6 +25,9 @@ export type EventItem = {
   charges: Charge[];
 };
 export type EventSection = { id: string; name: string; position: number; items: EventItem[] };
+/** Longest text each kind of field takes: the API schemas and the inputs share it. */
+export const TEXT_LIMITS = { name: 120, short: 200, long: 4000 } as const;
+
 export type EventPerson = { id: string; role: string; name: string; note: string; position: number };
 export type EventType = "wedding" | "event";
 export type EventSheet = {
@@ -139,3 +142,6 @@ export function specialChargesTotalCents(sections: EventSection[]): number {
 export function classifyEvent(eventDate: string | null, today: string): "upcoming" | "archive" {
   return eventDate === null || eventDate >= today ? "upcoming" : "archive";
 }
+
+/** Whether what was typed to delete an event is its name; the server and the button both ask this. */
+export const confirmsEventName = (typed: string, name: string) => typed.trim() === name;

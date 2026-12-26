@@ -1,9 +1,10 @@
 // Type boundary of the event and material routes: the storage layer assumes well-typed input.
 import { z } from "zod";
+import { TEXT_LIMITS } from "@/lib/events";
 
-const text = z.string().trim().max(200);
-const name = z.string().trim().min(1).max(120);
-const longText = z.string().trim().max(4000);
+const text = z.string().trim().max(TEXT_LIMITS.short);
+const name = z.string().trim().min(1).max(TEXT_LIMITS.name);
+const longText = z.string().trim().max(TEXT_LIMITS.long);
 const id = z.string().min(1);
 const count = z.number().int().min(0);
 const quantity = z.number().int().min(1);
@@ -38,6 +39,9 @@ export const eventHeaderPatchSchema = z.object({
 
 export const eventDeleteSchema = z.object({ confirmName: z.string() });
 
+const recipeLines = z.array(z.object({ materialId: id, qtyPerItem: z.number().positive(), rented: z.boolean() }));
+const chargeLines = z.array(z.object({ label: name, amountCents: count, per: z.enum(["item", "once"]) }));
+
 export const eventOpSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("person.add"), role: text, name, note: longText.optional() }),
   z.object({
@@ -55,16 +59,8 @@ export const eventOpSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("item.move"), id, direction }),
   z.object({ op: z.literal("item.remove"), id }),
-  z.object({
-    op: z.literal("recipe.set"),
-    itemId: id,
-    lines: z.array(z.object({ materialId: id, qtyPerItem: z.number().positive(), rented: z.boolean() })),
-  }),
-  z.object({
-    op: z.literal("charges.set"),
-    itemId: id,
-    charges: z.array(z.object({ label: name, amountCents: count, per: z.enum(["item", "once"]) })),
-  }),
+  z.object({ op: z.literal("recipe.set"), itemId: id, lines: recipeLines, base: recipeLines.optional() }),
+  z.object({ op: z.literal("charges.set"), itemId: id, charges: chargeLines, base: chargeLines.optional() }),
   z.object({ op: z.literal("returns.set"), materialId: id, returnedQty: count }),
 ]);
 

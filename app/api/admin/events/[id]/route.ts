@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
-import { deleteEventFiles, listEventFiles } from "@/lib/event-files";
+import { withTransaction } from "@/lib/db-tx";
+import { detachEventFiles, listEventFiles, unlinkFiles } from "@/lib/event-files";
 import { deleteEvent, getEvent, updateEventHeader } from "@/lib/event-storage";
+import { confirmsEventName } from "@/lib/events";
 import { eventDeleteSchema, eventHeaderPatchSchema } from "@/schemas/event-admin";
 
 export const runtime = "nodejs";
@@ -26,7 +28,7 @@ export async function PATCH(req: Request, ctx: Ctx): Promise<Response> {
   return NextResponse.json({ event });
 }
 
-/** The caller has to type the event's exact name. Files go first: the rows are what locate them. */
+/** The caller has to type the event's exact name. The files on disk go once the rows are gone for good. */
 export async function DELETE(req: Request, ctx: Ctx): Promise<Response> {
   if (!requireAdmin(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await ctx.params;
@@ -34,9 +36,10 @@ export async function DELETE(req: Request, ctx: Ctx): Promise<Response> {
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const event = getEvent(id);
   if (!event) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  if (parsed.data.confirmName.trim() !== event.name) {
+  if (!confirmsEventName(parsed.data.confirmName, event.name)) {
     return NextResponse.json({ error: "name_mismatch" }, { status: 400 });
   }
-  deleteEventFiles(id);
-  return NextResponse.json({ deleted: deleteEvent(id) });
+  const { deleted, orphans } = withTransaction(() => ({ orphans: detachEventFiles(id), deleted: deleteEvent(id) }));
+  unlinkFiles(orphans);
+  return NextResponse.json({ deleted });
 }

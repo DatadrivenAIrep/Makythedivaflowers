@@ -8,8 +8,8 @@ import { runMigrations } from "@/lib/db-migrate";
 import { applyEventOp, createEvent } from "@/lib/event-storage";
 import {
   MAX_BYTES, MAX_CHUNK_BYTES, MAX_EVENT_BYTES,
-  appendChunk, beginUpload, cleanStaleUploads, completeUpload, deleteEventFile, deleteEventFiles,
-  deleteItemFiles, getEventFileByToken, getUploadEventId, globalMaxBytes, listEventFiles, storageUsage,
+  appendChunk, beginUpload, cleanStaleUploads, completeUpload, deleteEventFile, detachEventFiles,
+  detachItemFiles, getEventFileByToken, getUploadEventId, globalMaxBytes, listEventFiles, storageUsage, unlinkFiles,
   type EventFileKind,
 } from "@/lib/event-files";
 
@@ -270,26 +270,29 @@ describe("lectura y borrado", () => {
     expect(listEventFiles(eventId)).toEqual([]);
   });
 
-  it("deleteItemFiles borra solo lo de la pieza, incluidas subidas a medias", () => {
+  it("detachItemFiles olvida solo lo de la pieza, incluidas subidas a medias, y deja borrar sus archivos", () => {
     const itemId = addItem();
-    upload({ itemId });
+    const gone = upload({ itemId });
     const pending = start({ itemId });
     appendChunk(pending, 0, JPEG.subarray(0, 10));
     const kept = upload();
-    expect(deleteItemFiles(itemId)).toBe(1);
+    const paths = detachItemFiles(itemId);
     expect(listEventFiles(eventId)).toEqual([kept]);
+    // The bytes go only when asked, once the transaction has committed.
+    expect(diskFiles()).toEqual(expect.arrayContaining([gone.token, kept.token]));
+    unlinkFiles(paths);
     expect(diskFiles()).toEqual([kept.token]);
     expect(completeUpload(pending)).toEqual({ ok: false, error: "not_found" });
   });
 
-  it("deleteEventFiles borra filas y archivos", () => {
+  it("detachEventFiles olvida las filas y unlinkFiles borra los archivos", () => {
     const a = upload();
     upload();
     const pending = start();
     appendChunk(pending, 0, JPEG.subarray(0, 10));
     const other = createEvent({ name: "Otro", type: "event" }).id;
     const kept = upload({ eventId: other });
-    expect(deleteEventFiles(eventId)).toBe(2);
+    unlinkFiles(detachEventFiles(eventId));
     expect(listEventFiles(eventId)).toEqual([]);
     expect(getEventFileByToken(a.token)).toBeUndefined();
     expect(diskFiles()).toEqual([kept.token]);

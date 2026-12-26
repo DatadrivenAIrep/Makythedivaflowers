@@ -3,11 +3,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { closeDb } from "@/lib/db";
+import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { appendChunk, beginUpload, completeUpload, listEventFiles } from "@/lib/event-files";
 import { getEvent, type EventOp } from "@/lib/event-storage";
 import { createInquiry } from "@/lib/inquiry-storage-db";
+import { findOrCreateMaterial } from "@/lib/material-storage";
 
 const requireAdminMock = vi.fn();
 vi.mock("@/lib/admin-auth", () => ({ requireAdmin: (...a: unknown[]) => requireAdminMock(...a) }));
@@ -183,6 +184,7 @@ describe("ops", () => {
     const event = await newEvent();
     const sectionId = event.sections[0].id;
     const itemId = await addItem(event.id, sectionId);
+    const flower = findOrCreateMaterial({ kind: "flower", name: "Rosa" }).material.id;
     const before = getEvent(event.id);
     for (const body of [
       "{nope",
@@ -193,14 +195,57 @@ describe("ops", () => {
       { op: "person.add", role: 1, name: "Ana" },
       { op: "item.update", id: itemId, quantity: 0 },
       { op: "charges.set", itemId, charges: [{ label: 3, amountCents: 1, per: "item" }] },
+      { op: "recipe.set", itemId, base: "nada", lines: [] },
       // forma válida, rechazada por el almacenamiento
-      { op: "recipe.set", itemId, lines: [{ materialId: "nope", qtyPerItem: 1, rented: false }] },
+      { op: "recipe.set", itemId, lines: [{ materialId: flower, qtyPerItem: 1, rented: true }] },
     ]) {
       const res = await ops(event.id, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid" });
     }
     expect(getEvent(event.id)).toEqual(before);
+  });
+
+  it("409 stale cuando la lista guardada ya no es la base, sin escribir", async () => {
+    const event = await newEvent();
+    const itemId = await addItem(event.id, event.sections[0].id);
+    const materialId = findOrCreateMaterial({ kind: "flower", name: "Rosa" }).material.id;
+    const lines = [{ materialId, qtyPerItem: 8, rented: false }];
+    await ok(event.id, { op: "recipe.set", itemId, base: [], lines });
+    const before = getEvent(event.id);
+    for (const body of [
+      { op: "recipe.set", itemId, base: [], lines: [{ ...lines[0], qtyPerItem: 1 }] },
+      { op: "recipe.set", itemId, base: lines, lines: [{ ...lines[0], materialId: "nope" }] },
+    ]) {
+      const res = await ops(event.id, body);
+      expect(res.status, JSON.stringify(body)).toBe(409);
+      expect(await res.json()).toEqual({ error: "stale" });
+    }
+    expect(getEvent(event.id)).toEqual(before);
+  });
+
+  it("si la base de datos no deja borrar la pieza, sus archivos siguen", async () => {
+    const event = await newEvent();
+    const itemId = await addItem(event.id, event.sections[0].id);
+    const file = addFile(event.id, itemId);
+    getDb().exec("CREATE TRIGGER no_borrar BEFORE DELETE ON event_items BEGIN SELECT RAISE(ABORT, 'no'); END");
+    await expect(ops(event.id, { op: "item.remove", id: itemId })).rejects.toThrow();
+    expect(fs.existsSync(file)).toBe(true);
+    expect(listEventFiles(event.id)).toHaveLength(1);
+  });
+
+  it("un archivo que no se pudo borrar del disco se registra y la pieza queda borrada", async () => {
+    const event = await newEvent();
+    const itemId = await addItem(event.id, event.sections[0].id);
+    addFile(event.id, itemId);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const rm = vi.spyOn(fs, "rmSync").mockImplementation(() => { throw new Error("EBUSY"); });
+    const res = await ops(event.id, { op: "item.remove", id: itemId });
+    rm.mockRestore();
+    expect(res.status).toBe(200);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+    expect(listEventFiles(event.id)).toEqual([]);
   });
 
   it("404 para un evento inexistente", async () => {
@@ -274,6 +319,15 @@ describe("DELETE", () => {
     expect(await res.json()).toEqual({ deleted: true });
     expect(files.map((f) => fs.existsSync(f))).toEqual([false, false]);
     expect((await read(event.id)).status).toBe(404);
+  });
+
+  it("si la base de datos no deja borrar el evento, sus archivos siguen", async () => {
+    const { id } = await newEvent();
+    const file = addFile(id);
+    getDb().exec("CREATE TRIGGER no_borrar BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT, 'no'); END");
+    await expect(remove(id, { confirmName: "Boda Ana" })).rejects.toThrow();
+    expect(fs.existsSync(file)).toBe(true);
+    expect(listEventFiles(id)).toHaveLength(1);
   });
 
   it("404 para un evento desconocido", async () => {

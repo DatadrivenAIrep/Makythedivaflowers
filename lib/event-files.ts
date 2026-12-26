@@ -290,24 +290,28 @@ export function deleteEventFile(eventId: string, fileId: string): boolean {
   return true;
 }
 
-/** Delete completed files and in-progress uploads; returns how many completed files there were. */
-function deleteWhere(column: "event_id" | "item_id", value: string): number {
+/** Forget completed files and in-progress uploads. The bytes stay: returns the paths to unlink. */
+function detachWhere(column: "event_id" | "item_id", value: string): string[] {
   runMigrations();
   const db = getDb();
-  const uploads = db.prepare(`SELECT id FROM event_uploads WHERE ${column} = ?`).all(value) as { id: string }[];
-  for (const { id } of uploads) dropUpload(id);
-  const files = db.prepare(`SELECT token FROM event_files WHERE ${column} = ?`).all(value) as { token: string }[];
-  db.prepare(`DELETE FROM event_files WHERE ${column} = ?`).run(value);
-  for (const { token } of files) removeFile(filePath(token));
-  return files.length;
+  const uploads = db.prepare(`DELETE FROM event_uploads WHERE ${column} = ? RETURNING id`).all(value) as { id: string }[];
+  const files = db.prepare(`DELETE FROM event_files WHERE ${column} = ? RETURNING token`).all(value) as { token: string }[];
+  return [...uploads.map((u) => partPath(u.id)), ...files.map((f) => filePath(f.token))];
 }
 
-export function deleteItemFiles(itemId: string): number {
-  return deleteWhere("item_id", itemId);
+/** Call inside the transaction that removes the piece, and unlink the paths once it has committed. */
+export function detachItemFiles(itemId: string): string[] {
+  return detachWhere("item_id", itemId);
 }
 
-export function deleteEventFiles(eventId: string): number {
-  return deleteWhere("event_id", eventId);
+/** Like detachItemFiles, for a whole event. */
+export function detachEventFiles(eventId: string): string[] {
+  return detachWhere("event_id", eventId);
+}
+
+/** Never throws: a file that cannot be deleted is logged and left behind. */
+export function unlinkFiles(paths: string[]): void {
+  paths.forEach(removeFile);
 }
 
 export function storageUsage(eventId?: string): { bytes: number; maxBytes: number } {

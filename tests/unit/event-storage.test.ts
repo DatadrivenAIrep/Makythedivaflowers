@@ -8,7 +8,7 @@ import {
   applyEventOp, createEvent, createEventFromInquiry, deleteEvent, getEvent, getEventIdForInquiry,
   listEvents, updateEventHeader, type EventOp,
 } from "@/lib/event-storage";
-import { findOrCreateMaterial } from "@/lib/material-storage";
+import { findOrCreateMaterial, mergeMaterials } from "@/lib/material-storage";
 
 beforeEach(() => { vi.stubEnv("SQLITE_FILE", ":memory:"); runMigrations(); });
 afterEach(() => { vi.useRealTimers(); closeDb(); vi.unstubAllEnvs(); });
@@ -78,6 +78,20 @@ describe("createEventFromInquiry", () => {
 
   it("un evento que no es boda se llama Evento", () => {
     expect(createEventFromInquiry(inquiry("event").id)).toMatchObject({ name: "Evento Ana Pérez", type: "event" });
+  });
+
+  it("las notas reúnen lo que escribió el cliente, las notas y la empresa", () => {
+    const base = {
+      type: "event" as const, contactName: "Ana", contactEmail: "a@x.com", contactPhone: "5165550100", sourceChannel: "web" as const,
+    };
+    const notes = (extra: { vibe?: string; notes?: string; company?: string }) =>
+      createEventFromInquiry(createInquiry({ ...base, ...extra }).id)!.notes;
+    expect(notes({ vibe: " Jardín romántico ", notes: "Llamar martes", company: "Acme" }))
+      .toBe("Jardín romántico\n\nLlamar martes\n\nEmpresa: Acme");
+    expect(notes({ vibe: "Solo flores blancas", notes: "  " })).toBe("Solo flores blancas");
+    expect(notes({ company: "Acme" })).toBe("Empresa: Acme");
+    expect(notes({})).toBe("");
+    expect(notes({ vibe: "v".repeat(2000), notes: "n".repeat(4000) })).toHaveLength(4000);
   });
 
   it("solicitud inexistente no crea nada", () => {
@@ -208,6 +222,55 @@ describe("receta, cobros y devoluciones", () => {
   });
 });
 
+describe("base de la edición", () => {
+  const recipe = (id: string) => items(getEvent(id)!)[0].recipe.map(({ materialId, qtyPerItem, rented }) => ({ materialId, qtyPerItem, rented }));
+
+  it("recipe.set con la receta guardada como base se aplica; con otra es stale y no escribe", () => {
+    const c = centerpieces();
+    const rose = { materialId: material("rose", "flower"), qtyPerItem: 5, rented: false };
+    const old = recipe(c.id);
+    ok(c.id, { op: "recipe.set", itemId: c.itemId, base: old, lines: [...old, rose] });
+    const before = getEvent(c.id);
+    expect(applyEventOp(c.id, { op: "recipe.set", itemId: c.itemId, base: old, lines: [{ ...old[0], qtyPerItem: 2 }] }))
+      .toEqual({ ok: false, error: "stale" });
+    expect(applyEventOp(c.id, { op: "recipe.set", itemId: c.itemId, base: [], lines: [rose] })).toEqual({ ok: false, error: "stale" });
+    expect(getEvent(c.id)).toEqual(before);
+  });
+
+  it("repetir un guardado cuya respuesta se perdió no es un conflicto", () => {
+    const c = centerpieces();
+    const base = recipe(c.id);
+    const op: EventOp = { op: "recipe.set", itemId: c.itemId, base, lines: [{ ...base[0], qtyPerItem: 3 }] };
+    ok(c.id, op);
+    expect(items(ok(c.id, op))[0].recipe).toMatchObject([{ qtyPerItem: 3 }]);
+    const charge = { label: "Renta", amountCents: 100, per: "item" as const };
+    const add: EventOp = { op: "charges.set", itemId: c.itemId, base: [], charges: [charge] };
+    ok(c.id, add);
+    expect(items(ok(c.id, add))[0].charges).toMatchObject([charge]);
+  });
+
+  it("charges.set con otra base es stale y no escribe", () => {
+    const c = centerpieces();
+    const charge = { label: "Renta", amountCents: 100, per: "item" as const };
+    ok(c.id, { op: "charges.set", itemId: c.itemId, base: [], charges: [charge] });
+    const before = getEvent(c.id);
+    expect(applyEventOp(c.id, { op: "charges.set", itemId: c.itemId, base: [], charges: [{ ...charge, label: "Montaje" }] }))
+      .toEqual({ ok: false, error: "stale" });
+    expect(getEvent(c.id)).toEqual(before);
+  });
+
+  it("fusionar un material de la receta vuelve vieja la base", () => {
+    const c = centerpieces();
+    const [rose, pink] = [material("rose", "flower"), material("pink", "flower")];
+    ok(c.id, { op: "recipe.set", itemId: c.itemId, lines: [{ materialId: rose, qtyPerItem: 5, rented: false }] });
+    const base = recipe(c.id);
+    expect(mergeMaterials(rose, pink)).toEqual({ ok: true });
+    expect(applyEventOp(c.id, { op: "recipe.set", itemId: c.itemId, base, lines: [{ ...base[0], qtyPerItem: 6 }] }))
+      .toEqual({ ok: false, error: "stale" });
+    expect(recipe(c.id)).toEqual([{ materialId: pink, qtyPerItem: 5, rented: false }]);
+  });
+});
+
 describe("validación", () => {
   it("rechaza cantidad 0, qty negativa y flor marcada rentada", () => {
     const c = centerpieces();
@@ -220,18 +283,27 @@ describe("validación", () => {
       { op: "recipe.set", itemId: c.itemId, lines: [{ materialId: rose, qtyPerItem: -1, rented: false }] },
       { op: "recipe.set", itemId: c.itemId, lines: [{ materialId: rose, qtyPerItem: 0, rented: false }] },
       { op: "recipe.set", itemId: c.itemId, lines: [{ materialId: rose, qtyPerItem: 1, rented: true }] },
-      { op: "recipe.set", itemId: c.itemId, lines: [{ materialId: "nope", qtyPerItem: 1, rented: false }] },
       { op: "charges.set", itemId: c.itemId, charges: [{ label: "A", amountCents: -1, per: "once" }] },
       { op: "charges.set", itemId: c.itemId, charges: [{ label: "A", amountCents: 1.5, per: "once" }] },
       { op: "charges.set", itemId: c.itemId, charges: [{ label: " ", amountCents: 1, per: "once" }] },
       { op: "returns.set", materialId: c.baseId, returnedQty: -1 },
       { op: "returns.set", materialId: c.baseId, returnedQty: 1.5 },
-      { op: "returns.set", materialId: "nope", returnedQty: 1 },
       { op: "person.add", role: "Novia", name: "  " },
       { op: "section.add", name: "" },
       { op: "item.add", sectionId: c.sectionId, name: " " },
     ];
     for (const op of bad) expect(applyEventOp(c.id, op), JSON.stringify(op)).toEqual({ ok: false, error: "invalid" });
+    expect(getEvent(c.id)).toEqual(before);
+  });
+
+  it("un material que ya no existe es stale, no un dato inválido", () => {
+    const c = centerpieces();
+    const before = getEvent(c.id);
+    const ops: EventOp[] = [
+      { op: "recipe.set", itemId: c.itemId, lines: [{ materialId: "nope", qtyPerItem: 1, rented: false }] },
+      { op: "returns.set", materialId: "nope", returnedQty: 1 },
+    ];
+    for (const op of ops) expect(applyEventOp(c.id, op), op.op).toEqual({ ok: false, error: "stale" });
     expect(getEvent(c.id)).toEqual(before);
   });
 

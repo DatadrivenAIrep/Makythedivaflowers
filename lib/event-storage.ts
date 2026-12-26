@@ -5,6 +5,7 @@ import { withTransaction } from "@/lib/db-tx";
 import { getInquiry } from "@/lib/inquiry-storage-db";
 import {
   DEFAULT_SECTION_NAMES,
+  TEXT_LIMITS,
   baseReturnStatus,
   computeEventTotals,
   normalizeText,
@@ -38,6 +39,9 @@ export type EventHeaderPatch = Partial<
   >
 >;
 
+export type RecipeInput = Omit<RecipeLine, "id">;
+export type ChargeInput = Omit<Charge, "id">;
+
 export type EventOp =
   | { op: "person.add"; role: string; name: string; note?: string }
   | { op: "person.update"; id: string; role?: string; name?: string; note?: string }
@@ -50,11 +54,13 @@ export type EventOp =
   | { op: "item.update"; id: string; name?: string; quantity?: number; description?: string; instructions?: string }
   | { op: "item.move"; id: string; direction: "up" | "down" }
   | { op: "item.remove"; id: string }
-  | { op: "recipe.set"; itemId: string; lines: { materialId: string; qtyPerItem: number; rented: boolean }[] }
-  | { op: "charges.set"; itemId: string; charges: { label: string; amountCents: number; per: "item" | "once" }[] }
+  // `base` is the list the edit was made on: if the stored one is different by now, nothing is written.
+  | { op: "recipe.set"; itemId: string; lines: RecipeInput[]; base?: RecipeInput[] }
+  | { op: "charges.set"; itemId: string; charges: ChargeInput[]; base?: ChargeInput[] }
   | { op: "returns.set"; materialId: string; returnedQty: number };
 
-export type OpError = "not_found" | "invalid";
+/** `stale`: the sheet changed under the edit (another list, or a material that is gone). */
+export type OpError = "not_found" | "invalid" | "stale";
 
 const HEADER_COLUMNS: Record<keyof EventHeaderPatch, string> = {
   name: "name",
@@ -215,6 +221,15 @@ export function createEvent(input: { name: string; type: EventType } & EventHead
   return withTransaction(() => loadSheet(insertEvent(input, null))!);
 }
 
+/** `vibe` is what the client wrote on the website; `notes` is what the shop added. */
+function inquiryNotes({ vibe, notes, company }: { vibe?: string; notes?: string; company?: string }): string {
+  const employer = company?.trim();
+  return [vibe?.trim(), notes?.trim(), employer && `Empresa: ${employer}`]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, TEXT_LIMITS.long);
+}
+
 /** One sheet per inquiry: the data is copied once and never resynced. */
 export function createEventFromInquiry(inquiryId: string): EventSheet | undefined {
   runMigrations();
@@ -235,7 +250,7 @@ export function createEventFromInquiry(inquiryId: string): EventSheet | undefine
         contactName: inquiry.contactName,
         contactPhone: inquiry.contactPhone,
         contactEmail: inquiry.contactEmail,
-        notes: inquiry.notes,
+        notes: inquiryNotes(inquiry),
       },
       inquiryId,
     );
@@ -361,6 +376,20 @@ function materialKind(id: string): MaterialKind | undefined {
   return row?.kind;
 }
 
+type Values = (string | number | boolean)[][];
+const recipeValues = (lines: RecipeInput[]): Values => lines.map((l) => [l.materialId, l.qtyPerItem, l.rented]);
+const chargeValues = (charges: ChargeInput[]): Values => charges.map((c) => [c.label, c.amountCents, c.per]);
+
+/**
+ * How a list about to be replaced compares with the one the edit was made on.
+ * "done": it already holds the new values, as when the answer to an earlier try got lost.
+ */
+function checkBase(stored: Values, base: Values | undefined, next: Values): "ok" | "done" | "stale" {
+  const same = (a: Values, b: Values) => JSON.stringify(a) === JSON.stringify(b);
+  if (!base || same(stored, base)) return "ok";
+  return same(stored, next) ? "done" : "stale";
+}
+
 /** Every check runs before the first write, so a rejected op changes nothing. */
 function runOp(eventId: string, op: EventOp): OpError | null {
   const db = getDb();
@@ -431,14 +460,26 @@ function runOp(eventId: string, op: EventOp): OpError | null {
       return null;
     case "recipe.set": {
       if (!hasItem(eventId, op.itemId)) return "not_found";
-      const merged = new Map<string, { materialId: string; qtyPerItem: number; rented: boolean }>();
+      const merged = new Map<string, RecipeInput>();
       for (const line of op.lines) {
-        const kind = materialKind(line.materialId);
-        if (!kind || !(Number.isFinite(line.qtyPerItem) && line.qtyPerItem > 0)) return "invalid";
-        if (kind === "flower" && line.rented) return "invalid";
         const key = `${line.materialId}|${line.rented}`;
         const previous = merged.get(key);
         merged.set(key, { ...line, qtyPerItem: line.qtyPerItem + (previous?.qtyPerItem ?? 0) });
+      }
+      const rows = db
+        .prepare("SELECT material_id, qty_per_item, rented FROM event_item_materials WHERE item_id = ? ORDER BY rowid")
+        .all(op.itemId) as Pick<RecipeRow, "material_id" | "qty_per_item" | "rented">[];
+      const check = checkBase(
+        rows.map((r) => [r.material_id, r.qty_per_item, r.rented === 1]),
+        op.base && recipeValues(op.base),
+        recipeValues([...merged.values()]),
+      );
+      if (check !== "ok") return check === "done" ? null : "stale";
+      for (const line of op.lines) {
+        const kind = materialKind(line.materialId);
+        if (!kind) return "stale";
+        if (!(Number.isFinite(line.qtyPerItem) && line.qtyPerItem > 0)) return "invalid";
+        if (kind === "flower" && line.rented) return "invalid";
       }
       db.prepare("DELETE FROM event_item_materials WHERE item_id = ?").run(op.itemId);
       const insert = db.prepare(
@@ -455,15 +496,24 @@ function runOp(eventId: string, op: EventOp): OpError | null {
         (c) => !isBlank(c.label) && isCount(c.amountCents) && (c.per === "item" || c.per === "once"),
       );
       if (!valid) return "invalid";
+      const charges = op.charges.map((c) => ({ ...c, label: c.label.trim() }));
+      const rows = db
+        .prepare("SELECT label, amount_cents, per FROM event_item_charges WHERE item_id = ? ORDER BY rowid")
+        .all(op.itemId) as Pick<ChargeRow, "label" | "amount_cents" | "per">[];
+      const check = checkBase(
+        rows.map((r) => [r.label, r.amount_cents, r.per]), op.base && chargeValues(op.base), chargeValues(charges),
+      );
+      if (check !== "ok") return check === "done" ? null : "stale";
       db.prepare("DELETE FROM event_item_charges WHERE item_id = ?").run(op.itemId);
       const insert = db.prepare(
         "INSERT INTO event_item_charges (id, item_id, label, amount_cents, per) VALUES (?, ?, ?, ?, ?)",
       );
-      for (const c of op.charges) insert.run(newId("ec"), op.itemId, c.label.trim(), c.amountCents, c.per);
+      for (const c of charges) insert.run(newId("ec"), op.itemId, c.label, c.amountCents, c.per);
       return null;
     }
     case "returns.set":
-      if (!materialKind(op.materialId) || !isCount(op.returnedQty)) return "invalid";
+      if (!isCount(op.returnedQty)) return "invalid";
+      if (!materialKind(op.materialId)) return "stale";
       // Clamped to what went out by pruneReturns, which runs after every op.
       db.prepare(
         `INSERT INTO event_base_returns (event_id, material_id, returned_qty) VALUES (?, ?, ?)
@@ -507,7 +557,7 @@ export function applyEventOp(
   });
 }
 
-/** Rows only (children cascade). Files on disk are the caller's to delete first. */
+/** Rows only (children cascade). Files on disk are the caller's: see detachEventFiles. */
 export function deleteEvent(id: string): boolean {
   runMigrations();
   return getDb().prepare("DELETE FROM events WHERE id = ?").run(id).changes > 0;
