@@ -23,6 +23,12 @@ describe("044_events migration", () => {
     expect(names).toEqual(expect.arrayContaining(TABLES));
   });
 
+  it("finds the recipes of a material through an index", () => {
+    runMigrations();
+    const plan = getDb().prepare("EXPLAIN QUERY PLAN SELECT 1 FROM event_item_materials WHERE material_id = ?").all("m") as { detail: string }[];
+    expect(plan.map((p) => p.detail).join()).toContain("USING COVERING INDEX idx_event_item_materials_material");
+  });
+
   it("can run twice, including the raw SQL", () => {
     runMigrations();
     expect(() => runMigrations()).not.toThrow();

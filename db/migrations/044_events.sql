@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS event_item_materials (
   rented       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_event_item_materials_item ON event_item_materials(item_id);
+CREATE INDEX IF NOT EXISTS idx_event_item_materials_material ON event_item_materials(material_id);
 
 CREATE TABLE IF NOT EXISTS event_item_charges (
   id           TEXT PRIMARY KEY,
