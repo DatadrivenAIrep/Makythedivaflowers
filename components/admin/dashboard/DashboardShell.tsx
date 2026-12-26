@@ -33,11 +33,12 @@ export default function DashboardShell({ locale, children, lastUpdated, onRefres
   const isOccasions = pathname.includes("/admin/occasions");
   const isMetrics = pathname.includes("/admin/metrics");
   const isPipeline = pathname.includes("/admin/pipeline");
+  const isEvents = pathname.includes("/admin/events");
   const isCampaigns = pathname.includes("/admin/campaigns");
   const isMessages = pathname.includes("/admin/messages");
   const isAccounts = pathname.includes("/admin/accounts");
   const isBandeja =
-    !isLedger && !isCashClose && !isRunSheet && !isSettings && !isGiftCards && !isPromos && !isCustomers && !isAccounts && !isOccasions && !isMetrics && !isPipeline && !isCampaigns && !isMessages;
+    !isLedger && !isCashClose && !isRunSheet && !isSettings && !isGiftCards && !isPromos && !isCustomers && !isAccounts && !isOccasions && !isMetrics && !isPipeline && !isEvents && !isCampaigns && !isMessages;
   const base = `/${locale}/admin/dashboard`;
   const navRef = useRef<HTMLElement>(null);
 
@@ -163,6 +164,13 @@ export default function DashboardShell({ locale, children, lastUpdated, onRefres
               className={`flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-3 ${isPipeline ? "bg-rouge text-bone" : "hover:bg-ink/5"}`}
             >
               {t("nav_pipeline")}
+            </Link>
+            <Link
+              href={`/${locale}/admin/events`}
+              aria-current={isEvents ? "page" : undefined}
+              className={`flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-3 ${isEvents ? "bg-rouge text-bone" : "hover:bg-ink/5"}`}
+            >
+              {t("nav_events")}
             </Link>
             <Link
               href={`/${locale}/admin/messages`}

@@ -1690,6 +1690,7 @@
     "nav_occasions": "Ocasiones",
     "nav_metrics": "Métricas",
     "nav_pipeline": "Pipeline",
+    "nav_events": "Eventos",
     "nav_messages": "Mensajes",
     "nav_campaigns": "Campañas",
     "nav_new_order": "Nueva orden",
@@ -2562,5 +2563,31 @@
       "novia": "novia",
       "novio": "novio"
     }
+  },
+  "admin_events": {
+    "title": "Eventos",
+    "new_event": "Nuevo evento",
+    "materials": "Materiales",
+    "search": "Buscar por evento, persona o lugar",
+    "upcoming": "Próximos",
+    "bases_out": "Bases por volver",
+    "archive": "Archivo",
+    "empty": "Todavía no hay eventos.",
+    "empty_section": "Sin eventos",
+    "no_results": "Ningún evento coincide con la búsqueda.",
+    "no_date": "Sin fecha",
+    "items": "{count, plural, one {# pieza} other {# piezas}}",
+    "pending_bases": "{count, plural, one {# base por volver} other {# bases por volver}}",
+    "usage": "{used} GB de {max} GB",
+    "form_name": "Nombre del evento",
+    "form_type": "Tipo",
+    "form_date": "Fecha del evento",
+    "form_venue": "Lugar",
+    "type_wedding": "Boda",
+    "type_event": "Evento",
+    "create": "Crear evento",
+    "cancel": "Cancelar",
+    "error_load": "No se pudo cargar. Intenta de nuevo.",
+    "error_create": "No se pudo crear el evento. Intenta de nuevo."
   }
 }

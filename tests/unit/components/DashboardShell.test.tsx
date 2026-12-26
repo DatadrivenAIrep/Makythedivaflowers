@@ -53,4 +53,11 @@ describe("DashboardShell", () => {
     render(<DashboardShell locale="es" onRefresh={() => {}}><div>content</div></DashboardShell>);
     expect(screen.getByRole("button", { name: "refresh" })).toBeInTheDocument();
   });
+
+  it("links to the events board right after the pipeline", () => {
+    render(<DashboardShell locale="es"><div>content</div></DashboardShell>);
+    const events = screen.getByRole("link", { name: "nav_events" });
+    expect(events).toHaveAttribute("href", "/es/admin/events");
+    expect(screen.getByText("nav_pipeline").nextElementSibling).toBe(events);
+  });
 });

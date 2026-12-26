@@ -1690,6 +1690,7 @@
     "nav_occasions": "Occasions",
     "nav_metrics": "Metrics",
     "nav_pipeline": "Pipeline",
+    "nav_events": "Events",
     "nav_messages": "Messages",
     "nav_campaigns": "Campaigns",
     "nav_new_order": "New order",
@@ -2562,5 +2563,31 @@
       "novia": "girlfriend",
       "novio": "boyfriend"
     }
+  },
+  "admin_events": {
+    "title": "Events",
+    "new_event": "New event",
+    "materials": "Materials",
+    "search": "Search by event, person or venue",
+    "upcoming": "Upcoming",
+    "bases_out": "Bases to return",
+    "archive": "Archive",
+    "empty": "No events yet.",
+    "empty_section": "No events",
+    "no_results": "No events match your search.",
+    "no_date": "No date",
+    "items": "{count, plural, one {# piece} other {# pieces}}",
+    "pending_bases": "{count, plural, one {# base to return} other {# bases to return}}",
+    "usage": "{used} GB of {max} GB",
+    "form_name": "Event name",
+    "form_type": "Type",
+    "form_date": "Event date",
+    "form_venue": "Venue",
+    "type_wedding": "Wedding",
+    "type_event": "Event",
+    "create": "Create event",
+    "cancel": "Cancel",
+    "error_load": "Could not load. Try again.",
+    "error_create": "Could not create the event. Try again."
   }
 }
