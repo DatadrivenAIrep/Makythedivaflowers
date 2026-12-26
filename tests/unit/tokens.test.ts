@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 
 const tokens = readFileSync(resolve(__dirname, "../../styles/tokens.css"), "utf8");
 const globals = readFileSync(resolve(__dirname, "../../app/globals.css"), "utf8");
+const layout = readFileSync(resolve(__dirname, "../../app/layout.tsx"), "utf8");
 
 describe("foundation tokens", () => {
   it("defines a base-8 spacing scale", () => {
@@ -41,5 +42,22 @@ describe("globals a11y + type", () => {
   it("has reduced-transparency and contrast blocks", () => {
     expect(globals).toContain("prefers-reduced-transparency");
     expect(globals).toContain("prefers-contrast");
+  });
+});
+
+/**
+ * next/font names a local font after its constant (`cabinet`), so writing
+ * "Cabinet Grotesk" in the token matches no @font-face and the text silently
+ * falls back to Helvetica. The token has to go through next/font's variable.
+ */
+describe("brand sans font", () => {
+  const variable = layout.match(/localFont\(\{\s*variable: "(--[\w-]+)"/)?.[1];
+
+  it("--font-sans starts with the variable next/font declares", () => {
+    expect(variable).toBeDefined();
+    expect(tokens).toContain(`--font-sans: var(${variable}),`);
+  });
+  it("no token overwrites that variable", () => {
+    expect(tokens).not.toContain(`${variable}:`);
   });
 });

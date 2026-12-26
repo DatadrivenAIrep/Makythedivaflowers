@@ -36,7 +36,8 @@
 
   /* Typography */
   --font-display: "Fraunces", "Times New Roman", serif;
-  --font-sans: "Cabinet Grotesk", "Helvetica Neue", system-ui, sans-serif;
+  /* Set by next/font in app/layout.tsx. The family name "Cabinet Grotesk" would match no @font-face. */
+  --font-sans: var(--font-cabinet), "Helvetica Neue", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "SFMono-Regular", monospace;
 
   /* Layout */

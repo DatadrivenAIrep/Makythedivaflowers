@@ -16,7 +16,7 @@ const fraunces = Fraunces({
 });
 
 const cabinet = localFont({
-  variable: "--font-sans",
+  variable: "--font-cabinet",
   display: "swap",
   src: [
     { path: "../public/fonts/CabinetGrotesk/Regular.woff2", weight: "400", style: "normal" },

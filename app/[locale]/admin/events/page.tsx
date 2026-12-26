@@ -3,7 +3,6 @@ import EventsBoard from "@/components/admin/events/EventsBoard";
 import { storageUsage } from "@/lib/event-files";
 import { listEvents } from "@/lib/event-storage";
 import { shopDateStr } from "@/lib/tv-slots";
-import { brandSans } from "./font";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +17,7 @@ export default async function AdminEventsPage({
   const initial = { events: listEvents(), today: shopDateStr(new Date()), usage: storageUsage() };
   return (
     <DashboardShell locale={locale}>
-      <div className={brandSans.className}>
-        <EventsBoard locale={locale} initial={initial} />
-      </div>
+      <EventsBoard locale={locale} initial={initial} />
     </DashboardShell>
   );
 }
