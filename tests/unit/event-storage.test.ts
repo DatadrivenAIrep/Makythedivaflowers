@@ -8,16 +8,13 @@ import {
   applyEventOp, createEvent, createEventFromInquiry, deleteEvent, getEvent, getEventIdForInquiry,
   listEvents, updateEventHeader, type EventOp,
 } from "@/lib/event-storage";
+import { findOrCreateMaterial } from "@/lib/material-storage";
 
 beforeEach(() => { vi.stubEnv("SQLITE_FILE", ":memory:"); runMigrations(); });
 afterEach(() => { vi.useRealTimers(); closeDb(); vi.unstubAllEnvs(); });
 
-function material(id: string, kind: MaterialKind, name = id): string {
-  getDb().prepare(
-    `INSERT INTO materials (id, kind, name, color, unit, rentable_default, norm_key, created_at)
-     VALUES (?, ?, ?, NULL, ?, ?, ?, '2026-12-25T00:00:00Z')`,
-  ).run(id, kind, name, kind === "base" ? "unit" : "stem", kind === "base" ? 1 : 0, `${kind}|${id}|`);
-  return id;
+function material(name: string, kind: MaterialKind): string {
+  return findOrCreateMaterial({ kind, name, rentableDefault: kind === "base" }).material.id;
 }
 
 function ok(eventId: string, op: EventOp): EventSheet {
@@ -152,9 +149,9 @@ describe("receta, cobros y devoluciones", () => {
   it("la hoja incluye los materiales de sus recetas", () => {
     const c = centerpieces();
     expect(c.sheet.materials).toEqual({
-      base: { id: "base", kind: "base", name: "base", color: null, unit: "unit", rentableDefault: true },
+      [c.baseId]: { id: c.baseId, kind: "base", name: "base", color: null, unit: "unit", rentableDefault: true },
     });
-    expect(c.sheet.baseReturns).toEqual({ base: 12 });
+    expect(c.sheet.baseReturns).toEqual({ [c.baseId]: 12 });
   });
 
   it("bajar la cantidad de la pieza recorta las devueltas", () => {

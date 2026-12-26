@@ -466,7 +466,7 @@ function runOp(eventId: string, op: EventOp): OpError | null {
 }
 
 /** Returned bases can never exceed what goes out rented; drop rows with nothing out. */
-function pruneReturns(eventId: string): void {
+export function pruneReturns(eventId: string): void {
   const db = getDb();
   const sheet = loadSheet(eventId)!;
   const status = new Map(baseStatus(sheet).map((b) => [b.materialId, b]));
