@@ -466,6 +466,7 @@ function runOp(eventId: string, op: EventOp): OpError | null {
 }
 
 /** Returned bases can never exceed what goes out rented; drop rows with nothing out. */
+// Internal: assumes the event exists and must run inside a transaction.
 export function pruneReturns(eventId: string): void {
   const db = getDb();
   const sheet = loadSheet(eventId)!;

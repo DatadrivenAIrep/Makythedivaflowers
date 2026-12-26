@@ -146,6 +146,19 @@ describe("updateMaterial", () => {
   });
 });
 
+describe("updateMaterial con recetas", () => {
+  it("no cambia la unidad de un material usado en una receta, pero sí lo demás", () => {
+    const used = make("Rosa");
+    eventWith(1, [{ materialId: used.id, qtyPerItem: 3 }]);
+    const before = listMaterialsWithUsage();
+    expect(updateMaterial(used.id, { name: "Clavel", unit: "bunch" })).toEqual({ ok: false, error: "in_use" });
+    expect(listMaterialsWithUsage()).toEqual(before);
+    expect(updateMaterial(used.id, { name: "Clavel", unit: "stem" })).toMatchObject({ ok: true });
+    const free = make("Ruscus");
+    expect(updateMaterial(free.id, { unit: "bunch" })).toMatchObject({ ok: true, material: { unit: "bunch" } });
+  });
+});
+
 describe("mergeMaterials", () => {
   it("fusionar consigo mismo da same", () => {
     const m = make("Rosa");

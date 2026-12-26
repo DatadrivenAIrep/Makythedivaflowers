@@ -90,11 +90,11 @@ export function findOrCreateMaterial(input: {
   });
 }
 
-/** Keys left undefined are not touched. The kind never changes. */
+/** Keys left undefined are not touched. The kind never changes, nor the unit of a material in a recipe. */
 export function updateMaterial(
   id: string,
   patch: { name?: string; color?: string | null; unit?: MaterialUnit; rentableDefault?: boolean },
-): { ok: true; material: Material } | { ok: false; error: "not_found" | "duplicate" | "invalid" } {
+): { ok: true; material: Material } | { ok: false; error: "not_found" | "duplicate" | "invalid" | "in_use" } {
   runMigrations();
   return withTransaction(() => {
     const row = findRow("id", id);
@@ -105,6 +105,10 @@ export function updateMaterial(
     const unit = patch.unit ?? current.unit;
     if (!name || !UNITS[current.kind].includes(unit) || (current.kind === "base" && color !== null)) {
       return { ok: false as const, error: "invalid" as const };
+    }
+    // Recipe quantities are counted in the current unit; changing it would silently rewrite them.
+    if (unit !== current.unit && getDb().prepare("SELECT 1 FROM event_item_materials WHERE material_id = ?").get(id)) {
+      return { ok: false as const, error: "in_use" as const };
     }
     const key = normalizeMaterialKey(current.kind, name, color);
     const clash = findRow("norm_key", key);
