@@ -92,6 +92,45 @@ describe("EventsBoard", () => {
     expect(names("Próximos")).toEqual(["ana"]);
   });
 
+  it("does not claim there are no events after clearing a no-result search", async () => {
+    vi.useFakeTimers();
+    const usage = { bytes: 0, maxBytes: 15_000_000_000 };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ events: [], usage })))
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    board([ev("a", "2027-01-16")]);
+    const box = screen.getByRole("searchbox");
+    fireEvent.change(box, { target: { value: "zzz" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(screen.getByText("Ningún evento coincide con la búsqueda.")).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(screen.queryByText("Todavía no hay eventos.")).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Todavía no hay eventos.")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo cargar");
+  });
+
+  it("shows a load error, keeps the list, and clears the error on the next good search", async () => {
+    vi.useFakeTimers();
+    const usage = { bytes: 0, maxBytes: 15_000_000_000 };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("{}", { status: 500 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ events: [ev("b", "2027-02-05")], usage })));
+    vi.stubGlobal("fetch", fetchMock);
+    board([ev("a", "2027-01-16")]);
+    const box = screen.getByRole("searchbox");
+    fireEvent.change(box, { target: { value: "x" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo cargar. Intenta de nuevo.");
+    expect(names("Próximos")).toEqual(["a"]);
+    fireEvent.change(box, { target: { value: "xy" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(names("Próximos")).toEqual(["b"]);
+  });
+
   it("creates an event and opens its sheet", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ event: { id: "ev_1" } }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);

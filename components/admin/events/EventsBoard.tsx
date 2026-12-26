@@ -30,7 +30,8 @@ const byDate = (a: EventSummary, b: EventSummary) =>
 
 export default function EventsBoard({ locale, initial }: Props) {
   const t = useTranslations("admin_events");
-  const [data, setData] = useState<Payload>(initial);
+  // `q` is the search that produced the list, which lags behind the box while typing.
+  const [data, setData] = useState<Payload & { q: string }>({ ...initial, q: "" });
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState(false);
@@ -46,7 +47,7 @@ export default function EventsBoard({ locale, initial }: Props) {
           signal: abort.signal,
         });
         if (!res.ok) throw new Error(String(res.status));
-        setData((await res.json()) as Payload);
+        setData({ ...((await res.json()) as Payload), q: query });
         setError(false);
       } catch {
         if (!abort.signal.aborted) setError(true);
@@ -58,7 +59,7 @@ export default function EventsBoard({ locale, initial }: Props) {
   const upcoming = data.events.filter((e) => classifyEvent(e.eventDate, initial.today) === "upcoming").sort(byDate);
   const archive = data.events.filter((e) => classifyEvent(e.eventDate, initial.today) === "archive").sort((a, b) => byDate(b, a));
   const basesOut = archive.filter((e) => e.pendingBases > 0);
-  const nothingYet = data.events.length === 0 && query === "";
+  const nothingYet = data.events.length === 0 && data.q === "";
 
   const newButton = (
     <button type="button" onClick={() => setAdding(true)}
