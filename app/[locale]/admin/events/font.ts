@@ -7,7 +7,6 @@ import localFont from "next/font/local";
  */
 export const brandSans = localFont({
   display: "swap",
-  preload: false,
   src: [
     { path: "../../../../public/fonts/CabinetGrotesk/Regular.woff2", weight: "400", style: "normal" },
     { path: "../../../../public/fonts/CabinetGrotesk/Medium.woff2", weight: "500", style: "normal" },

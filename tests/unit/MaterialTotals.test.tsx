@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 function view(sheet: EventSheet, locale = "es") {
   render(
     <NextIntlClientProvider locale={locale} messages={(locale === "es" ? esMessages : enMessages) as Record<string, unknown>}>
-      <EventSheetView locale={locale} initial={{ sheet, files: [] }} />
+      <EventSheetView locale={locale} today="2027-01-10" initial={{ sheet, files: [] }} />
     </NextIntlClientProvider>,
   );
 }
@@ -31,6 +31,14 @@ describe("MaterialTotals", () => {
     expect(row("Base dorada alta")).not.toHaveTextContent("tallo");
     const headings = within(totals()).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(headings).toEqual(["Flores", "Bases"]);
+  });
+
+  it("sums stems, bunches and bases in the bar that stays in sight", () => {
+    view(fullSheet());
+    const dock = screen.getByRole("link", { name: "Ver lista" });
+    expect(dock).toHaveAttribute("href", "#event-material");
+    expect(totals()).toHaveAttribute("id", "event-material");
+    expect(dock.parentElement).toHaveTextContent(/^\d+ tallos · \d+ manojos · \d+ bases/);
   });
 
   it("shows the exact value only when the total was rounded up", () => {

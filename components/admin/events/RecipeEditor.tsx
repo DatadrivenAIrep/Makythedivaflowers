@@ -8,21 +8,24 @@ import { findItem, type EventItem, type Material, type MaterialKind } from "@/li
 import type { SaveResult } from "./activity";
 import MaterialPicker from "./MaterialPicker";
 import SavedField from "./SavedField";
+import Swatch from "./Swatch";
 import { useSavedValue } from "./useSavedValue";
 import type { OpInput } from "./useSheet";
-import { BUTTON } from "./styles";
+import { ICON_BUTTON, TEXT_BUTTON } from "./styles";
 
 type Props = {
   item: EventItem;
   materials: Record<string, Material>;
   runOp: (op: OpInput) => Promise<SaveResult>;
+  /** More buttons for the row that adds materials. */
+  children?: React.ReactNode;
 };
 
 const recipeOf = (item: EventItem): RecipeInput[] =>
   item.recipe.map(({ materialId, qtyPerItem, rented }) => ({ materialId, qtyPerItem, rented }));
 const lineKey = (l: { materialId: string; rented: boolean }) => `${l.materialId}|${l.rented}`;
 
-export default function RecipeEditor({ item, materials, runOp }: Props) {
+export default function RecipeEditor({ item, materials, runOp, children }: Props) {
   const t = useTranslations("admin_events");
   // Built when its turn to be sent comes, on the newest recipe: never on one that is already old.
   const [lines, commit] = useSavedValue(recipeOf(item), (_, change) =>
@@ -71,29 +74,30 @@ export default function RecipeEditor({ item, materials, runOp }: Props) {
 
   return (
     <div>
-      <h4 className="mb-1 text-xs font-semibold uppercase text-ink/60">{t("recipe")}</h4>
-      <ul ref={list} className="flex flex-col gap-1">
+      <h4 className={lines.length > 0 ? "mb-1 text-sm text-mute-500" : "sr-only"}>{t("recipe")}</h4>
+      <ul ref={list}>
         {lines.map((line, index) => {
           const material = materials[line.materialId] ?? picked[line.materialId];
           const label = material ? materialLabel(material) : "";
           // Saving gives lines new ids, so the key is the material and which of its lines this is.
           const nth = lines.slice(0, index).filter((l) => l.materialId === line.materialId).length;
           return (
-            <li key={`${line.materialId}#${nth}`} data-material={line.materialId} className="flex flex-wrap items-center gap-2 text-sm">
-              <SavedField value={String(line.qtyPerItem)} label={t("qty_of", { material: label })} inputMode="decimal"
-                className="w-20 text-right" onSave={(text, from) => saveQty(lineKey(line), line.qtyPerItem, text, from)} />
-              <span className="min-w-0 flex-1">{label}</span>
+            <li key={`${line.materialId}#${nth}`} data-material={line.materialId} className="flex flex-wrap items-center gap-2 border-t border-mute-200 text-base">
+              <SavedField quiet value={String(line.qtyPerItem)} label={t("qty_of", { material: label })} inputMode="decimal"
+                className="-ml-3 w-16 text-lg! font-bold tabular-nums" onSave={(text, from) => saveQty(lineKey(line), line.qtyPerItem, text, from)} />
+              {material && <Swatch material={material} />}
+              <span className="min-w-0 flex-1 leading-snug">{label}</span>
               {material && material.kind === "flower" && (
-                <span className="text-xs text-ink/60">{t(material.unit === "bunch" ? "unit_bunch" : "unit_stem")}</span>
+                <span className="text-[15px] text-mute-500">{t(material.unit === "bunch" ? "unit_bunch" : "unit_stem")}</span>
               )}
               {material?.kind === "base" && (
-                <label className="flex min-h-11 items-center gap-1">
-                  <input type="checkbox" checked={line.rented} className="size-5"
+                <label className={`flex min-h-11 items-center gap-2 text-[15px] ${line.rented ? "font-medium text-rouge" : "text-mute-500"}`}>
+                  <input type="checkbox" checked={line.rented} className="size-5 accent-rouge"
                     onChange={(e) => void change(lineKey(line), { rented: e.target.checked })} />
                   {t("rented")}
                 </label>
               )}
-              <button type="button" aria-label={t("remove_named", { name: label })} className={BUTTON}
+              <button type="button" aria-label={t("remove_named", { name: label })} className={`${ICON_BUTTON} -mr-3`}
                 onClick={() => void commit((previous) => previous.filter((l) => lineKey(l) !== lineKey(line)))}>
                 <X size={16} weight="bold" />
               </button>
@@ -101,9 +105,10 @@ export default function RecipeEditor({ item, materials, runOp }: Props) {
           );
         })}
       </ul>
-      <div className="mt-2 flex gap-2">
-        <button type="button" onClick={() => setPicking("flower")} className={BUTTON}>{t("add_flower")}</button>
-        <button type="button" onClick={() => setPicking("base")} className={BUTTON}>{t("add_base")}</button>
+      <div className="flex flex-wrap gap-x-4">
+        <button type="button" onClick={() => setPicking("flower")} className={TEXT_BUTTON}>{t("add_flower")}</button>
+        <button type="button" onClick={() => setPicking("base")} className={TEXT_BUTTON}>{t("add_base")}</button>
+        {children}
       </div>
       {picking && <MaterialPicker key={picking} kind={picking} onPick={pick} onClose={() => setPicking(null)} />}
     </div>

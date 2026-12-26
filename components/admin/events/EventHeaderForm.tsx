@@ -4,14 +4,13 @@ import type { EventHeaderPatch } from "@/lib/event-storage";
 import { TEXT_LIMITS, type EventType } from "@/lib/events";
 import { useEventSheet } from "./EventSheetView";
 import SavedField from "./SavedField";
-import { CARD } from "./styles";
 
 type TextKey = "venue" | "venueAddress" | "contactName" | "contactPhone" | "contactEmail";
 
 function Labeled({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <div className={`flex flex-col gap-1 ${wide ? "sm:col-span-2" : ""}`}>
-      <span aria-hidden className="text-xs text-ink/60">{label}</span>
+      <span aria-hidden className="text-sm text-mute-500">{label}</span>
       {children}
     </div>
   );
@@ -36,7 +35,7 @@ export default function EventHeaderForm() {
   }
 
   return (
-    <section aria-label={t("details")} className={`${CARD} grid gap-2 sm:grid-cols-2`}>
+    <section aria-label={t("details")} className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
       <Labeled label={t("form_name")} wide>
         <SavedField value={sheet.name} label={t("form_name")} maxLength={TEXT_LIMITS.name}
           onSave={(name) => (name ? patchHeader({ name }) : false)} />

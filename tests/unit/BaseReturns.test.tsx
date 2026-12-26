@@ -14,7 +14,7 @@ async function view(sheet: EventSheet) {
   served = sheet;
   render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
-      <EventSheetView locale="es" initial={{ sheet, files: [] }} />
+      <EventSheetView locale="es" today="2027-01-10" initial={{ sheet, files: [] }} />
     </NextIntlClientProvider>,
   );
   await act(async () => {}); // the reload every sheet starts with

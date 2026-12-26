@@ -10,9 +10,9 @@ import SavedField from "./SavedField";
 import { useOneAtATime } from "./useOneAtATime";
 import { useSavedValue } from "./useSavedValue";
 import type { OpInput } from "./useSheet";
-import { BUTTON, FIELD } from "./styles";
+import { BUTTON, FIELD, ICON_BUTTON } from "./styles";
 
-type Props = { item: EventItem; runOp: (op: OpInput) => Promise<SaveResult> };
+type Props = { item: EventItem; runOp: (op: OpInput) => Promise<SaveResult>; autoFocus?: boolean };
 
 /** Dollars with up to two decimals ("15", "$12.50", "12,5") as integer cents. */
 function parseCents(text: string): number | null {
@@ -30,7 +30,7 @@ function locate(charges: ChargeInput[], charge: ChargeInput, index: number): num
   return isIt(charges[index]) ? index : charges.findIndex(isIt);
 }
 
-export default function ChargesEditor({ item, runOp }: Props) {
+export default function ChargesEditor({ item, runOp, autoFocus }: Props) {
   const t = useTranslations("admin_events");
   // Built when its turn to be sent comes, on the newest list: never on one that is already old.
   const [charges, commit] = useSavedValue(chargesOf(item), (_, change) =>
@@ -81,32 +81,32 @@ export default function ChargesEditor({ item, runOp }: Props) {
 
   return (
     <div>
-      <h4 className="mb-1 text-xs font-semibold uppercase text-ink/60">{t("charges")}</h4>
-      <ul className="flex flex-col gap-1">
+      <h4 className="mb-1 text-sm text-mute-500">{t("charges")}</h4>
+      <ul>
         {charges.map((c, index) => (
-          <li key={index} className="flex flex-wrap items-center gap-2">
-            <SavedField value={c.label} label={t("charge_label_of", { name: c.label })} className="flex-1"
+          <li key={index} className="flex flex-wrap items-center gap-2 border-t border-mute-200">
+            <SavedField quiet value={c.label} label={t("charge_label_of", { name: c.label })} className="-ml-3 flex-1 basis-32"
               maxLength={TEXT_LIMITS.name}
               onSave={(text, from) => (text ? change(index, { ...c, label: from }, { label: text }) : false)} />
-            <SavedField value={formatDollars(c.amountCents)} label={t("charge_amount_of", { name: c.label })} inputMode="decimal"
-              className="w-24 text-right"
+            <SavedField quiet value={formatDollars(c.amountCents)} label={t("charge_amount_of", { name: c.label })} inputMode="decimal"
+              className="w-24 text-right font-bold tabular-nums"
               onSave={(text, from) => {
                 const next = parseCents(text);
                 if (next === null || next === c.amountCents) return false;
                 return change(index, { ...c, amountCents: parseCents(from) ?? c.amountCents }, { amountCents: next });
               }} />
-            <SavedField value={c.per} label={t("charge_per_of", { name: c.label })} options={perOptions}
+            <SavedField quiet value={c.per} label={t("charge_per_of", { name: c.label })} options={perOptions}
               onSave={(value) => change(index, c, { per: value as Charge["per"] })} />
-            <button type="button" aria-label={t("remove_named", { name: c.label })} className={BUTTON}
+            <button type="button" aria-label={t("remove_named", { name: c.label })} className={`${ICON_BUTTON} -mr-3`}
               onClick={() => void remove(index, c)}>
               <X size={16} weight="bold" />
             </button>
           </li>
         ))}
       </ul>
-      <form aria-label={t("add_charge_to", { name: item.name })} onSubmit={add} className="mt-2 flex flex-wrap gap-2">
-        <input value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t("charge_label")}
-          placeholder={t("charge_label")} maxLength={TEXT_LIMITS.name} className={`${FIELD} flex-1`} />
+      <form aria-label={t("add_charge_to", { name: item.name })} onSubmit={add} className="mt-1 flex flex-wrap gap-2">
+        <input autoFocus={autoFocus} value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t("charge_label")}
+          placeholder={t("charge_label")} maxLength={TEXT_LIMITS.name} className={`${FIELD} flex-1 basis-32`} />
         <input value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t("charge_amount")}
           placeholder={t("charge_amount")} inputMode="decimal" className={`${FIELD} w-24`} />
         <select value={per} onChange={(e) => setPer(e.target.value as Charge["per"])} aria-label={t("charge_per")} className={FIELD}>

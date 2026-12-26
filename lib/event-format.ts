@@ -31,3 +31,11 @@ export const formatBreakdown = (breakdown: MaterialTotal["breakdown"]) =>
 /** Whole calendar days from `today` to `date` ("YYYY-MM-DD"); UTC so a clock change never eats one. */
 export const daysUntil = (date: string, today: string) =>
   Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+
+/** "sábado, 15 de mayo de 2027", read as a local calendar day so it never shifts with the time zone. */
+export function formatLongDay(date: string, locale: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", {
+    weekday: "long", year: "numeric", month: "long", day: "numeric",
+  });
+}

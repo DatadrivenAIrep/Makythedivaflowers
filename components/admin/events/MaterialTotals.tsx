@@ -3,33 +3,41 @@ import { useTranslations } from "next-intl";
 import { formatAmount, formatBreakdown, formatDollars, formatExact, materialLabel } from "@/lib/event-format";
 import { computeEventTotals, specialChargesTotalCents, type MaterialTotal } from "@/lib/events";
 import { useEventSheet } from "./EventSheetView";
-import { CARD } from "./styles";
+import Swatch from "./Swatch";
 
+const TOTALS_ID = "event-material";
+
+/** The shopping list, kept in sight while the recipes change. */
 export default function MaterialTotals() {
   const t = useTranslations("admin_events");
   const { sheet } = useEventSheet();
   const { flowers, bases } = computeEventTotals(sheet.sections, sheet.materials);
   const charges = specialChargesTotalCents(sheet.sections);
+  const pieces = sheet.sections.flatMap((s) => s.items).reduce((n, i) => n + i.quantity, 0);
 
   function group(title: string, rows: MaterialTotal[]) {
     if (rows.length === 0) return null;
     return (
-      <div className="mt-2">
-        <h3 className="mb-1 text-xs font-semibold uppercase text-ink/60">{title}</h3>
-        <ul className="flex flex-col divide-y divide-ink/10">
+      <div>
+        <h3 className="sr-only">{title}</h3>
+        <ul>
           {rows.map((row) => {
             const material = sheet.materials[row.materialId];
             const amount = formatAmount(t, material.unit, row.display);
+            const [value, ...unit] = amount.split(" ");
             const exact = formatExact(row);
             return (
-              <li key={`${row.materialId}|${row.rented}`} className="py-2 text-sm">
-                <div className="flex items-baseline gap-2">
-                  <span className="min-w-0 flex-1">{materialLabel(material)}</span>
-                  <span className="font-semibold">{amount}</span>
+              <li key={`${row.materialId}|${row.rented}`} className="flex gap-3 border-t border-bone/15 py-3">
+                <span className="pt-1"><Swatch material={material} /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base leading-snug">{materialLabel(material)}</p>
+                  {row.rented && <p className="text-sm text-petal">{t("rented_return")}</p>}
+                  <p className="text-sm text-mute-300">{formatBreakdown(row.breakdown)}</p>
+                  {exact !== null && <p className="text-sm text-mute-300">{`${exact} → ${amount}`}</p>}
                 </div>
-                {row.rented && <p className="text-xs font-semibold text-rose-800">{t("rented_return")}</p>}
-                <p className="text-xs text-ink/60">{formatBreakdown(row.breakdown)}</p>
-                {exact !== null && <p className="text-xs text-ink/60">{`${exact} → ${amount}`}</p>}
+                <p className="whitespace-nowrap text-2xl font-bold leading-none tabular-nums">
+                  {value}{unit.length > 0 && <span className="text-sm font-normal text-mute-300"> {unit.join(" ")}</span>}
+                </p>
               </li>
             );
           })}
@@ -39,12 +47,37 @@ export default function MaterialTotals() {
   }
 
   return (
-    <section aria-label={t("totals_title")} className={CARD}>
-      <h2 className="text-sm font-semibold">{t("totals_title")}</h2>
-      {flowers.length + bases.length === 0 && <p className="mt-2 text-sm text-ink/60">{t("totals_empty")}</p>}
+    <section id={TOTALS_ID} aria-label={t("totals_title")} className="scroll-mt-32 rounded-3xl bg-ink px-5 pb-4 pt-6 text-bone">
+      <h2 className="font-display text-2xl tracking-tight">{t("to_buy")}</h2>
+      <p className="mb-4 text-[15px] text-mute-300">
+        {flowers.length + bases.length === 0 ? t("totals_empty") : t("items", { count: pieces })}
+      </p>
       {group(t("totals_flowers"), flowers)}
       {group(t("totals_bases"), bases)}
-      {charges > 0 && <p className="mt-2 text-sm font-semibold">{t("charges_total", { total: formatDollars(charges) })}</p>}
+      {charges > 0 && <p className="border-t border-bone/15 py-3 text-[15px] font-medium">{t("charges_total", { total: formatDollars(charges) })}</p>}
     </section>
+  );
+}
+
+/** On a narrow screen the list is far below, so its figures stay at the bottom edge. */
+export function MaterialDock() {
+  const t = useTranslations("admin_events");
+  const { sheet } = useEventSheet();
+  const { flowers, bases } = computeEventTotals(sheet.sections, sheet.materials);
+  if (flowers.length + bases.length === 0) return null;
+  const sum = (rows: MaterialTotal[]) => rows.reduce((n, r) => n + r.display, 0);
+  const inUnit = (unit: "stem" | "bunch") => sum(flowers.filter((r) => sheet.materials[r.materialId].unit === unit));
+  const figures = [
+    inUnit("stem") > 0 && formatAmount(t, "stem", inUnit("stem")),
+    inUnit("bunch") > 0 && formatAmount(t, "bunch", inUnit("bunch")),
+    bases.length > 0 && t("amount_base", { count: sum(bases) }),
+  ].filter((f): f is string => typeof f === "string");
+  return (
+    <div className="sticky bottom-4 z-10 flex min-h-15 items-center gap-4 rounded-full bg-ink py-2 pl-6 pr-2 text-bone shadow-[0_12px_40px_rgb(14_13_12/0.28)] lg:hidden">
+      <p className="min-w-0 flex-1 truncate text-base font-medium tabular-nums">{figures.join(" · ")}</p>
+      <a href={`#${TOTALS_ID}`} className="flex min-h-11 shrink-0 items-center rounded-full bg-bone px-5 text-[15px] font-medium text-ink active:scale-[0.97]">
+        {t("see_list")}
+      </a>
+    </div>
   );
 }

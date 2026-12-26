@@ -8,7 +8,8 @@ import type { SaveResult } from "./activity";
 import MaterialPicker from "./MaterialPicker";
 import SavedField from "./SavedField";
 import { useSavedValue } from "./useSavedValue";
-import { BUTTON, CARD, FIELD } from "./styles";
+import { ALERT, BUTTON, HEADING, PRIMARY, TEXT_BUTTON } from "./styles";
+import Swatch from "./Swatch";
 
 type Row = Material & { usedInItems: number };
 type Patch = Partial<Pick<Material, "name" | "color" | "unit" | "rentableDefault">>;
@@ -127,16 +128,16 @@ export default function MaterialsManager({ locale, initial }: { locale: string; 
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link href={`/${locale}/admin/events`} className="inline-flex min-h-11 items-center text-sm underline">{t("back")}</Link>
-      <h1 className="mb-3 text-lg font-semibold">{t("materials")}</h1>
+    <div className="mx-auto max-w-4xl pb-16">
+      <Link href={`/${locale}/admin/events`} className="inline-flex min-h-11 items-center text-[15px] text-mute-500 hover:text-ink">{t("back")}</Link>
+      <h1 className="mb-6 font-display text-4xl leading-none tracking-tight">{t("materials")}</h1>
       <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
-        aria-label={t("materials_filter")} placeholder={t("materials_filter")} className={`${FIELD} mb-4 w-full`} />
+        aria-label={t("materials_filter")} placeholder={t("materials_filter")} className="mb-8 min-h-12 w-full rounded-full bg-bone px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
 
-      {loadError && <div role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>}
+      {loadError && <div role="alert" className={`${ALERT} mb-4`}>{t("error_load")}</div>}
 
       {shown.length === 0 && (
-        <p className="rounded border border-dashed border-ink/15 p-3 text-center text-sm text-ink/60">
+        <p className="rounded-3xl bg-bone px-6 py-12 text-center text-mute-500">
           {t(materials.length === 0 ? "materials_empty" : "materials_no_results")}
         </p>
       )}
@@ -149,9 +150,9 @@ export default function MaterialsManager({ locale, initial }: { locale: string; 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="mb-5">
-      <h2 id={headingId} className="mb-2 text-sm font-semibold">{title}</h2>
-      <ul className="flex flex-col gap-2">{children}</ul>
+    <section aria-labelledby={headingId} className="mb-10">
+      <h2 id={headingId} className={`${HEADING} mb-3`}>{title}</h2>
+      <ul className="divide-y divide-mute-200 rounded-3xl bg-bone px-5 py-1">{children}</ul>
     </section>
   );
 }
@@ -170,33 +171,34 @@ function MaterialRow({ material, notice, merging, onSave, onNotice, onMerge }: {
   const [rentable, setRentable] = useSavedValue(material.rentableDefault, (next) => onSave({ rentableDefault: next }));
 
   return (
-    <li aria-label={label} className={CARD}>
+    <li aria-label={label} className="py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <SavedField value={material.name} label={t("name_of", { name: label })} className="flex-1" maxLength={TEXT_LIMITS.name}
+        <Swatch material={material} />
+        <SavedField quiet value={material.name} label={t("name_of", { name: label })} className="flex-1 basis-40 font-medium" maxLength={TEXT_LIMITS.name}
           onSave={(name) => (name ? onSave({ name }) : false)} />
         {kind === "flower" ? (
           <>
-            <SavedField value={material.color ?? ""} label={t("color_of", { name: label })} placeholder={t("color")}
+            <SavedField quiet value={material.color ?? ""} label={t("color_of", { name: label })} placeholder={t("color")}
               className="w-32" maxLength={TEXT_LIMITS.short} onSave={(color) => onSave({ color: color || null })} />
-            <SavedField value={unit} label={t("unit_of", { name: label })}
+            <SavedField quiet value={unit} label={t("unit_of", { name: label })}
               options={[{ value: "stem", label: t("unit_stem") }, { value: "bunch", label: t("unit_bunch") }]}
               onSave={(next) => onSave({ unit: next as Material["unit"] })} />
           </>
         ) : (
           <>
-            <span className="text-sm text-ink/60">{t("unit_unit")}</span>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
+            <span className="text-[15px] text-mute-500">{t("unit_unit")}</span>
+            <label className="flex min-h-11 items-center gap-2 text-[15px]">
               <input type="checkbox" checked={rentable} onChange={(e) => void setRentable(() => e.target.checked)}
-                aria-label={t("rented_default_of", { name: label })} className="size-5" />
+                aria-label={t("rented_default_of", { name: label })} className="size-5 accent-rouge" />
               {t("usually_rented")}
             </label>
           </>
         )}
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-ink/60">{t("used_in", { count: material.usedInItems })}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-8">
+        <span className="text-sm text-mute-500">{t("used_in", { count: material.usedInItems })}</span>
         <button type="button" onClick={() => onNotice({ id, kind: "pick" })}
-          aria-label={t("merge_named", { name: label })} className={BUTTON}>
+          aria-label={t("merge_named", { name: label })} className={`${TEXT_BUTTON} text-mute-500!`}>
           {t("merge_with")}
         </button>
       </div>
@@ -206,15 +208,15 @@ function MaterialRow({ material, notice, merging, onSave, onNotice, onMerge }: {
           onPick={(into) => { if (into.id !== id) onNotice({ id, kind: "confirm", into, duplicate: false }); }} />
       )}
       {notice?.kind === "error" && (
-        <div role="alert" className="mt-2 rounded bg-rose-50 p-2 text-sm text-rose-800">{t(notice.message)}</div>
+        <div role="alert" className="mt-2 rounded-2xl bg-rose-50 p-4 text-[15px] text-rose-800">{t(notice.message)}</div>
       )}
       {notice?.kind === "confirm" && (
-        <div role="alert" className="mt-2 flex flex-col gap-2 rounded bg-rose-50 p-2 text-sm text-rose-800">
+        <div role="alert" className="mt-2 flex flex-col gap-2 rounded-2xl bg-rose-50 p-4 text-[15px] text-rose-800">
           {notice.duplicate && <p className="font-semibold">{t("duplicate_material", { name: materialLabel(notice.into) })}</p>}
           <p>{t("merge_warning", { from: label, into: materialLabel(notice.into) })}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={merging} onClick={() => onMerge(notice.into.id)}
-              className="min-h-11 rounded-lg bg-rouge px-4 text-bone disabled:opacity-50">{t("merge")}</button>
+              className={PRIMARY}>{t("merge")}</button>
             <button type="button" disabled={merging} onClick={() => onNotice(null)} className={BUTTON}>{t("cancel")}</button>
           </div>
         </div>

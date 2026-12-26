@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { UploadSimple, X } from "@phosphor-icons/react/dist/ssr";
+import { Plus, UploadSimple, X } from "@phosphor-icons/react/dist/ssr";
 import { prepareEventPhoto, uploadEventFile } from "@/lib/client/event-upload";
 import type { EventFileKind } from "@/lib/event-files";
 import { useActivity } from "./activity";
@@ -20,6 +20,8 @@ type Props = {
   floorplan?: boolean;
   label: string;
   ariaLabel?: string;
+  /** Fills the place of a piece's missing photo. */
+  arch?: boolean;
 };
 
 /** What the file is uploaded as, or null when this button does not take it. */
@@ -31,7 +33,7 @@ function kindOf(file: File, floorplan: boolean): { kind: EventFileKind; image: b
   return VIDEO_TYPES.includes(file.type) ? { kind: "video", image } : null;
 }
 
-export default function FileUploader({ itemId, floorplan = false, label, ariaLabel }: Props) {
+export default function FileUploader({ itemId, floorplan = false, label, ariaLabel, arch = false }: Props) {
   const t = useTranslations("admin_events");
   const { sheet, refreshFiles } = useEventSheet();
   const uploads = useActivity()?.uploads;
@@ -107,8 +109,10 @@ export default function FileUploader({ itemId, floorplan = false, label, ariaLab
   return (
     <div className="flex flex-col gap-2">
       <button type="button" aria-label={ariaLabel} onClick={() => input.current?.click()}
-        className={`${BUTTON} inline-flex items-center gap-2 self-start`}>
-        <UploadSimple size={16} />
+        className={arch
+          ? "flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-b-2xl rounded-t-[10rem] bg-mute-100 p-3 text-center text-[15px] leading-tight text-mute-500 transition-[background-color,transform] hover:bg-mute-200 active:scale-[0.98]"
+          : `${BUTTON} inline-flex items-center justify-center gap-2 leading-tight ${itemId ? "px-2!" : "self-start"}`}>
+        {arch ? <Plus size={22} /> : <UploadSimple size={16} className="shrink-0" />}
         {label}
       </button>
       <input ref={input} type="file" multiple hidden
@@ -120,14 +124,14 @@ export default function FileUploader({ itemId, floorplan = false, label, ariaLab
       {rows.length > 0 && (
         <ul className="flex flex-col gap-2">
           {rows.map((row) => (
-            <li key={row.key} className="flex items-center gap-2 text-sm">
-              <div className="min-w-0 flex-1">
+            <li key={row.key} className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="min-w-24 flex-1">
                 <p className="truncate">{row.name}</p>
                 {row.error ? (
                   <p role="alert" className="text-rose-800">{message(row.error)}</p>
                 ) : (
                   // Without a value the bar is indeterminate: waiting, preparing or sending the first part.
-                  <progress className="h-2 w-full" aria-label={t("uploading", { name: row.name })}
+                  <progress className="h-2 w-full accent-rouge" aria-label={t("uploading", { name: row.name })}
                     max={row.total || 1} value={row.total ? row.sent : undefined} />
                 )}
               </div>

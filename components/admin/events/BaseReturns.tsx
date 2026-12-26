@@ -25,29 +25,37 @@ export default function BaseReturns() {
 
   return (
     <section aria-label={t("rented_bases")} className={CARD}>
-      <h2 className="mb-1 text-sm font-semibold">{t("rented_bases")}</h2>
-      <ul className="flex flex-col divide-y divide-ink/10">
+      <h2 className="mb-1 font-display text-xl tracking-tight">{t("rented_bases")}</h2>
+      <ul className="flex flex-col gap-5">
         {rows.map(({ materialId, out, returned, pending }) => {
           const material = materialLabel(sheet.materials[materialId]);
           return (
-            <li key={materialId} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-              <span className="min-w-0 flex-1 basis-full sm:basis-0">{material}</span>
-              <span className="text-ink/60">{t("returns_out", { count: out })}</span>
-              <span aria-hidden className="text-ink/60">{t("returns_returned")}</span>
-              <SavedField type="number" inputMode="numeric" value={String(returned)} label={t("returns_field", { material })}
-                className="w-20 text-right" onSave={(text) => save(materialId, out, returned, text)} />
-              <button type="button" aria-label={t("returns_all_of", { material })} disabled={pending === 0} className={BUTTON}
-                onClick={() => void set(materialId, out)}>
+            <li key={materialId}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 text-base font-medium">{material}</span>
+                <span className="shrink-0 text-sm text-mute-500">{t("returns_out", { count: out })}</span>
+              </div>
+              <div aria-hidden className="my-2 h-1.5 overflow-hidden rounded-full bg-mute-200">
+                <div className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${pending === 0 ? "bg-success" : "bg-rouge"}`}
+                  style={{ width: `${(returned / out) * 100}%` }} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[15px]">
+                <span aria-hidden className="text-mute-500">{t("returns_returned")}</span>
+                <SavedField type="number" inputMode="numeric" value={String(returned)} label={t("returns_field", { material })}
+                  className="w-18 text-center" onSave={(text) => save(materialId, out, returned, text)} />
+                {pending === 0 ? (
+                  <span className="ml-auto flex items-center gap-1 font-medium text-success">
+                    <CheckCircle size={18} weight="fill" aria-hidden />
+                    {t("returns_done")}
+                  </span>
+                ) : (
+                  <span className="ml-auto font-medium">{t("returns_pending", { count: pending })}</span>
+                )}
+              </div>
+              <button type="button" aria-label={t("returns_all_of", { material })} disabled={pending === 0}
+                className={`${BUTTON} mt-2 w-full`} onClick={() => void set(materialId, out)}>
                 {t("returns_all")}
               </button>
-              {pending === 0 ? (
-                <span className="flex items-center gap-1 font-semibold text-emerald-800">
-                  <CheckCircle size={18} weight="fill" aria-hidden />
-                  {t("returns_done")}
-                </span>
-              ) : (
-                <span className="font-semibold">{t("returns_pending", { count: pending })}</span>
-              )}
             </li>
           );
         })}

@@ -71,10 +71,12 @@ const settle = () => act(async () => { await new Promise((resolve) => setTimeout
 async function open() {
   render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
-      <EventSheetView locale="es" initial={{ sheet: page, files: [] }} />
+      <EventSheetView locale="es" today="2027-01-10" initial={{ sheet: page, files: [] }} />
     </NextIntlClientProvider>,
   );
   await settle();
+  // An empty description waits behind a button.
+  for (const button of screen.queryAllByRole("button", { name: "+ Descripción" })) fireEvent.click(button);
 }
 
 const field = (name: string) => screen.getByRole("textbox", { name });
@@ -189,6 +191,7 @@ describe("the sheet and changes made elsewhere", () => {
     vi.stubGlobal("confirm", () => true);
     await open();
     elsewhere({ op: "item.remove", id: itemId });
+    fireEvent.click(screen.getByRole("button", { name: "Más opciones: Centro" }));
     fireEvent.click(within(screen.getByRole("article")).getByRole("button", { name: "Borrar la pieza Centro" }));
     await settle();
     expect(screen.queryByRole("article")).toBeNull();

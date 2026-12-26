@@ -37,14 +37,22 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 /** What GET answers: the sheet given to `view`, until a save replaces it. */
 let served: { event: EventSheet; files: EventFile[] };
 
-async function view(initial = sheet(), files: EventFile[] = []) {
+/** Opens everything that waits behind a button: the event's details and each piece's empty parts. */
+async function unfold() {
+  for (const name of ["Ver y editar datos", "+ Descripción", "+ Instrucciones", "+ Cobro especial"]) {
+    for (const button of screen.queryAllByRole("button", { name })) await act(async () => { fireEvent.click(button); });
+  }
+}
+
+async function view(initial = sheet(), files: EventFile[] = [], folded = false) {
   served = { event: initial, files };
   render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
-      <EventSheetView locale="es" initial={{ sheet: initial, files }} />
+      <EventSheetView locale="es" today="2027-01-10" initial={{ sheet: initial, files }} />
     </NextIntlClientProvider>,
   );
   await act(async () => {});
+  if (!folded) await unfold();
 }
 
 /** Reloads answer with `served`; every save goes to `onSave`. */
@@ -78,6 +86,12 @@ async function type(el: HTMLElement, value: string) {
 
 const press = async (name: string) => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+};
+
+/** Presses something inside a "⋯" menu, which closes afterwards. */
+const pressIn = async (of: string, name: string) => {
+  await press(`Más opciones: ${of}`);
+  await press(name);
 };
 
 const photo = (id: string, itemId: string | null = null): EventFile => ({
@@ -184,16 +198,63 @@ describe("EventSheetView", () => {
     expect(within(reception).getByRole("textbox", { name: "Nombre de la pieza" })).toHaveFocus();
   });
 
+  it("reads as a summary, and keeps empty parts behind a button", async () => {
+    await view(sheet({ guests: 120, contactName: "Ana Pérez", contactPhone: "(516) 555-0100", notes: "Entrar por atrás" }), [], true);
+    expect(screen.getByText("sábado, 16 de enero de 2027", { exact: false })).toHaveTextContent("faltan 6 días");
+    expect(screen.getByText("Lugar", { selector: "dt" }).nextSibling).toHaveTextContent("Crest Hollow");
+    expect(screen.getByText("Personas", { selector: "dt" }).nextSibling).toHaveTextContent("Ana (novia)");
+    expect(screen.getByRole("link", { name: "(516) 555-0100" })).toHaveAttribute("href", "tel:5165550100");
+    expect(screen.getByText("Entrar por atrás", { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Lugar" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Descripción" })).toBeNull();
+    await press("+ Descripción");
+    expect(field("Descripción")).toHaveFocus();
+    await press("Ver y editar datos");
+    expect(field("Lugar")).toBeInTheDocument();
+  });
+
+  it("opens the details of a sheet that has none, and shows the parts that have text", async () => {
+    await view({ ...withPiece({ instructions: "Sin eucalipto" }), venue: "", people: [] }, [], true);
+    expect(field("Lugar")).toBeInTheDocument();
+    expect(field("Instrucciones")).toHaveValue("Sin eucalipto");
+    expect(screen.queryByRole("button", { name: "+ Instrucciones" })).toBeNull();
+  });
+
+  it("keeps a part open after its text is emptied", async () => {
+    stubFetch(withPiece({ description: "" }));
+    await view(withPiece({ description: "Alto" }), [], true);
+    act(() => field("Descripción").focus());
+    await type(field("Descripción"), "");
+    expect(field("Descripción")).toHaveValue("");
+  });
+
+  it("closes the menu with Escape, giving the focus back, and with a tap outside", async () => {
+    await view();
+    await press("Más opciones: Ramo de novia");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Borrar la pieza Ramo de novia" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Más opciones: Ramo de novia" })).toHaveFocus();
+    await press("Más opciones: Ramo de novia");
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("button", { name: "Borrar la pieza Ramo de novia" })).toBeNull();
+  });
+
+  it("puts a piece's first photo apart from the rest, each file once", async () => {
+    await view(sheet(), [photo("uno", "ei_1"), photo("dos", "ei_1")]);
+    const names = within(screen.getByRole("article")).getAllByRole("img").map((i) => i.getAttribute("alt"));
+    expect(names).toEqual(["uno.jpg", "dos.jpg"]);
+  });
+
   it("confirms before deleting a piece or a block with pieces", async () => {
     const confirm = vi.fn().mockReturnValue(false);
     vi.stubGlobal("confirm", confirm);
     const fetchMock = stubFetch(sheet({ sections: [sheet().sections[0]] }));
     await view();
-    await press("Borrar la pieza Ramo de novia");
-    await press("Borrar el bloque Ramo");
+    await pressIn("Ramo de novia", "Borrar la pieza Ramo de novia");
+    await pressIn("Ramo", "Borrar el bloque Ramo");
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(calls(fetchMock)).toEqual([]);
-    await press("Borrar el bloque Reception");
+    await pressIn("Reception", "Borrar el bloque Reception");
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(calls(fetchMock)[0][2]).toEqual({ op: "section.remove", id: "es_2" });
     expect(screen.queryByRole("region", { name: "Reception" })).toBeNull();
@@ -202,8 +263,11 @@ describe("EventSheetView", () => {
   it("moves blocks with arrows, disabled at the edges", async () => {
     const fetchMock = stubFetch(sheet());
     await view();
-    expect(screen.getByRole("button", { name: "Subir el bloque Ramo" })).toBeDisabled();
+    await press("Más opciones: Reception");
     expect(screen.getByRole("button", { name: "Bajar el bloque Reception" })).toBeDisabled();
+    await press("Más opciones: Reception");
+    await press("Más opciones: Ramo");
+    expect(screen.getByRole("button", { name: "Subir el bloque Ramo" })).toBeDisabled();
     await press("Bajar el bloque Ramo");
     expect(calls(fetchMock)[0][2]).toEqual({ op: "section.move", id: "es_1", direction: "down" });
   });

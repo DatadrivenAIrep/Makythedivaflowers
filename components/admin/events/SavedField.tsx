@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useActivity, type SaveResult } from "./activity";
-import { BUTTON, FIELD } from "./styles";
+import { BUTTON, FIELD, QUIET_FIELD } from "./styles";
 
 type Props = {
   value: string;
@@ -16,6 +16,8 @@ type Props = {
   /** Renders a select, which saves as soon as it changes. */
   options?: { value: string; label: string }[];
   selectOnMount?: boolean;
+  /** Looks like plain text until it is touched. */
+  quiet?: boolean;
   className?: string;
   type?: string;
   inputMode?: "text" | "decimal" | "numeric" | "tel" | "email";
@@ -41,13 +43,13 @@ type State = {
  * not be saved stays, marked, and is sent again on the next blur; a number or a choice,
  * quick to enter again, goes back to the current value.
  */
-export default function SavedField({ value, label, onSave, multiline, options, selectOnMount, className = "", ...input }: Props) {
+export default function SavedField({ value, label, onSave, multiline, options, selectOnMount, quiet, className = "", ...input }: Props) {
   const t = useTranslations("admin_events");
   const drafts = useActivity()?.drafts;
   const recovered = useActivity()?.recovered;
   const id = useId();
   const [state, setState] = useState<State>({ seen: value, sent: value, draft: value, from: value, saving: 0, failed: false });
-  const ref = useRef<HTMLInputElement>(null);
+  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const commits = useRef(0);
   const isText = !options && !input.type && input.inputMode !== "decimal" && input.inputMode !== "numeric";
 
@@ -110,7 +112,7 @@ export default function SavedField({ value, label, onSave, multiline, options, s
     "aria-invalid": state.failed || undefined,
     "aria-describedby": state.failed ? noticeId : undefined,
     value: state.draft,
-    className: `${FIELD} ${className} ${state.failed ? "border-rose-700 bg-rose-50" : ""}`,
+    className: `${quiet ? QUIET_FIELD : FIELD} ${className} ${state.failed ? "bg-rose-50! outline-2 outline-rose-700" : ""}`,
   };
 
   if (options) {
@@ -123,7 +125,7 @@ export default function SavedField({ value, label, onSave, multiline, options, s
   return (
     <>
       {multiline ? (
-        <textarea {...shared} rows={3} placeholder={input.placeholder} maxLength={input.maxLength} className={`${shared.className} py-2`}
+        <textarea {...shared} ref={ref} rows={2} placeholder={input.placeholder} maxLength={input.maxLength} className={`${shared.className} field-sizing-content resize-none py-2.5 leading-snug`}
           onChange={(e) => edit(e.target.value)} onBlur={(e) => void commit(e.target.value)} />
       ) : (
         <input {...shared} {...input} ref={ref}
@@ -131,7 +133,7 @@ export default function SavedField({ value, label, onSave, multiline, options, s
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
       )}
       {state.failed && (
-        <div className="flex basis-full items-center gap-2 text-sm text-rose-800">
+        <div className="flex basis-full items-center gap-2 text-[15px] text-rose-800">
           <span id={noticeId}>{t("unsaved")}</span>
           <button type="button" aria-label={t("retry_named", { name: label })} className={BUTTON}
             onClick={() => void commit(state.draft)}>

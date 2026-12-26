@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import { DownloadSimple, FilePdf, Trash, X } from "@phosphor-icons/react/dist/ssr";
 import type { EventFile } from "@/lib/event-files";
 import { useEventSheet } from "./EventSheetView";
-import { BUTTON } from "./styles";
 
 const fileUrl = (file: EventFile) => `/api/admin/event-files/${file.token}`;
 const LINK = "flex min-h-11 items-center justify-center gap-2 text-center text-sm underline";
@@ -64,7 +63,13 @@ function PhotoViewer({ file, opener, onClose }: Viewing & { onClose: () => void 
   );
 }
 
-export default function FileGallery({ files }: { files: EventFile[] }) {
+type Props = {
+  files: EventFile[];
+  /** A piece's main photo: one large tile in the brand's arch. */
+  arch?: boolean;
+};
+
+export default function FileGallery({ files, arch = false }: Props) {
   const t = useTranslations("admin_events");
   const { sheet, refreshFiles } = useEventSheet();
   const [open, setOpen] = useState<Viewing | null>(null);
@@ -92,7 +97,7 @@ export default function FileGallery({ files }: { files: EventFile[] }) {
   function preview(file: EventFile) {
     if (file.mime === "application/pdf") {
       return (
-        <div className="flex aspect-square flex-col items-center justify-center gap-1 p-2">
+        <div className="flex aspect-square flex-col items-center gap-1 p-3 pb-12 pt-5">
           <FilePdf size={32} />
           <span className="line-clamp-2 break-all text-center text-sm">{file.originalName}</span>
           <a href={`${fileUrl(file)}?download=1`} download className={`${LINK} w-full`}
@@ -106,7 +111,7 @@ export default function FileGallery({ files }: { files: EventFile[] }) {
     if (file.kind === "video") return <VideoPreview file={file} />;
     return (
       <button type="button" aria-label={t("view_photo", { name: file.originalName })} onClick={(e) => setOpen({ file, opener: e.currentTarget })}
-        className="block aspect-square w-full">
+        className={`block w-full transition-transform active:scale-[0.98] ${arch ? "aspect-[4/5]" : "aspect-square"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- private token URL, not optimizable */}
         <img src={fileUrl(file)} alt={file.originalName} loading="lazy" className="h-full w-full object-cover" />
       </button>
@@ -115,13 +120,15 @@ export default function FileGallery({ files }: { files: EventFile[] }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <ul className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
+      <ul className={arch ? "" : "grid grid-cols-2 items-start gap-2.5 sm:grid-cols-3"}>
         {sorted.map((file) => (
-          <li key={file.id} className="flex flex-col overflow-hidden rounded-lg border border-ink/10">
+          <li key={file.id} className={`relative overflow-hidden bg-mute-100 ${arch ? "rounded-b-2xl rounded-t-[10rem]" : "rounded-2xl"}`}>
             {preview(file)}
             <button type="button" aria-label={t("delete_file", { name: file.originalName })}
               disabled={deleting.includes(file.id)} onClick={() => void remove(file)}
-              className={`${BUTTON} m-1 self-end`}>
+              className={`absolute right-1.5 grid size-11 place-items-center rounded-full bg-bone/90 text-ink shadow-sm transition-transform active:scale-95 disabled:opacity-40 ${
+                // Over a video's controls at the bottom it would be in the way.
+                file.kind === "video" ? "top-1.5" : "bottom-1.5"}`}>
               <Trash size={16} />
             </button>
           </li>

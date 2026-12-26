@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
 import { materialLabel } from "@/lib/event-format";
 import { TEXT_LIMITS, normalizeMaterialKey, normalizeText, type Material, type MaterialKind, type MaterialUnit } from "@/lib/events";
-import { BUTTON, FIELD } from "./styles";
+import { ALERT, FIELD, ICON_BUTTON, PRIMARY } from "./styles";
+import Swatch from "./Swatch";
 import { useOneAtATime } from "./useOneAtATime";
 
 type Props = { kind: MaterialKind; onPick: (m: Material) => void; onClose?: () => void };
@@ -76,29 +77,32 @@ export default function MaterialPicker({ kind, onPick, onClose }: Props) {
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded border border-ink/20 p-2">
+    <div className="mt-2 flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-[0_4px_24px_rgb(14_13_12/0.08)]">
       <div className="flex flex-wrap gap-2">
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={keys} maxLength={TEXT_LIMITS.name}
           aria-label={t(flower ? "flower_type" : "base_name")} placeholder={t(flower ? "flower_type" : "base_name")}
-          className={`${FIELD} flex-1`} />
+          className={`${FIELD} flex-1 basis-32`} />
         {flower && (
           <input value={color} onChange={(e) => setColor(e.target.value)} onKeyDown={keys} maxLength={TEXT_LIMITS.short}
-            aria-label={t("color")} placeholder={t("color")} className={`${FIELD} flex-1`} />
+            aria-label={t("color")} placeholder={t("color")} className={`${FIELD} flex-1 basis-32`} />
         )}
-        <button type="button" onClick={onClose} aria-label={t("close_search")} className={BUTTON}>
+        <button type="button" onClick={onClose} aria-label={t("close_search")} className={ICON_BUTTON}>
           <X size={16} weight="bold" />
         </button>
       </div>
-      {error && <div role="alert" className="rounded bg-rose-50 p-2 text-sm text-rose-800">{t(`error_material_${error}`)}</div>}
-      <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto">
+      {error && <div role="alert" className={ALERT}>{t(`error_material_${error}`)}</div>}
+      <ul className="flex max-h-64 flex-col overflow-y-auto">
         {shown.map((m) => (
           <li key={m.id}>
-            <button type="button" onClick={() => onPick(m)} className={`${BUTTON} w-full text-left`}>{materialLabel(m)}</button>
+            <button type="button" onClick={() => onPick(m)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-base hover:bg-mute-100 active:bg-mute-100">
+              <Swatch material={m} />
+              {materialLabel(m)}
+            </button>
           </li>
         ))}
       </ul>
       {canCreate && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-[15px]">
           {flower ? (
             <select value={unit} onChange={(e) => setUnit(e.target.value as MaterialUnit)} aria-label={t("unit")} className={FIELD}>
               <option value="stem">{t("unit_stem")}</option>
@@ -106,12 +110,12 @@ export default function MaterialPicker({ kind, onPick, onClose }: Props) {
             </select>
           ) : (
             <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={rentable} onChange={(e) => setRentable(e.target.checked)} className="size-5" />
+              <input type="checkbox" checked={rentable} onChange={(e) => setRentable(e.target.checked)} className="size-5 accent-rouge" />
               {t("usually_rented")}
             </label>
           )}
           <button type="button" onClick={() => void create()} disabled={busy}
-            className="min-h-11 flex-1 rounded-lg bg-rouge px-3 text-bone disabled:opacity-50">
+            className={`${PRIMARY} flex-1`}>
             {t("create_material", { name: newLabel })}
           </button>
         </div>

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import PrintOnMount from "@/components/admin/events/PrintOnMount";
-import { formatAmount, formatBreakdown, formatDollars, formatExact, materialLabel } from "@/lib/event-format";
+import { formatAmount, formatBreakdown, formatDollars, formatExact, formatLongDay, materialLabel } from "@/lib/event-format";
 import { getEvent } from "@/lib/event-storage";
 import { computeEventTotals, specialChargesTotalCents, type EventItem, type MaterialTotal } from "@/lib/events";
 
@@ -35,13 +35,6 @@ html, body, body div { background: #fff; }
 .print-sheet .small { font-size: 9.5pt; color: #444; }
 @media print { .print-sheet { max-width: none; padding: 0; } }
 `;
-
-function formatDate(date: string, locale: string) {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric",
-  });
-}
 
 export default async function AdminEventPrintPage({
   params,
@@ -139,7 +132,7 @@ export default async function AdminEventPrintPage({
       <PrintOnMount />
       <h1>{sheet.name}</h1>
       <p className="date">
-        {[sheet.eventDate ? formatDate(sheet.eventDate, locale) : t("no_date"), sheet.eventTime].filter(Boolean).join(", ")}
+        {[sheet.eventDate ? formatLongDay(sheet.eventDate, locale) : t("no_date"), sheet.eventTime].filter(Boolean).join(", ")}
       </p>
       <dl>
         {details.map(([label, value]) => (
