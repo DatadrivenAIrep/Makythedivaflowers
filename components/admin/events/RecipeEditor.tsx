@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
+import { materialLabel } from "@/lib/event-format";
 import type { EventOp } from "@/lib/event-storage";
 import type { EventItem, Material, MaterialKind } from "@/lib/events";
-import MaterialPicker, { materialLabel } from "./MaterialPicker";
+import MaterialPicker from "./MaterialPicker";
 import SavedField from "./SavedField";
 import { useSavedValue } from "./useSavedValue";
 import { BUTTON } from "./styles";

@@ -2,15 +2,13 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
+import { materialLabel } from "@/lib/event-format";
 import { normalizeMaterialKey, normalizeText, type Material, type MaterialKind, type MaterialUnit } from "@/lib/events";
 import { BUTTON, FIELD } from "./styles";
 
 type Props = { kind: MaterialKind; onPick: (m: Material) => void; onClose?: () => void };
 
 const SEARCH_DEBOUNCE_MS = 200;
-
-export const materialLabel = (m: { name: string; color: string | null }) =>
-  m.color ? `${m.name} · ${m.color}` : m.name;
 
 export default function MaterialPicker({ kind, onPick, onClose }: Props) {
   const t = useTranslations("admin_events");

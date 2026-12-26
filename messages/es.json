@@ -2660,6 +2660,27 @@
     "charge_amount_of": "Monto de {name}",
     "charge_per_of": "Se cobra {name}",
     "per_item": "por pieza",
-    "per_once": "único"
+    "per_once": "único",
+    "print": "Imprimir",
+    "totals_title": "Material del evento",
+    "totals_flowers": "Flores",
+    "totals_bases": "Bases",
+    "totals_empty": "El total aparece cuando las piezas tengan receta.",
+    "amount_stem": "{count, plural, one {{value} tallo} other {{value} tallos}}",
+    "amount_bunch": "{count, plural, one {{value} manojo} other {{value} manojos}}",
+    "rented_return": "rentada → deben retornar",
+    "charges_total": "Cobros especiales del evento: {total}",
+    "rented_bases": "Bases rentadas",
+    "returns_out": "salieron: {count}",
+    "returns_returned": "devueltas",
+    "returns_field": "Devueltas de {material}",
+    "returns_all": "Todas volvieron",
+    "returns_all_of": "Todas volvieron: {material}",
+    "returns_pending": "pendientes: {count}",
+    "returns_done": "Completo",
+    "col_qty": "Cantidad por pieza",
+    "col_material": "Material",
+    "col_total": "Total",
+    "col_breakdown": "Por pieza"
   }
 }

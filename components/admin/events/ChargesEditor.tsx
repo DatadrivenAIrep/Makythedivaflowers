@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
+import { formatDollars } from "@/lib/event-format";
 import type { EventOp } from "@/lib/event-storage";
 import type { Charge, EventItem } from "@/lib/events";
 import SavedField from "./SavedField";
@@ -9,8 +10,6 @@ import { useSavedValue } from "./useSavedValue";
 import { BUTTON, FIELD } from "./styles";
 
 type Props = { item: EventItem; runOp: (op: EventOp) => Promise<boolean> };
-
-const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 /** Dollars with up to two decimals ("15", "$12.50", "12,5") as integer cents. */
 function parseCents(text: string): number | null {
@@ -57,7 +56,7 @@ export default function ChargesEditor({ item, runOp }: Props) {
           <li key={index} className="flex flex-wrap items-center gap-2">
             <SavedField value={c.label} label={t("charge_label_of", { name: c.label })} className="flex-1"
               onSave={(text) => (text ? change(index, { label: text }) : false)} />
-            <SavedField value={dollars(c.amountCents)} label={t("charge_amount_of", { name: c.label })} inputMode="decimal"
+            <SavedField value={formatDollars(c.amountCents)} label={t("charge_amount_of", { name: c.label })} inputMode="decimal"
               className="w-24 text-right"
               onSave={(text) => {
                 const next = parseCents(text);

@@ -6,7 +6,9 @@ import { X } from "@phosphor-icons/react/dist/ssr";
 import type { EventFile } from "@/lib/event-files";
 import type { EventHeaderPatch, EventOp } from "@/lib/event-storage";
 import type { EventSheet } from "@/lib/events";
+import BaseReturns from "./BaseReturns";
 import EventHeaderForm from "./EventHeaderForm";
+import MaterialTotals from "./MaterialTotals";
 import PeopleList from "./PeopleList";
 import SectionBlock from "./SectionBlock";
 import { BUTTON } from "./styles";
@@ -86,7 +88,13 @@ export default function EventSheetView({ locale, initial }: Props) {
           <Link href={`/${locale}/admin/events`} className="inline-flex min-h-11 items-center text-sm text-ink/60 hover:text-ink">
             {t("back")}
           </Link>
-          <h1 className="text-lg font-semibold">{sheet.name}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="min-w-0 flex-1 text-lg font-semibold">{sheet.name}</h1>
+            <Link href={`/${locale}/admin/events/${sheet.id}/print`} target="_blank" prefetch={false}
+              className={`${BUTTON} inline-flex items-center`}>
+              {t("print")}
+            </Link>
+          </div>
         </div>
         {error && (
           // Sticks below the panel's header, so a failure is seen from anywhere in a long sheet.
@@ -104,7 +112,8 @@ export default function EventSheetView({ locale, initial }: Props) {
             isNew={before !== null && !before.has(section.id)} />
         ))}
         <button type="button" onClick={addSection} className={`${BUTTON} self-start`}>{t("add_section")}</button>
-        {/* Mount point (Task 9): material totals and rented bases. */}
+        <MaterialTotals />
+        <BaseReturns />
         {/* Mount point (Task 10): the event's floor plan and files. */}
       </div>
     </EventSheetContext.Provider>

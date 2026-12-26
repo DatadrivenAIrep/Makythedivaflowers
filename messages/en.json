@@ -2660,6 +2660,27 @@
     "charge_amount_of": "Amount of {name}",
     "charge_per_of": "How {name} is charged",
     "per_item": "per piece",
-    "per_once": "once"
+    "per_once": "once",
+    "print": "Print",
+    "totals_title": "Event material",
+    "totals_flowers": "Flowers",
+    "totals_bases": "Bases",
+    "totals_empty": "The total appears once pieces have recipes.",
+    "amount_stem": "{count, plural, one {{value} stem} other {{value} stems}}",
+    "amount_bunch": "{count, plural, one {{value} bunch} other {{value} bunches}}",
+    "rented_return": "rented → must come back",
+    "charges_total": "Event special charges: {total}",
+    "rented_bases": "Rented bases",
+    "returns_out": "went out: {count}",
+    "returns_returned": "returned",
+    "returns_field": "Returned {material}",
+    "returns_all": "All came back",
+    "returns_all_of": "All came back: {material}",
+    "returns_pending": "pending: {count}",
+    "returns_done": "Complete",
+    "col_qty": "Quantity per piece",
+    "col_material": "Material",
+    "col_total": "Total",
+    "col_breakdown": "By piece"
   }
 }
