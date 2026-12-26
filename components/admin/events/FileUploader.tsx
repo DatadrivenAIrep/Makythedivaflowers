@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { UploadSimple, X } from "@phosphor-icons/react/dist/ssr";
 import { prepareEventPhoto, uploadEventFile } from "@/lib/client/event-upload";
 import type { EventFileKind } from "@/lib/event-files";
+import { useActivity } from "./activity";
 import { useEventSheet } from "./EventSheetView";
 import { BUTTON } from "./styles";
 
@@ -33,6 +34,7 @@ function kindOf(file: File, floorplan: boolean): { kind: EventFileKind; image: b
 export default function FileUploader({ itemId, floorplan = false, label, ariaLabel }: Props) {
   const t = useTranslations("admin_events");
   const { sheet, refreshFiles } = useEventSheet();
+  const uploads = useActivity()?.uploads;
   const [rows, setRows] = useState<Row[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const nextKey = useRef(0);
@@ -80,11 +82,15 @@ export default function FileUploader({ itemId, floorplan = false, label, ariaLab
       const key = ++nextKey.current;
       const controller = new AbortController();
       running.current.set(key, controller);
+      uploads?.add(controller);
       setRows((list) => [...list, { key, name: file.name, sent: 0, total: 0 }]);
       queue.current = queue.current
         .then(() => send(key, file, controller.signal))
         .catch(() => change(key, { error: "failed" }))
-        .finally(() => void running.current.delete(key));
+        .finally(() => {
+          running.current.delete(key);
+          uploads?.delete(controller);
+        });
     }
   }
 

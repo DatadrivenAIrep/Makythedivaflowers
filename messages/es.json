@@ -2723,6 +2723,20 @@
     "error_material_save": "No se pudo guardar. El cambio no se aplicó; intenta de nuevo.",
     "error_unit_in_use": "No se puede cambiar la unidad mientras haya recetas que usan este material.",
     "error_merge_unit": "No se pueden fusionar: usan unidades distintas.",
-    "error_merge": "No se pudo fusionar. Intenta de nuevo."
+    "error_merge": "No se pudo fusionar. Intenta de nuevo.",
+    "error_stale": "Esto cambió en otro aparato. La hoja ya está al día: revisa la pieza y repite tu cambio.",
+    "error_session": "Tu sesión venció y no se pudo guardar. Entra otra vez y vuelve aquí; lo que escribiste sigue en la pantalla.",
+    "sign_in": "Entrar en otra pestaña",
+    "error_print": "No se imprimió porque hay cambios sin guardar. Guárdalos o revísalos e intenta de nuevo.",
+    "unsaved": "Sin guardar",
+    "retry": "Reintentar",
+    "retry_named": "Reintentar: {name}",
+    "confirm_leave": "Todavía hay cambios sin guardar o archivos subiendo. Si sales ahora se pueden perder. ¿Salir de todos modos?",
+    "delete_event": "Borrar evento",
+    "delete_event_warning": "Se borran para siempre las recetas, las fotos, los videos y todo lo demás de esta hoja. No se puede deshacer.",
+    "delete_event_type": "Para confirmar, escribe el nombre del evento: {name}",
+    "delete_event_name": "Nombre del evento que se borra",
+    "delete_event_confirm": "Borrar para siempre",
+    "error_delete_event": "No se pudo borrar el evento. Intenta de nuevo."
   }
 }

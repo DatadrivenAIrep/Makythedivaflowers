@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { Minus, Plus, Trash } from "@phosphor-icons/react/dist/ssr";
-import type { EventItem } from "@/lib/events";
+import { TEXT_LIMITS, type EventItem } from "@/lib/events";
 import ChargesEditor from "./ChargesEditor";
 import FileGallery from "./FileGallery";
 import FileUploader from "./FileUploader";
@@ -34,6 +34,7 @@ export default function ItemCard({ item, isNew }: { item: EventItem; isNew: bool
     <article className="flex flex-col gap-3 rounded-lg border border-ink/15 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <SavedField value={item.name} label={t("item_name")} selectOnMount={isNew} className="flex-1 font-semibold"
+          maxLength={TEXT_LIMITS.name}
           onSave={(name) => (name ? update({ name }) : false)} />
         <div className="flex items-center gap-1">
           <button type="button" aria-label={t("qty_less")} disabled={quantity <= 1} className={BUTTON}
@@ -52,8 +53,10 @@ export default function ItemCard({ item, isNew }: { item: EventItem; isNew: bool
       </div>
       <RecipeEditor item={item} materials={sheet.materials} runOp={runOp} />
       <SavedField multiline value={item.description} label={t("description")} placeholder={t("description")}
+        maxLength={TEXT_LIMITS.long}
         onSave={(description) => update({ description })} />
       <SavedField multiline value={item.instructions} label={t("instructions")} placeholder={t("instructions")}
+        maxLength={TEXT_LIMITS.long}
         onSave={(instructions) => update({ instructions })} />
       <ChargesEditor item={item} runOp={runOp} />
       <FileGallery files={files.filter((f) => f.itemId === item.id)} />

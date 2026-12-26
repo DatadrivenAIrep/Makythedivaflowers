@@ -2723,6 +2723,20 @@
     "error_material_save": "Couldn't save. The change wasn't applied; try again.",
     "error_unit_in_use": "The unit can't change while recipes use this material.",
     "error_merge_unit": "They can't be merged: they use different units.",
-    "error_merge": "Couldn't merge. Try again."
+    "error_merge": "Couldn't merge. Try again.",
+    "error_stale": "This changed on another device. The sheet is now up to date: check the piece and make your change again.",
+    "error_session": "Your session expired and this could not be saved. Sign in again and come back here; what you typed is still on the screen.",
+    "sign_in": "Sign in on another tab",
+    "error_print": "Nothing was printed because there are unsaved changes. Save or check them and try again.",
+    "unsaved": "Not saved",
+    "retry": "Try again",
+    "retry_named": "Try again: {name}",
+    "confirm_leave": "Some changes are not saved yet or files are still uploading. They may be lost if you leave now. Leave anyway?",
+    "delete_event": "Delete event",
+    "delete_event_warning": "The recipes, photos, videos and everything else on this sheet are deleted forever. This cannot be undone.",
+    "delete_event_type": "To confirm, type the name of the event: {name}",
+    "delete_event_name": "Name of the event to delete",
+    "delete_event_confirm": "Delete forever",
+    "error_delete_event": "The event could not be deleted. Try again."
   }
 }

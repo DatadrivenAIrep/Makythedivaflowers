@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import RecipeEditor from "@/components/admin/events/RecipeEditor";
-import type { EventItem, Material, RecipeLine } from "@/lib/events";
+import type { SaveResult } from "@/components/admin/events/activity";
+import type { OpInput } from "@/components/admin/events/useSheet";
+import type { EventOp } from "@/lib/event-storage";
+import type { EventItem, EventSheet, Material, RecipeLine } from "@/lib/events";
 
 const rose: Material = { id: "ma_rose", kind: "flower", name: "Rosa", color: "blush", unit: "stem", rentableDefault: false };
 const hydrangea: Material = { id: "ma_hy", kind: "flower", name: "Hydrangea", color: "blanca", unit: "stem", rentableDefault: false };
@@ -15,13 +18,17 @@ function item(recipe: RecipeLine[]): EventItem {
   return { id: "ei_1", sectionId: "es_1", name: "Centro", quantity: 12, description: "", instructions: "", position: 0, recipe, charges: [] };
 }
 
-function editor(recipe: RecipeLine[], runOp = vi.fn().mockResolvedValue(true)) {
+/** Stands in for the sheet's queue: builds the op on the recipe the server holds. */
+function editor(recipe: RecipeLine[], save: (op: EventOp | null) => Promise<SaveResult> = async () => "saved") {
+  const sheet = { sections: [{ items: [item(recipe)] }] } as EventSheet;
+  const saved = vi.fn(save);
+  const runOp = (op: OpInput) => saved(typeof op === "function" ? op(sheet) : op);
   render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
       <RecipeEditor item={item(recipe)} materials={{ ma_rose: rose, ma_gold: gold }} runOp={runOp} />
     </NextIntlClientProvider>,
   );
-  return runOp;
+  return saved;
 }
 
 const json = (body: unknown) => new Response(JSON.stringify(body));
@@ -40,7 +47,7 @@ const click = async (name: string | RegExp) => {
   await act(async () => { fireEvent.click(button); });
 };
 
-const sent = (runOp: ReturnType<typeof vi.fn>) => runOp.mock.calls.at(-1)![0];
+const sent = (saved: ReturnType<typeof editor>) => saved.mock.calls.at(-1)![0] as Extract<EventOp, { op: "recipe.set" }>;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -55,6 +62,7 @@ describe("RecipeEditor", () => {
     expect(runOp).toHaveBeenCalledWith({
       op: "recipe.set",
       itemId: "ei_1",
+      base: [{ materialId: "ma_rose", qtyPerItem: 8, rented: false }],
       lines: [
         { materialId: "ma_rose", qtyPerItem: 8, rented: false },
         { materialId: "ma_hy", qtyPerItem: 1, rented: false },
@@ -66,7 +74,7 @@ describe("RecipeEditor", () => {
 
   it("focuses and selects the quantity of the picked line while it saves", async () => {
     stubMaterials([hydrangea]);
-    const runOp = editor([], vi.fn(() => new Promise<boolean>(() => {})));
+    const runOp = editor([], () => new Promise(() => {}));
     await click("+ Flor");
     await click("Hydrangea · blanca");
     expect(runOp).toHaveBeenCalledTimes(1);
@@ -116,16 +124,14 @@ describe("RecipeEditor", () => {
     expect(sent(runOp).lines).toEqual([{ materialId: "ma_rose", qtyPerItem: 0.5, rented: false }]);
   });
 
-  it("builds a second change on top of the one still saving", async () => {
-    const runOp = editor([line("ma_rose", 8), line("ma_gold", 1, true)], vi.fn(() => new Promise<boolean>(() => {})));
+  it("shows a second change on top of the one still saving", async () => {
+    editor([line("ma_rose", 8), line("ma_gold", 1, true)], () => new Promise(() => {}));
     const qty = screen.getByRole("textbox", { name: "Cantidad de Rosa · blush" });
     fireEvent.change(qty, { target: { value: "9" } });
     fireEvent.blur(qty);
     fireEvent.click(screen.getByRole("checkbox", { name: "rentada" }));
-    expect(sent(runOp).lines).toEqual([
-      { materialId: "ma_rose", qtyPerItem: 9, rented: false },
-      { materialId: "ma_gold", qtyPerItem: 1, rented: false },
-    ]);
+    expect(qty).toHaveValue("9");
+    expect(screen.getByRole("checkbox", { name: "rentada" })).not.toBeChecked();
   });
 
   it("removes a line", async () => {
@@ -149,6 +155,21 @@ describe("RecipeEditor", () => {
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(JSON.parse(post[1]!.body as string)).toEqual({ kind: "flower", name: "Hydrangea", color: "lila", unit: "bunch" });
     expect(sent(runOp).lines).toEqual([{ materialId: "ma_lila", qtyPerItem: 1, rented: false }]);
+  });
+
+  it("creates with Enter when creating is the only option, once", async () => {
+    const fetchMock = stubMaterials([], hydrangea);
+    const saved = editor([]);
+    await click("+ Flor");
+    const name = screen.getByLabelText("Tipo de flor o follaje");
+    fireEvent.change(name, { target: { value: "Hydrangea" } });
+    await screen.findByRole("button", { name: "Crear «Hydrangea»" });
+    await act(async () => {
+      fireEvent.keyDown(name, { key: "Enter" });
+      fireEvent.keyDown(name, { key: "Enter" });
+    });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    expect(sent(saved).lines).toEqual([{ materialId: "ma_hy", qtyPerItem: 1, rented: false }]);
   });
 
   it("does not offer to create what already exists, ignoring case and accents", async () => {

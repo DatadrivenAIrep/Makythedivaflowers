@@ -6,23 +6,31 @@ import EventSheetView from "@/components/admin/events/EventSheetView";
 import type { EventSheet } from "@/lib/events";
 import { emptySheet, fullSheet } from "./event-totals-fixture";
 
-function view(sheet: EventSheet) {
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+
+let served: EventSheet;
+
+async function view(sheet: EventSheet) {
+  served = sheet;
   render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
       <EventSheetView locale="es" initial={{ sheet, files: [] }} />
     </NextIntlClientProvider>,
   );
+  await act(async () => {}); // the reload every sheet starts with
 }
 
 function stubFetch(event: EventSheet) {
-  const mock = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ event })));
+  const mock = vi.fn(async (_url: string, init?: RequestInit) =>
+    new Response(JSON.stringify({ event: init?.method ? event : served, files: [] })));
   vi.stubGlobal("fetch", mock);
   return mock;
 }
 
 const section = () => screen.getByRole("region", { name: "Bases rentadas" });
 const returned = () => within(section()).getByRole("spinbutton", { name: "Devueltas de Base dorada alta" });
-const sent = (mock: ReturnType<typeof stubFetch>) => mock.mock.calls.map(([, init]) => JSON.parse(init.body as string));
+const sent = (mock: ReturnType<typeof stubFetch>) => 
+  mock.mock.calls.flatMap(([, init]) => (init?.method ? [JSON.parse(init.body as string)] : []));
 
 async function type(value: string) {
   fireEvent.focus(returned());
@@ -33,8 +41,8 @@ async function type(value: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("BaseReturns", () => {
-  it("lists only rented bases with what went out and what is pending", () => {
-    view(fullSheet({ baseReturns: { m_base: 5 } }));
+  it("lists only rented bases with what went out and what is pending", async () => {
+    await view(fullSheet({ baseReturns: { m_base: 5 } }));
     expect(within(section()).getAllByRole("listitem")).toHaveLength(1);
     expect(section()).toHaveTextContent("salieron: 12");
     expect(section()).toHaveTextContent("pendientes: 7");
@@ -44,7 +52,7 @@ describe("BaseReturns", () => {
 
   it("sends everything back with one button and shows it as done", async () => {
     const fetchMock = stubFetch(fullSheet({ baseReturns: { m_base: 12 } }));
-    view(fullSheet());
+    await view(fullSheet());
     const all = () => within(section()).getByRole("button", { name: "Todas volvieron: Base dorada alta" });
     await act(async () => { fireEvent.click(all()); });
     expect(sent(fetchMock)).toEqual([{ op: "returns.set", materialId: "m_base", returnedQty: 12 }]);
@@ -56,7 +64,7 @@ describe("BaseReturns", () => {
 
   it("saves the typed number, clamped to what went out", async () => {
     const fetchMock = stubFetch(fullSheet({ baseReturns: { m_base: 12 } }));
-    view(fullSheet());
+    await view(fullSheet());
     await type("40");
     expect(sent(fetchMock)).toEqual([{ op: "returns.set", materialId: "m_base", returnedQty: 12 }]);
     expect(returned()).toHaveValue(12);
@@ -64,7 +72,7 @@ describe("BaseReturns", () => {
 
   it("clamps a negative number to zero", async () => {
     const fetchMock = stubFetch(fullSheet({ baseReturns: { m_base: 0 } }));
-    view(fullSheet({ baseReturns: { m_base: 3 } }));
+    await view(fullSheet({ baseReturns: { m_base: 3 } }));
     await type("-2");
     expect(sent(fetchMock)).toEqual([{ op: "returns.set", materialId: "m_base", returnedQty: 0 }]);
     expect(returned()).toHaveValue(0);
@@ -72,15 +80,15 @@ describe("BaseReturns", () => {
 
   it("ignores an empty or fractional number", async () => {
     const fetchMock = stubFetch(fullSheet());
-    view(fullSheet({ baseReturns: { m_base: 3 } }));
+    await view(fullSheet({ baseReturns: { m_base: 3 } }));
     await type("");
     await type("2.5");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sent(fetchMock)).toEqual([]);
     expect(returned()).toHaveValue(3);
   });
 
-  it("is not there without rented bases", () => {
-    view(emptySheet());
+  it("is not there without rented bases", async () => {
+    await view(emptySheet());
     expect(screen.queryByRole("region", { name: "Bases rentadas" })).toBeNull();
   });
 });

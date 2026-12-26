@@ -3,13 +3,16 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
 import { formatDollars } from "@/lib/event-format";
-import type { EventOp } from "@/lib/event-storage";
-import type { Charge, EventItem } from "@/lib/events";
+import type { ChargeInput } from "@/lib/event-storage";
+import { TEXT_LIMITS, findItem, type Charge, type EventItem } from "@/lib/events";
+import type { SaveResult } from "./activity";
 import SavedField from "./SavedField";
+import { useOneAtATime } from "./useOneAtATime";
 import { useSavedValue } from "./useSavedValue";
+import type { OpInput } from "./useSheet";
 import { BUTTON, FIELD } from "./styles";
 
-type Props = { item: EventItem; runOp: (op: EventOp) => Promise<boolean> };
+type Props = { item: EventItem; runOp: (op: OpInput) => Promise<SaveResult> };
 
 /** Dollars with up to two decimals ("15", "$12.50", "12,5") as integer cents. */
 function parseCents(text: string): number | null {
@@ -17,15 +20,31 @@ function parseCents(text: string): number | null {
   return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : null;
 }
 
+const chargesOf = (item: EventItem): ChargeInput[] =>
+  item.charges.map(({ label, amountCents, per }) => ({ label, amountCents, per }));
+
+/** Where `charge` is now, or -1. Charges have no lasting id: equal ones are interchangeable. */
+function locate(charges: ChargeInput[], charge: ChargeInput, index: number): number {
+  const isIt = (c?: ChargeInput) =>
+    c !== undefined && c.label === charge.label && c.amountCents === charge.amountCents && c.per === charge.per;
+  return isIt(charges[index]) ? index : charges.findIndex(isIt);
+}
+
 export default function ChargesEditor({ item, runOp }: Props) {
   const t = useTranslations("admin_events");
-  const [charges, commit] = useSavedValue(
-    item.charges.map(({ label, amountCents, per }) => ({ label, amountCents, per })),
-    (next) => runOp({ op: "charges.set", itemId: item.id, charges: next }),
+  // Built when its turn to be sent comes, on the newest list: never on one that is already old.
+  const [charges, commit] = useSavedValue(chargesOf(item), (_, change) =>
+    runOp((sheet) => {
+      const current = findItem(sheet, item.id);
+      const base = current && chargesOf(current);
+      const next = base && change(base);
+      return next ? { op: "charges.set", itemId: item.id, base, charges: next } : null;
+    }),
   );
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [per, setPer] = useState<Charge["per"]>("item");
+  const [adding, addOnce] = useOneAtATime();
   const perOptions = [
     { value: "item", label: t("per_item") },
     { value: "once", label: t("per_once") },
@@ -33,19 +52,31 @@ export default function ChargesEditor({ item, runOp }: Props) {
   const cents = parseCents(amount);
   const ready = label.trim() !== "" && cents !== null;
 
-  const change = (index: number, patch: Partial<Omit<Charge, "id">>) =>
-    commit((previous) => previous.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  /** Null, so nothing is sent, when `charge` is no longer in the list. */
+  const change = (index: number, charge: ChargeInput, patch: Partial<ChargeInput>) =>
+    commit((previous) => {
+      const at = locate(previous, charge, index);
+      return at < 0 ? null : previous.map((c, i) => (i === at ? { ...c, ...patch } : c));
+    });
 
-  async function add(e: React.FormEvent) {
+  const remove = (index: number, charge: ChargeInput) =>
+    commit((previous) => {
+      const at = locate(previous, charge, index);
+      return at < 0 ? null : previous.filter((_, i) => i !== at);
+    });
+
+  function add(e: React.FormEvent) {
     e.preventDefault();
     if (!ready) return;
     const charge = { label: label.trim(), amountCents: cents, per };
-    // Cleared at once, so a second tap can't add the charge twice; put back if the save fails.
-    setLabel("");
-    setAmount("");
-    if (await commit((previous) => [...previous, charge])) return;
-    setLabel((typed) => typed || label);
-    setAmount((typed) => typed || amount);
+    void addOnce(async () => {
+      // Cleared at once, to go on with the next charge; put back if the save fails.
+      setLabel("");
+      setAmount("");
+      if ((await commit((previous) => [...previous, charge])) === "saved") return;
+      setLabel((typed) => typed || label);
+      setAmount((typed) => typed || amount);
+    });
   }
 
   return (
@@ -55,31 +86,33 @@ export default function ChargesEditor({ item, runOp }: Props) {
         {charges.map((c, index) => (
           <li key={index} className="flex flex-wrap items-center gap-2">
             <SavedField value={c.label} label={t("charge_label_of", { name: c.label })} className="flex-1"
-              onSave={(text) => (text ? change(index, { label: text }) : false)} />
+              maxLength={TEXT_LIMITS.name}
+              onSave={(text, from) => (text ? change(index, { ...c, label: from }, { label: text }) : false)} />
             <SavedField value={formatDollars(c.amountCents)} label={t("charge_amount_of", { name: c.label })} inputMode="decimal"
               className="w-24 text-right"
-              onSave={(text) => {
+              onSave={(text, from) => {
                 const next = parseCents(text);
-                return next === null || next === c.amountCents ? false : change(index, { amountCents: next });
+                if (next === null || next === c.amountCents) return false;
+                return change(index, { ...c, amountCents: parseCents(from) ?? c.amountCents }, { amountCents: next });
               }} />
             <SavedField value={c.per} label={t("charge_per_of", { name: c.label })} options={perOptions}
-              onSave={(value) => change(index, { per: value as Charge["per"] })} />
+              onSave={(value) => change(index, c, { per: value as Charge["per"] })} />
             <button type="button" aria-label={t("remove_named", { name: c.label })} className={BUTTON}
-              onClick={() => void commit((previous) => previous.filter((_, i) => i !== index))}>
+              onClick={() => void remove(index, c)}>
               <X size={16} weight="bold" />
             </button>
           </li>
         ))}
       </ul>
-      <form aria-label={t("add_charge_to", { name: item.name })} onSubmit={(e) => void add(e)} className="mt-2 flex flex-wrap gap-2">
+      <form aria-label={t("add_charge_to", { name: item.name })} onSubmit={add} className="mt-2 flex flex-wrap gap-2">
         <input value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t("charge_label")}
-          placeholder={t("charge_label")} className={`${FIELD} flex-1`} />
+          placeholder={t("charge_label")} maxLength={TEXT_LIMITS.name} className={`${FIELD} flex-1`} />
         <input value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t("charge_amount")}
           placeholder={t("charge_amount")} inputMode="decimal" className={`${FIELD} w-24`} />
         <select value={per} onChange={(e) => setPer(e.target.value as Charge["per"])} aria-label={t("charge_per")} className={FIELD}>
           {perOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <button type="submit" disabled={!ready} className={BUTTON}>{t("add_charge")}</button>
+        <button type="submit" disabled={adding || !ready} className={BUTTON}>{t("add_charge")}</button>
       </form>
     </div>
   );

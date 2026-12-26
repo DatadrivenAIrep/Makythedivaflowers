@@ -3,26 +3,35 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
 import { materialLabel } from "@/lib/event-format";
-import type { EventOp } from "@/lib/event-storage";
-import type { EventItem, Material, MaterialKind } from "@/lib/events";
+import type { RecipeInput } from "@/lib/event-storage";
+import { findItem, type EventItem, type Material, type MaterialKind } from "@/lib/events";
+import type { SaveResult } from "./activity";
 import MaterialPicker from "./MaterialPicker";
 import SavedField from "./SavedField";
 import { useSavedValue } from "./useSavedValue";
+import type { OpInput } from "./useSheet";
 import { BUTTON } from "./styles";
 
 type Props = {
   item: EventItem;
   materials: Record<string, Material>;
-  runOp: (op: EventOp) => Promise<boolean>;
+  runOp: (op: OpInput) => Promise<SaveResult>;
 };
 
+const recipeOf = (item: EventItem): RecipeInput[] =>
+  item.recipe.map(({ materialId, qtyPerItem, rented }) => ({ materialId, qtyPerItem, rented }));
 const lineKey = (l: { materialId: string; rented: boolean }) => `${l.materialId}|${l.rented}`;
 
 export default function RecipeEditor({ item, materials, runOp }: Props) {
   const t = useTranslations("admin_events");
-  const [lines, commit] = useSavedValue(
-    item.recipe.map(({ materialId, qtyPerItem, rented }) => ({ materialId, qtyPerItem, rented })),
-    (next) => runOp({ op: "recipe.set", itemId: item.id, lines: next }),
+  // Built when its turn to be sent comes, on the newest recipe: never on one that is already old.
+  const [lines, commit] = useSavedValue(recipeOf(item), (_, change) =>
+    runOp((sheet) => {
+      const current = findItem(sheet, item.id);
+      const base = current && recipeOf(current);
+      const next = base && change(base);
+      return next ? { op: "recipe.set", itemId: item.id, base, lines: next } : null;
+    }),
   );
   const [picking, setPicking] = useState<MaterialKind | null>(null);
   // Names of materials the sheet doesn't list until the save answers.
@@ -42,17 +51,22 @@ export default function RecipeEditor({ item, materials, runOp }: Props) {
     setPicked((p) => ({ ...p, [m.id]: m }));
     setPicking(null);
     setFocus({ materialId: m.id });
-    if (lines.some((l) => lineKey(l) === lineKey({ materialId: m.id, rented }))) return;
-    void commit((previous) => [...previous, { materialId: m.id, qtyPerItem: 1, rented }]);
+    const line = { materialId: m.id, qtyPerItem: 1, rented };
+    const has = (recipe: RecipeInput[]) => recipe.some((l) => lineKey(l) === lineKey(line));
+    if (!has(lines)) void commit((previous) => (has(previous) ? previous : [...previous, line]));
   }
 
-  const change = (key: string, patch: { qtyPerItem?: number; rented?: boolean }) =>
-    commit((previous) => previous.map((l) => (lineKey(l) === key ? { ...l, ...patch } : l)));
+  /** Null, so nothing is sent, when the line is gone or no longer has the quantity being changed. */
+  const change = (key: string, patch: Partial<RecipeInput>, fromQty?: string) =>
+    commit((previous) => {
+      const isIt = (l: RecipeInput) => lineKey(l) === key && (fromQty === undefined || String(l.qtyPerItem) === fromQty);
+      return previous.some(isIt) ? previous.map((l) => (isIt(l) ? { ...l, ...patch } : l)) : null;
+    });
 
-  function saveQty(key: string, current: number, text: string) {
+  function saveQty(key: string, current: number, text: string, from: string) {
     const qty = Number(text.replace(",", "."));
     if (!text || !Number.isFinite(qty) || qty <= 0 || qty === current) return false;
-    return change(key, { qtyPerItem: qty });
+    return change(key, { qtyPerItem: qty }, from);
   }
 
   return (
@@ -67,7 +81,7 @@ export default function RecipeEditor({ item, materials, runOp }: Props) {
           return (
             <li key={`${line.materialId}#${nth}`} data-material={line.materialId} className="flex flex-wrap items-center gap-2 text-sm">
               <SavedField value={String(line.qtyPerItem)} label={t("qty_of", { material: label })} inputMode="decimal"
-                className="w-20 text-right" onSave={(text) => saveQty(lineKey(line), line.qtyPerItem, text)} />
+                className="w-20 text-right" onSave={(text, from) => saveQty(lineKey(line), line.qtyPerItem, text, from)} />
               <span className="min-w-0 flex-1">{label}</span>
               {material && material.kind === "flower" && (
                 <span className="text-xs text-ink/60">{t(material.unit === "bunch" ? "unit_bunch" : "unit_stem")}</span>

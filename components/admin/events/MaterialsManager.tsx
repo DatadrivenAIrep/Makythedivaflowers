@@ -3,7 +3,8 @@ import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { materialLabel } from "@/lib/event-format";
-import { normalizeMaterialKey, normalizeText, type Material, type MaterialKind } from "@/lib/events";
+import { TEXT_LIMITS, normalizeMaterialKey, normalizeText, type Material, type MaterialKind } from "@/lib/events";
+import type { SaveResult } from "./activity";
 import MaterialPicker from "./MaterialPicker";
 import SavedField from "./SavedField";
 import { useSavedValue } from "./useSavedValue";
@@ -55,15 +56,17 @@ export default function MaterialsManager({ locale, initial }: { locale: string; 
     return clash(fresh);
   }
 
-  async function save(row: Row, patch: Patch): Promise<boolean> {
+  /** False when the list refuses the change, which its notice explains; the row then shows the old value. */
+  async function save(row: Row, patch: Patch): Promise<SaveResult | false> {
     setNotice((n) => (n?.id === row.id ? null : n));
     try {
       const res = await fetch(`/api/admin/materials/${row.id}`, json("PATCH", patch));
       if (res.ok) {
         const { material } = (await res.json()) as { material: Material };
         setMaterials((list) => list.map((m) => (m.id === row.id ? { ...m, ...material } : m)));
-        return true;
+        return "saved";
       }
+      if (res.status >= 500 || res.status === 401) throw new Error(String(res.status));
       const { error } = (await res.json()) as { error?: string };
       if (error === "in_use") fail(row.id, "error_unit_in_use");
       else {
@@ -71,10 +74,11 @@ export default function MaterialsManager({ locale, initial }: { locale: string; 
         if (into) setNotice({ id: row.id, kind: "confirm", into, duplicate: true });
         else fail(row.id, "error_material_save");
       }
+      return false;
     } catch {
       fail(row.id, "error_material_save");
+      return "failed";
     }
-    return false;
   }
 
   async function merge(fromId: string, intoId: string) {
@@ -156,7 +160,7 @@ function MaterialRow({ material, notice, merging, onSave, onNotice, onMerge }: {
   material: Row;
   notice: Notice | null;
   merging: boolean;
-  onSave: (patch: Patch) => Promise<boolean>;
+  onSave: (patch: Patch) => Promise<SaveResult | false>;
   onNotice: (next: Notice | null) => void;
   onMerge: (intoId: string) => void;
 }) {
@@ -168,12 +172,12 @@ function MaterialRow({ material, notice, merging, onSave, onNotice, onMerge }: {
   return (
     <li aria-label={label} className={CARD}>
       <div className="flex flex-wrap items-center gap-2">
-        <SavedField value={material.name} label={t("name_of", { name: label })} className="flex-1"
+        <SavedField value={material.name} label={t("name_of", { name: label })} className="flex-1" maxLength={TEXT_LIMITS.name}
           onSave={(name) => (name ? onSave({ name }) : false)} />
         {kind === "flower" ? (
           <>
             <SavedField value={material.color ?? ""} label={t("color_of", { name: label })} placeholder={t("color")}
-              className="w-32" onSave={(color) => onSave({ color: color || null })} />
+              className="w-32" maxLength={TEXT_LIMITS.short} onSave={(color) => onSave({ color: color || null })} />
             <SavedField value={unit} label={t("unit_of", { name: label })}
               options={[{ value: "stem", label: t("unit_stem") }, { value: "bunch", label: t("unit_bunch") }]}
               onSave={(next) => onSave({ unit: next as Material["unit"] })} />

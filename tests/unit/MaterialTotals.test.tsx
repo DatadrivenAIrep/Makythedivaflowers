@@ -7,6 +7,8 @@ import EventSheetView from "@/components/admin/events/EventSheetView";
 import type { EventSheet } from "@/lib/events";
 import { emptySheet, fullSheet } from "./event-totals-fixture";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+
 function view(sheet: EventSheet, locale = "es") {
   render(
     <NextIntlClientProvider locale={locale} messages={(locale === "es" ? esMessages : enMessages) as Record<string, unknown>}>
@@ -69,8 +71,10 @@ describe("MaterialTotals", () => {
   it("recalculates when the sheet changes", async () => {
     const next = fullSheet();
     next.sections[0].items[0].quantity = 13;
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ event: next }))));
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) =>
+      new Response(JSON.stringify({ event: init?.method ? next : fullSheet(), files: [] }))));
     view(fullSheet());
+    await act(async () => {}); // the reload every sheet starts with
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Una pieza más" })[0]); });
     expect(row("Hydrangea · blanca")).toHaveTextContent("69 tallos");
   });

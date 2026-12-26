@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import type { EventHeaderPatch } from "@/lib/event-storage";
-import type { EventType } from "@/lib/events";
+import { TEXT_LIMITS, type EventType } from "@/lib/events";
 import { useEventSheet } from "./EventSheetView";
 import SavedField from "./SavedField";
 import { CARD } from "./styles";
@@ -24,7 +24,7 @@ export default function EventHeaderForm() {
   function text(key: TextKey, label: string, inputMode?: "tel" | "email") {
     return (
       <Labeled label={label}>
-        <SavedField value={sheet[key]} label={label} inputMode={inputMode}
+        <SavedField value={sheet[key]} label={label} inputMode={inputMode} maxLength={TEXT_LIMITS.short}
           onSave={(next) => patchHeader({ [key]: next } as EventHeaderPatch)} />
       </Labeled>
     );
@@ -38,7 +38,7 @@ export default function EventHeaderForm() {
   return (
     <section aria-label={t("details")} className={`${CARD} grid gap-2 sm:grid-cols-2`}>
       <Labeled label={t("form_name")} wide>
-        <SavedField value={sheet.name} label={t("form_name")}
+        <SavedField value={sheet.name} label={t("form_name")} maxLength={TEXT_LIMITS.name}
           onSave={(name) => (name ? patchHeader({ name }) : false)} />
       </Labeled>
       <Labeled label={t("form_type")}>
@@ -64,7 +64,8 @@ export default function EventHeaderForm() {
       {text("contactPhone", t("contact_phone"), "tel")}
       {text("contactEmail", t("contact_email"), "email")}
       <Labeled label={t("notes")} wide>
-        <SavedField multiline value={sheet.notes} label={t("notes")} onSave={(notes) => patchHeader({ notes })} />
+        <SavedField multiline value={sheet.notes} label={t("notes")} maxLength={TEXT_LIMITS.long}
+          onSave={(notes) => patchHeader({ notes })} />
       </Labeled>
     </section>
   );

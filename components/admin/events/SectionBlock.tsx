@@ -2,26 +2,28 @@
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Trash } from "@phosphor-icons/react/dist/ssr";
-import type { EventSection } from "@/lib/events";
+import { TEXT_LIMITS, type EventSection } from "@/lib/events";
 import { useEventSheet } from "./EventSheetView";
 import ItemCard from "./ItemCard";
 import SavedField from "./SavedField";
 import { BUTTON, CARD } from "./styles";
+import { useOneAtATime } from "./useOneAtATime";
 
 type Props = { section: EventSection; first: boolean; last: boolean; isNew: boolean };
 
 export default function SectionBlock({ section, first, last, isNew }: Props) {
   const t = useTranslations("admin_events");
-  const { runOp } = useEventSheet();
+  const { runOp, latestSheet } = useEventSheet();
   const headingId = useId();
-  // The pieces that existed when «+ Pieza» was tapped: the one missing from this is the new one.
-  const [before, setBefore] = useState<Set<string> | null>(null);
+  const [newItem, setNewItem] = useState<string | null>(null);
+  const [adding, addOnce] = useOneAtATime();
   const move = (direction: "up" | "down") => void runOp({ op: "section.move", id: section.id, direction });
 
-  function add() {
-    setBefore(new Set(section.items.map((i) => i.id)));
-    void runOp({ op: "item.add", sectionId: section.id, name: t("new_item_name") });
-  }
+  const add = () => addOnce(async () => {
+    if ((await runOp({ op: "item.add", sectionId: section.id, name: t("new_item_name") })) !== "saved") return;
+    const items = latestSheet().sections.find((s) => s.id === section.id)?.items;
+    setNewItem(items?.at(-1)?.id ?? null);
+  });
 
   function remove() {
     const ok = section.items.length === 0 ||
@@ -34,7 +36,7 @@ export default function SectionBlock({ section, first, last, isNew }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={headingId} className="sr-only">{section.name}</h2>
         <SavedField value={section.name} label={t("section_name", { name: section.name })} selectOnMount={isNew}
-          className="flex-1 text-base font-semibold"
+          className="flex-1 text-base font-semibold" maxLength={TEXT_LIMITS.name}
           onSave={(name) => (name ? runOp({ op: "section.rename", id: section.id, name }) : false)} />
         <button type="button" aria-label={t("move_up", { name: section.name })} disabled={first} className={BUTTON} onClick={() => move("up")}>
           <ArrowUp size={16} weight="bold" />
@@ -47,9 +49,9 @@ export default function SectionBlock({ section, first, last, isNew }: Props) {
         </button>
       </div>
       {section.items.map((item) => (
-        <ItemCard key={item.id} item={item} isNew={before !== null && !before.has(item.id)} />
+        <ItemCard key={item.id} item={item} isNew={item.id === newItem} />
       ))}
-      <button type="button" onClick={add} className={`${BUTTON} self-start`}>{t("add_item")}</button>
+      <button type="button" onClick={() => void add()} disabled={adding} className={`${BUTTON} self-start`}>{t("add_item")}</button>
     </section>
   );
 }

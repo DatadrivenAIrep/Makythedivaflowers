@@ -145,3 +145,6 @@ export function classifyEvent(eventDate: string | null, today: string): "upcomin
 
 /** Whether what was typed to delete an event is its name; the server and the button both ask this. */
 export const confirmsEventName = (typed: string, name: string) => typed.trim() === name;
+
+export const findItem = (sheet: EventSheet, itemId: string): EventItem | undefined =>
+  sheet.sections.flatMap((s) => s.items).find((i) => i.id === itemId);
