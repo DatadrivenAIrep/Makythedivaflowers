@@ -2245,7 +2245,10 @@
     "create": "Crear lead",
     "cancel": "Cancelar",
     "error_load": "No se pudo cargar. Intenta de nuevo.",
-    "not_found": "Lead no encontrado"
+    "not_found": "Lead no encontrado",
+    "create_event_sheet": "Crear hoja de evento",
+    "open_event_sheet": "Abrir hoja de evento",
+    "error_event_sheet": "No se pudo crear la hoja. Intenta de nuevo."
   },
   "admin_campaigns": {
     "title": "Campañas SMS",
@@ -2702,6 +2705,23 @@
     "download_video": "Descargar video",
     "delete_file": "Borrar {name}",
     "confirm_delete_file": "¿Borrar «{name}»? No se puede deshacer.",
-    "error_delete_file": "No se pudo borrar el archivo. Intenta de nuevo."
+    "error_delete_file": "No se pudo borrar el archivo. Intenta de nuevo.",
+    "materials_filter": "Filtrar por nombre o color",
+    "materials_empty": "Todavía no hay materiales.",
+    "materials_no_results": "Ningún material coincide con el filtro.",
+    "color_of": "Color de {name}",
+    "unit_of": "Unidad de {name}",
+    "unit_unit": "unidades",
+    "rented_default_of": "{name}: normalmente rentada",
+    "used_in": "usado en {count, plural, one {# pieza} other {# piezas}}",
+    "merge_with": "Fusionar con…",
+    "merge_named": "Fusionar {name} con otro",
+    "merge": "Fusionar",
+    "duplicate_material": "Ya existe «{name}». ¿Fusionar?",
+    "merge_warning": "Todas las recetas que usan «{from}» pasarán a «{into}». No se puede deshacer.",
+    "error_material_save": "No se pudo guardar. El cambio no se aplicó; intenta de nuevo.",
+    "error_unit_in_use": "No se puede cambiar la unidad mientras haya recetas que usan este material.",
+    "error_merge_unit": "No se pueden fusionar: usan unidades distintas.",
+    "error_merge": "No se pudo fusionar. Intenta de nuevo."
   }
 }

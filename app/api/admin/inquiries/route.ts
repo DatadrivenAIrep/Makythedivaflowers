@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getEventIdsForInquiries } from "@/lib/event-storage";
 import { createInquiry, listInquiries } from "@/lib/inquiry-storage-db";
 import { stageCounts, openPipelineValueCents } from "@/lib/pipeline";
 import { manualInquirySchema } from "@/schemas/inquiry-admin";
@@ -10,6 +11,7 @@ export async function GET(_req: Request): Promise<Response> {
   return NextResponse.json({
     inquiries,
     stats: { counts: stageCounts(inquiries), openValueCents: openPipelineValueCents(inquiries) },
+    eventIds: getEventIdsForInquiries(inquiries.map((i) => i.id)),
   });
 }
 

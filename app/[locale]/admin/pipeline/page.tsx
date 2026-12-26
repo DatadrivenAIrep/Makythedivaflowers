@@ -1,5 +1,6 @@
 import DashboardShell from "@/components/admin/dashboard/DashboardShell";
 import PipelineBoard from "@/components/admin/pipeline/PipelineBoard";
+import { getEventIdsForInquiries } from "@/lib/event-storage";
 import { listInquiries } from "@/lib/inquiry-storage-db";
 import { stageCounts, openPipelineValueCents } from "@/lib/pipeline";
 
@@ -17,6 +18,7 @@ export default async function AdminPipelinePage({
   const initial = {
     inquiries,
     stats: { counts: stageCounts(inquiries), openValueCents: openPipelineValueCents(inquiries) },
+    eventIds: getEventIdsForInquiries(inquiries.map((i) => i.id)),
   };
   return (
     <DashboardShell locale={locale}>

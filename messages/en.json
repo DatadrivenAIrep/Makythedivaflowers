@@ -2245,7 +2245,10 @@
     "create": "Create lead",
     "cancel": "Cancel",
     "error_load": "Could not load. Try again.",
-    "not_found": "Lead not found"
+    "not_found": "Lead not found",
+    "create_event_sheet": "Create event sheet",
+    "open_event_sheet": "Open event sheet",
+    "error_event_sheet": "Couldn't create the sheet. Try again."
   },
   "admin_campaigns": {
     "title": "SMS Campaigns",
@@ -2702,6 +2705,23 @@
     "download_video": "Download video",
     "delete_file": "Delete {name}",
     "confirm_delete_file": "Delete “{name}”? This can't be undone.",
-    "error_delete_file": "Couldn't delete the file. Try again."
+    "error_delete_file": "Couldn't delete the file. Try again.",
+    "materials_filter": "Filter by name or color",
+    "materials_empty": "No materials yet.",
+    "materials_no_results": "No material matches the filter.",
+    "color_of": "Color of {name}",
+    "unit_of": "Unit of {name}",
+    "unit_unit": "units",
+    "rented_default_of": "{name}: usually rented",
+    "used_in": "used in {count, plural, one {# piece} other {# pieces}}",
+    "merge_with": "Merge with…",
+    "merge_named": "Merge {name} with another",
+    "merge": "Merge",
+    "duplicate_material": "“{name}” already exists. Merge them?",
+    "merge_warning": "Every recipe that uses “{from}” will use “{into}”. This can't be undone.",
+    "error_material_save": "Couldn't save. The change wasn't applied; try again.",
+    "error_unit_in_use": "The unit can't change while recipes use this material.",
+    "error_merge_unit": "They can't be merged: they use different units.",
+    "error_merge": "Couldn't merge. Try again."
   }
 }

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { closeDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { createInquiry, changeStage } from "@/lib/inquiry-storage-db";
+import { createEventFromInquiry } from "@/lib/event-storage";
 import { GET, POST } from "@/app/api/admin/inquiries/route";
 
 beforeEach(() => { vi.stubEnv("SQLITE_FILE", ":memory:"); runMigrations(); });
@@ -30,6 +31,15 @@ it("GET excludes contact-type inquiries from the pipeline", async () => {
   const body = await res.json();
   expect(body.inquiries.map((i: { id: string }) => i.id)).toEqual(["iqw"]);
   expect(body.stats.counts.nuevo).toBe(1);
+});
+
+it("GET says which inquiries already have an event sheet", async () => {
+  for (const id of ["iq1", "iq2"]) {
+    createInquiry({ id, type: "wedding", contactName: id, contactEmail: "a@x.com", contactPhone: "1", budgetBand: "10-25k", sourceChannel: "web" });
+  }
+  const sheet = createEventFromInquiry("iq2")!;
+  const body = await (await GET(new Request("http://x/api/admin/inquiries"))).json();
+  expect(body.eventIds).toEqual({ iq2: sheet.id });
 });
 
 it("POST creates a manual lead at stage nuevo", async () => {

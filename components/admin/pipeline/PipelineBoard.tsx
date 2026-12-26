@@ -11,6 +11,8 @@ import NewLeadForm from "./NewLeadForm";
 type Payload = {
   inquiries: Inquiry[];
   stats: { counts: Record<Stage, number>; openValueCents: number };
+  /** inquiryId → its event sheet, for the inquiries that have one. */
+  eventIds?: Record<string, string>;
 };
 type Props = { locale: string; initial: Payload };
 
@@ -101,6 +103,7 @@ export default function PipelineBoard({ locale, initial }: Props) {
       {openDetail && (
         <InquiryDrawer
           detail={openDetail}
+          eventId={data.eventIds?.[openDetail.inquiry.id]}
           locale={locale}
           onClose={() => { setOpenDetail(null); void refresh(); }}
           onChanged={(next) => { setOpenDetail(next); void refresh(); }}

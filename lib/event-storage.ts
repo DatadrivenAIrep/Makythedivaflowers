@@ -256,6 +256,16 @@ export function getEventIdForInquiry(inquiryId: string): string | undefined {
   return row?.id;
 }
 
+/** inquiryId → sheet id, for those of `inquiryIds` that have a sheet. */
+export function getEventIdsForInquiries(inquiryIds: string[]): Record<string, string> {
+  return Object.fromEntries(
+    inquiryIds.flatMap((inquiryId) => {
+      const eventId = getEventIdForInquiry(inquiryId);
+      return eventId ? [[inquiryId, eventId]] : [];
+    }),
+  );
+}
+
 /** Dated events first (soonest first), then the undated ones. */
 export function listEvents(opts: { q?: string } = {}): EventSummary[] {
   runMigrations();

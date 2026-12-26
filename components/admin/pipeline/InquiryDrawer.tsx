@@ -5,15 +5,18 @@ import { Phone, WhatsappLogo, EnvelopeSimple, X } from "@phosphor-icons/react/di
 import { formatDateOnly, formatDateTime } from "@/lib/format-datetime";
 import { ACTIVE_STAGES, type Stage } from "@/lib/pipeline";
 import type { InquiryDetail } from "@/lib/inquiry-storage-db";
+import EventSheetButton from "./EventSheetButton";
 
 type Props = {
   detail: InquiryDetail;
   locale: string;
   onClose: () => void;
   onChanged: (next: InquiryDetail) => void;
+  /** The inquiry's event sheet, when it has one. */
+  eventId?: string;
 };
 
-export default function InquiryDrawer({ detail, locale, onClose, onChanged }: Props) {
+export default function InquiryDrawer({ detail, locale, onClose, onChanged, eventId }: Props) {
   const t = useTranslations("admin_pipeline");
   const { inquiry, changes } = detail;
   const [notes, setNotes] = useState(inquiry.notes ?? "");
@@ -68,6 +71,12 @@ export default function InquiryDrawer({ detail, locale, onClose, onChanged }: Pr
           </div>
           {inquiry.vibe && <div className="mt-2 text-ink/70"><span className="text-ink/50">{t("vibe")}: </span>{inquiry.vibe}</div>}
         </section>
+
+        {inquiry.type !== "contact" && (
+          <div className="mb-3">
+            <EventSheetButton key={inquiry.id} inquiryId={inquiry.id} eventId={eventId} locale={locale} />
+          </div>
+        )}
 
         <section className="mb-3 flex flex-wrap items-center gap-2 text-sm">
           <label htmlFor="stage-sel" className="text-xs uppercase tracking-wide text-ink/50">{t("stage_label")}</label>
