@@ -60,7 +60,8 @@ function decodedPath(pathname: string): string {
 }
 
 function isProtectedUi(pathname: string): boolean {
-  return PROTECTED_UI.test(decodedPath(pathname)) && !PUBLIC_ADMIN.includes(pathname);
+  // `/api/admin/session` reads as "/<anything>/admin" too, and signing in needs it open.
+  return PROTECTED_UI.test(decodedPath(pathname)) && !PUBLIC_ADMIN.includes(pathname) && !PUBLIC_API.includes(pathname);
 }
 
 function isProtectedApi(pathname: string): boolean {

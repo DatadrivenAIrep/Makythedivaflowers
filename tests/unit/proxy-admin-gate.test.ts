@@ -39,6 +39,19 @@ describe("the admin needs a session under ANY first segment", () => {
     },
   );
 
+  it.each(["POST", "DELETE"])("lets %s /api/admin/session through: it is how one signs in and out", async (method) => {
+    const res = await proxy(new NextRequest(url("/api/admin/session"), { method }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it.each(["/api/admin", "/api/admin/events", "/api/admin/session/x", "/api/admin/sessions", "/api/%61dmin/session", "/api/admin/pipeline"])(
+    "%s answers 401 without a session",
+    async (path) => {
+      expect((await proxy(new NextRequest(url(path)))).status).toBe(401);
+    },
+  );
+
   it("still skips files and short links", () => {
     for (const path of ["/logo.png", "/images/rose.webp", "/c/Ab3dE5fG", "/s/ZYqxtnDE"]) {
       expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: url(path) })).toBe(false);
