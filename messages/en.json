@@ -2697,6 +2697,7 @@
     "upload_error_generic": "Couldn't upload the file. Try again.",
     "view_photo": "View {name}",
     "close_photo": "Close photo",
+    "download": "Download",
     "download_file": "Download {name}",
     "download_video": "Download video",
     "delete_file": "Delete {name}",

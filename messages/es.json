@@ -2697,6 +2697,7 @@
     "upload_error_generic": "No se pudo subir el archivo. Intenta de nuevo.",
     "view_photo": "Ver {name}",
     "close_photo": "Cerrar foto",
+    "download": "Descargar",
     "download_file": "Descargar {name}",
     "download_video": "Descargar video",
     "delete_file": "Borrar {name}",

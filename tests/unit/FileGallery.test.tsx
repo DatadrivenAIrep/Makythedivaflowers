@@ -46,6 +46,9 @@ describe("FileGallery", () => {
     expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("plano.pdf");
     expect(screen.getByRole("link", { name: "Descargar plano.pdf" }))
       .toHaveAttribute("href", `/api/admin/event-files/${plan.token}?download=1`);
+    // Visible text and the card's full width: an icon alone leaves a target too narrow to tap.
+    expect(screen.getByRole("link", { name: "Descargar plano.pdf" })).toHaveTextContent("Descargar");
+    expect(screen.getByRole("link", { name: "Descargar plano.pdf" })).toHaveClass("w-full", "min-h-11");
     expect(screen.getByRole("img", { name: "arco.jpg" })).toHaveAttribute("loading", "lazy");
   });
 

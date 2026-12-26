@@ -95,9 +95,10 @@ export default function FileGallery({ files }: { files: EventFile[] }) {
         <div className="flex aspect-square flex-col items-center justify-center gap-1 p-2">
           <FilePdf size={32} />
           <span className="line-clamp-2 break-all text-center text-sm">{file.originalName}</span>
-          <a href={`${fileUrl(file)}?download=1`} download className={LINK}
+          <a href={`${fileUrl(file)}?download=1`} download className={`${LINK} w-full`}
             aria-label={t("download_file", { name: file.originalName })}>
             <DownloadSimple size={16} />
+            {t("download")}
           </a>
         </div>
       );
