@@ -71,3 +71,6 @@ test-results/
 
 # Proof-of-delivery photos (runtime uploads, persistent like the DB)
 /data/delivery-photos/
+
+# Event sheet photos, videos and floor plans (runtime uploads)
+/data/event-files/
