@@ -351,7 +351,7 @@ describe("EventSheetView", () => {
       stubFetch(sheet(), 400);
       await view();
       await type(field("Descripción"), DESCRIPTION);
-      served = { event: withPiece({ description: "Otra", quantity: 9 }), files: [] };
+      served = { event: withPiece({ description: "Otra", quantity: 9 }), files: [], today: TODAY };
       await act(async () => { window.dispatchEvent(new Event("pageshow")); });
       expect(field("Cantidad de piezas")).toHaveValue("9");
       expect(field("Descripción")).toHaveValue(DESCRIPTION);
