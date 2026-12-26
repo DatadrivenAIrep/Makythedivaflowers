@@ -154,6 +154,12 @@ export function beginUpload(input: {
   });
 }
 
+/** The event a running upload belongs to, so a route can refuse one reached through another event. */
+export function getUploadEventId(uploadId: string): string | undefined {
+  runMigrations();
+  return findUpload(uploadId)?.event_id;
+}
+
 /** Parts arrive in order from 0; resending the last one is accepted without writing it again. */
 export function appendChunk(
   uploadId: string,

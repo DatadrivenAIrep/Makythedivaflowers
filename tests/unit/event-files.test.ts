@@ -9,7 +9,7 @@ import { applyEventOp, createEvent } from "@/lib/event-storage";
 import {
   MAX_BYTES, MAX_CHUNK_BYTES, MAX_EVENT_BYTES,
   appendChunk, beginUpload, cleanStaleUploads, completeUpload, deleteEventFile, deleteEventFiles,
-  deleteItemFiles, getEventFileByToken, globalMaxBytes, listEventFiles, storageUsage,
+  deleteItemFiles, getEventFileByToken, getUploadEventId, globalMaxBytes, listEventFiles, storageUsage,
   type EventFileKind,
 } from "@/lib/event-files";
 
@@ -321,5 +321,16 @@ describe("cleanStaleUploads", () => {
     expect(begin()).toEqual({ ok: false, error: "storage_full" });
     age(old, 25);
     expect(begin().ok).toBe(true);
+  });
+});
+
+describe("getUploadEventId", () => {
+  it("names the event of a running upload and nothing else", () => {
+    const uploadId = start();
+    expect(getUploadEventId(uploadId)).toBe(eventId);
+    expect(getUploadEventId("up_nope")).toBeUndefined();
+    appendChunk(uploadId, 0, JPEG);
+    completeUpload(uploadId);
+    expect(getUploadEventId(uploadId)).toBeUndefined();
   });
 });

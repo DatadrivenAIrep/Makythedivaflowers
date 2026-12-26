@@ -88,3 +88,11 @@ export const materialPatchSchema = z.object({
 });
 
 export const materialMergeSchema = z.object({ intoId: id });
+
+export const eventUploadBeginSchema = z.object({
+  kind: z.enum(["photo", "video", "floorplan"]),
+  itemId: z.string().nullable().optional(),
+  mime: z.string(), // which types each kind accepts is the storage layer's call
+  originalName: z.string().trim().min(1).max(200),
+  totalBytes: z.number().int().positive(),
+});
