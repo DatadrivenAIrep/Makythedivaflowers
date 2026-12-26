@@ -39,7 +39,8 @@ export default function SavedField({ value, label, onSave, multiline, options, s
   async function commit(raw: string) {
     const next = raw.trim();
     if (next === state.sent) {
-      setState((s) => ({ ...s, draft: s.seen }));
+      // Nothing new to save. Show what was last sent: the server's answer may still be on its way.
+      setState((s) => ({ ...s, draft: s.sent }));
       return;
     }
     setState((s) => ({ ...s, sent: next }));

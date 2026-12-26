@@ -82,6 +82,25 @@ describe("EventSheetView", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("keeps the typed value through more blurs while the save is in flight", async () => {
+    let answer: (r: Response) => void = () => {};
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    view();
+    const name = field("Nombre del bloque Ramo");
+    await type(name, "Flores de novia");
+    for (let i = 0; i < 2; i++) {
+      fireEvent.focus(name);
+      await act(async () => { fireEvent.blur(name); });
+      expect(name).toHaveValue("Flores de novia");
+    }
+    // Requests are queued: a save of the old value would only reach fetch once the first one answers.
+    const saved = sheet();
+    saved.sections[0].name = "Flores de novia";
+    await act(async () => { answer(new Response(JSON.stringify({ event: saved }))); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("replaces the sheet with the response of a good op", async () => {
     const next = sheet();
     next.people.push({ id: "ep_2", role: "novio", name: "Luis", note: "", position: 1 });
