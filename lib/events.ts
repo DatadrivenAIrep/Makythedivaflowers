@@ -59,7 +59,7 @@ export type BaseReturn = { materialId: string; out: number; returned: number; pe
 
 export const DEFAULT_SECTION_NAMES = ["Ramo", "Personal", "Reception"] as const;
 
-function normalizeText(value: string): string {
+export function normalizeText(value: string): string {
   return value
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
