@@ -62,8 +62,14 @@ export function globalMaxBytes(): number {
   return Number.isFinite(value) && value >= 0 ? value : DEFAULT_GLOBAL_BYTES;
 }
 
+/**
+ * Beside the database unless told otherwise: every deploy runs from a new folder and the old
+ * one is deleted, so the database's folder is the only place known to outlive a deploy.
+ */
 function filesDir(): string {
-  return process.env.EVENT_FILES_DIR ?? path.join(process.cwd(), "data", "event-files");
+  if (process.env.EVENT_FILES_DIR) return process.env.EVENT_FILES_DIR;
+  const db = process.env.SQLITE_FILE;
+  return path.join(db && db !== ":memory:" ? path.dirname(db) : path.join(process.cwd(), "data"), "event-files");
 }
 
 /** Paths are only ever built from tokens and ids read back from the database. */

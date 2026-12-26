@@ -213,7 +213,7 @@ congela al pasar el evento); si una edición posterior lo deja por debajo de
 - Videos: MP4/MOV, máx. 100 MB cada uno, sin transcodificar. Se reproducen con
   el `<video>` del navegador.
 - Floor plan: imagen o PDF, máx. 20 MB.
-- Se guardan en `data/event-files/` con nombre de token aleatorio (mismo patrón
+- Se guardan en `event-files/`, en la misma carpeta de la base de datos (o en `EVENT_FILES_DIR`), con nombre de token aleatorio (mismo patrón
   que `lib/delivery-photos.ts`: escribir a temporal y renombrar). Se sirven por
   una ruta bajo `/api/admin/…` (solo con sesión de admin; nunca públicas), con
   soporte de `Range` para video.

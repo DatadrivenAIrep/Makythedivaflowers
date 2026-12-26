@@ -31,6 +31,14 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+it("keeps the files beside the database, which outlives a deploy, when no folder is set", () => {
+  vi.stubEnv("EVENT_FILES_DIR", "");
+  // The connection is already open, so only the folder is taken from here.
+  vi.stubEnv("SQLITE_FILE", path.join(dir, "diva-data", "diva.sqlite"));
+  const file = upload();
+  expect(fs.readFileSync(path.join(dir, "diva-data", "event-files", file.token))).toEqual(JPEG);
+});
+
 function begin(over: Partial<Parameters<typeof beginUpload>[0]> = {}) {
   return beginUpload({
     eventId, kind: "photo", mime: "image/jpeg", originalName: "foto.jpg", totalBytes: JPEG.length, ...over,
