@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
 import { materialLabel } from "@/lib/event-format";
-import { normalizeMaterialKey, normalizeText, type Material, type MaterialKind, type MaterialUnit } from "@/lib/events";
+import { TEXT_LIMITS, normalizeMaterialKey, normalizeText, type Material, type MaterialKind, type MaterialUnit } from "@/lib/events";
 import { BUTTON, FIELD } from "./styles";
+import { useOneAtATime } from "./useOneAtATime";
 
 type Props = { kind: MaterialKind; onPick: (m: Material) => void; onClose?: () => void };
 
@@ -19,7 +20,7 @@ export default function MaterialPicker({ kind, onPick, onClose }: Props) {
   // `q` says which search `materials` answers.
   const [results, setResults] = useState<{ q: string; materials: Material[] } | null>(null);
   const [error, setError] = useState<"search" | "create" | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, createOnce] = useOneAtATime();
   const flower = kind === "flower";
   // The color narrows the results here: "hydran lila" would match nothing on the server.
   const q = name.trim() || color.trim();
@@ -49,8 +50,7 @@ export default function MaterialPicker({ kind, onPick, onClose }: Props) {
   const canCreate = name.trim() !== "" && results?.q === q && !exact;
   const newLabel = materialLabel({ name: name.trim(), color: color.trim() || null });
 
-  async function create() {
-    setBusy(true);
+  const create = () => createOnce(async () => {
     try {
       const res = await fetch("/api/admin/materials", {
         method: "POST",
@@ -63,9 +63,8 @@ export default function MaterialPicker({ kind, onPick, onClose }: Props) {
       onPick(((await res.json()) as { material: Material }).material);
     } catch {
       setError("create");
-      setBusy(false);
     }
-  }
+  });
 
   function keys(e: React.KeyboardEvent) {
     if (e.key === "Escape") onClose?.();
@@ -73,16 +72,17 @@ export default function MaterialPicker({ kind, onPick, onClose }: Props) {
     e.preventDefault();
     const match = exact ?? (shown.length === 1 && results?.q === q ? shown[0] : undefined);
     if (match) onPick(match);
+    else if (canCreate && shown.length === 0) void create();
   }
 
   return (
     <div className="mt-2 flex flex-col gap-2 rounded border border-ink/20 p-2">
       <div className="flex flex-wrap gap-2">
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={keys}
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={keys} maxLength={TEXT_LIMITS.name}
           aria-label={t(flower ? "flower_type" : "base_name")} placeholder={t(flower ? "flower_type" : "base_name")}
           className={`${FIELD} flex-1`} />
         {flower && (
-          <input value={color} onChange={(e) => setColor(e.target.value)} onKeyDown={keys}
+          <input value={color} onChange={(e) => setColor(e.target.value)} onKeyDown={keys} maxLength={TEXT_LIMITS.short}
             aria-label={t("color")} placeholder={t("color")} className={`${FIELD} flex-1`} />
         )}
         <button type="button" onClick={onClose} aria-label={t("close_search")} className={BUTTON}>
