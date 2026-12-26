@@ -3,6 +3,8 @@ import { useTranslations } from "next-intl";
 import { Minus, Plus, Trash } from "@phosphor-icons/react/dist/ssr";
 import type { EventItem } from "@/lib/events";
 import ChargesEditor from "./ChargesEditor";
+import FileGallery from "./FileGallery";
+import FileUploader from "./FileUploader";
 import { useEventSheet } from "./EventSheetView";
 import RecipeEditor from "./RecipeEditor";
 import SavedField from "./SavedField";
@@ -11,7 +13,7 @@ import { BUTTON } from "./styles";
 
 export default function ItemCard({ item, isNew }: { item: EventItem; isNew: boolean }) {
   const t = useTranslations("admin_events");
-  const { sheet, runOp } = useEventSheet();
+  const { sheet, files, runOp } = useEventSheet();
   const [quantity, commitQuantity] = useSavedValue(item.quantity, (next) =>
     runOp({ op: "item.update", id: item.id, quantity: next }),
   );
@@ -54,7 +56,8 @@ export default function ItemCard({ item, isNew }: { item: EventItem; isNew: bool
       <SavedField multiline value={item.instructions} label={t("instructions")} placeholder={t("instructions")}
         onSave={(instructions) => update({ instructions })} />
       <ChargesEditor item={item} runOp={runOp} />
-      {/* Mount point (Task 10): this piece's photos and videos. */}
+      <FileGallery files={files.filter((f) => f.itemId === item.id)} />
+      <FileUploader itemId={item.id} label={t("files_media")} ariaLabel={t("files_media_of", { name: item.name })} />
     </article>
   );
 }

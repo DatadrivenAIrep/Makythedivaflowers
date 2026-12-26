@@ -1,0 +1,133 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { DownloadSimple, FilePdf, Trash, X } from "@phosphor-icons/react/dist/ssr";
+import type { EventFile } from "@/lib/event-files";
+import { useEventSheet } from "./EventSheetView";
+import { BUTTON } from "./styles";
+
+const fileUrl = (file: EventFile) => `/api/admin/event-files/${file.token}`;
+const LINK = "flex min-h-11 items-center justify-center gap-2 text-center text-sm underline";
+
+function VideoPreview({ file }: { file: EventFile }) {
+  const t = useTranslations("admin_events");
+  const [broken, setBroken] = useState(false);
+  if (broken) {
+    return (
+      <a href={`${fileUrl(file)}?download=1`} download className={`${LINK} aspect-video p-2`}>
+        <DownloadSimple size={16} />
+        {t("download_video")}
+      </a>
+    );
+  }
+  return (
+    <video controls preload="metadata" src={fileUrl(file)} aria-label={file.originalName}
+      // The server-rendered player can fail before React is listening.
+      ref={(el) => { if (el?.error) setBroken(true); }}
+      onError={() => setBroken(true)} className="aspect-video w-full bg-ink/5" />
+  );
+}
+
+type Viewing = { file: EventFile; opener: HTMLElement };
+
+function PhotoViewer({ file, opener, onClose }: Viewing & { onClose: () => void }) {
+  const t = useTranslations("admin_events");
+  const close = useRef<HTMLButtonElement>(null);
+  const latestClose = useRef(onClose);
+  useEffect(() => { latestClose.current = onClose; });
+
+  useEffect(() => {
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") latestClose.current();
+      // The close button is the only control, so focus stays on it.
+      else if (e.key === "Tab") e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      // Passed in: Safari does not focus a button that is clicked.
+      opener.focus();
+    };
+  }, [opener]);
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={file.originalName}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/90 p-4">
+      {/* eslint-disable-next-line @next/next/no-img-element -- private token URL, not optimizable */}
+      <img src={fileUrl(file)} alt={file.originalName} className="max-h-full max-w-full object-contain" />
+      <button ref={close} type="button" aria-label={t("close_photo")} onClick={onClose}
+        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-bone text-ink">
+        <X size={20} weight="bold" />
+      </button>
+    </div>
+  );
+}
+
+export default function FileGallery({ files }: { files: EventFile[] }) {
+  const t = useTranslations("admin_events");
+  const { sheet, refreshFiles } = useEventSheet();
+  const [open, setOpen] = useState<Viewing | null>(null);
+  const [deleting, setDeleting] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+
+  if (files.length === 0) return null;
+  const sorted = [...files].sort((a, b) => Number(b.kind === "floorplan") - Number(a.kind === "floorplan"));
+
+  async function remove(file: EventFile) {
+    if (!window.confirm(t("confirm_delete_file", { name: file.originalName }))) return;
+    setFailed(false);
+    setDeleting((ids) => [...ids, file.id]);
+    try {
+      const res = await fetch(`/api/admin/events/${sheet.id}/files/${file.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
+      // Only now: a list read before the answer could still hold the file.
+      await refreshFiles();
+    } catch {
+      setFailed(true);
+    }
+    setDeleting((ids) => ids.filter((id) => id !== file.id));
+  }
+
+  function preview(file: EventFile) {
+    if (file.mime === "application/pdf") {
+      return (
+        <div className="flex aspect-square flex-col items-center justify-center gap-1 p-2">
+          <FilePdf size={32} />
+          <span className="line-clamp-2 break-all text-center text-sm">{file.originalName}</span>
+          <a href={`${fileUrl(file)}?download=1`} download className={LINK}
+            aria-label={t("download_file", { name: file.originalName })}>
+            <DownloadSimple size={16} />
+          </a>
+        </div>
+      );
+    }
+    if (file.kind === "video") return <VideoPreview file={file} />;
+    return (
+      <button type="button" aria-label={t("view_photo", { name: file.originalName })} onClick={(e) => setOpen({ file, opener: e.currentTarget })}
+        className="block aspect-square w-full">
+        {/* eslint-disable-next-line @next/next/no-img-element -- private token URL, not optimizable */}
+        <img src={fileUrl(file)} alt={file.originalName} loading="lazy" className="h-full w-full object-cover" />
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
+        {sorted.map((file) => (
+          <li key={file.id} className="flex flex-col overflow-hidden rounded-lg border border-ink/10">
+            {preview(file)}
+            <button type="button" aria-label={t("delete_file", { name: file.originalName })}
+              disabled={deleting.includes(file.id)} onClick={() => void remove(file)}
+              className={`${BUTTON} m-1 self-end`}>
+              <Trash size={16} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {failed && <p role="alert" className="text-sm text-rose-800">{t("error_delete_file")}</p>}
+      {open && <PhotoViewer {...open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}

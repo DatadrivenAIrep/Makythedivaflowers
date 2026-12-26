@@ -8,10 +8,12 @@ import type { EventHeaderPatch, EventOp } from "@/lib/event-storage";
 import type { EventSheet } from "@/lib/events";
 import BaseReturns from "./BaseReturns";
 import EventHeaderForm from "./EventHeaderForm";
+import FileGallery from "./FileGallery";
+import FileUploader from "./FileUploader";
 import MaterialTotals from "./MaterialTotals";
 import PeopleList from "./PeopleList";
 import SectionBlock from "./SectionBlock";
-import { BUTTON } from "./styles";
+import { BUTTON, CARD } from "./styles";
 
 type EventSheetContextValue = {
   locale: string;
@@ -40,6 +42,7 @@ export default function EventSheetView({ locale, initial }: Props) {
   const [error, setError] = useState<"save" | "load" | null>(null);
   const [before, setBefore] = useState<Set<string> | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const latestRefresh = useRef(0);
   const url = `/api/admin/events/${initial.sheet.id}`;
 
   /** One request at a time, so an older answer can never overwrite a newer one. */
@@ -64,10 +67,13 @@ export default function EventSheetView({ locale, initial }: Props) {
   }
 
   async function refreshFiles() {
+    // Uploads and deletions can refresh at once: only the last one asked for may write the list.
+    const turn = ++latestRefresh.current;
     try {
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      setFiles(((await res.json()) as { files: EventFile[] }).files);
+      const next = ((await res.json()) as { files: EventFile[] }).files;
+      if (turn === latestRefresh.current) setFiles(next);
     } catch {
       setError("load");
     }
@@ -114,7 +120,14 @@ export default function EventSheetView({ locale, initial }: Props) {
         <button type="button" onClick={addSection} className={`${BUTTON} self-start`}>{t("add_section")}</button>
         <MaterialTotals />
         <BaseReturns />
-        {/* Mount point (Task 10): the event's floor plan and files. */}
+        <section aria-labelledby="event-files-title" className={`${CARD} flex flex-col gap-3`}>
+          <h2 id="event-files-title" className="font-semibold">{t("files_title")}</h2>
+          <FileGallery files={files.filter((f) => f.itemId === null)} />
+          <div className="flex flex-col gap-2">
+            <FileUploader floorplan label={t("files_floorplan")} />
+            <FileUploader label={t("files_media")} />
+          </div>
+        </section>
       </div>
     </EventSheetContext.Provider>
   );

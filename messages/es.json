@@ -2681,6 +2681,26 @@
     "col_qty": "Cantidad por pieza",
     "col_material": "Material",
     "col_total": "Total",
-    "col_breakdown": "Por pieza"
+    "col_breakdown": "Por pieza",
+    "files_title": "Floor plan y archivos del evento",
+    "files_floorplan": "Floor plan",
+    "files_media": "Fotos y videos",
+    "files_media_of": "Fotos y videos de {name}",
+    "uploading": "Subiendo {name}",
+    "cancel_upload": "Cancelar {name}",
+    "upload_error_cannot_decode": "Esta foto es HEIC y este navegador no puede leerla. Súbela desde el iPhone o conviértela a JPG.",
+    "upload_error_too_large": "El archivo pasa del límite (foto 8 MB, video 100 MB, floor plan 20 MB).",
+    "upload_error_event_full": "Este evento llegó a 1 GB de archivos.",
+    "upload_error_storage_full": "El espacio de archivos de eventos está lleno. Borra archivos de eventos viejos.",
+    "upload_error_bad_type": "Tipo de archivo no admitido.",
+    "upload_error_network": "Se cortó la conexión y no se pudo subir. Intenta de nuevo.",
+    "upload_error_generic": "No se pudo subir el archivo. Intenta de nuevo.",
+    "view_photo": "Ver {name}",
+    "close_photo": "Cerrar foto",
+    "download_file": "Descargar {name}",
+    "download_video": "Descargar video",
+    "delete_file": "Borrar {name}",
+    "confirm_delete_file": "¿Borrar «{name}»? No se puede deshacer.",
+    "error_delete_file": "No se pudo borrar el archivo. Intenta de nuevo."
   }
 }

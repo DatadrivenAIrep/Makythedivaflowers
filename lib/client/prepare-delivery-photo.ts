@@ -8,7 +8,10 @@ const ATTEMPTS: Array<{ edge: number; quality: number }> = [
   { edge: 1200, quality: 0.7 },
 ];
 
-function encode(bitmap: ImageBitmap, edge: number, quality: number): Promise<{ blob: Blob; width: number; height: number }> {
+/** `background` paints under transparent images, which JPEG would otherwise turn black. */
+export function encode(
+  bitmap: ImageBitmap, edge: number, quality: number, background?: string,
+): Promise<{ blob: Blob; width: number; height: number }> {
   const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
   const height = Math.round(bitmap.height * scale);
@@ -17,6 +20,10 @@ function encode(bitmap: ImageBitmap, edge: number, quality: number): Promise<{ b
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return Promise.reject(new Error("no_canvas"));
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, width, height);
+  }
   ctx.drawImage(bitmap, 0, 0, width, height);
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve({ blob: b, width, height }) : reject(new Error("encode_failed"))), "image/jpeg", quality),

@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import EventSheetView from "@/components/admin/events/EventSheetView";
 import type { EventItem, EventSheet } from "@/lib/events";
+import type { EventFile } from "@/lib/event-files";
 
 const piece: EventItem = {
   id: "ei_1", sectionId: "es_1", name: "Ramo de novia", quantity: 1, description: "", instructions: "",
@@ -31,10 +32,10 @@ const withPiece = (change: Partial<EventItem>): EventSheet => {
   return base;
 };
 
-function view(initial = sheet()) {
+function view(initial = sheet(), files: EventFile[] = []) {
   render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
-      <EventSheetView locale="es" initial={{ sheet: initial, files: [] }} />
+      <EventSheetView locale="es" initial={{ sheet: initial, files }} />
     </NextIntlClientProvider>,
   );
 }
@@ -59,6 +60,11 @@ async function type(el: HTMLElement, value: string) {
 const press = async (name: string) => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
 };
+
+const photo = (id: string, itemId: string | null = null): EventFile => ({
+  id, eventId: "ev_1", itemId, kind: "photo", token: id, mime: "image/jpeg", bytes: 1,
+  originalName: `${id}.jpg`, createdAt: "",
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -205,5 +211,32 @@ describe("EventSheetView", () => {
     expect(field("Monto de Renta de base")).toHaveValue("$15.00");
     await type(field("Monto de Renta de base"), "12,5");
     expect(calls(fetchMock)[1][2].charges[0].amountCents).toBe(1250);
+  });
+
+  it("shows each file with its piece or with the event", () => {
+    view(sheet(), [photo("arco"), photo("ramo", "ei_1")]);
+    const event = screen.getByRole("region", { name: "Floor plan y archivos del evento" });
+    expect(within(event).getByRole("img")).toHaveAccessibleName("arco.jpg");
+    expect(within(event).getByRole("button", { name: "Floor plan" })).toBeInTheDocument();
+    expect(within(event).getByRole("button", { name: "Fotos y videos" })).toBeInTheDocument();
+    const piece = screen.getByRole("article");
+    expect(within(piece).getByRole("img")).toHaveAccessibleName("ramo.jpg");
+    expect(within(piece).getByRole("button", { name: "Fotos y videos de Ramo de novia" })).toBeInTheDocument();
+  });
+
+  it("ignores a file list that arrives after a newer one", async () => {
+    vi.stubGlobal("confirm", () => true);
+    const lists: ((r: Response) => void)[] = [];
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === "DELETE"
+        ? Promise.resolve(new Response(JSON.stringify({ deleted: true })))
+        : new Promise<Response>((resolve) => lists.push(resolve)),
+    ));
+    view(sheet(), [photo("uno"), photo("dos")]);
+    await press("Borrar uno.jpg");
+    await press("Borrar dos.jpg");
+    await act(async () => { lists[1](new Response(JSON.stringify({ files: [] }))); });
+    await act(async () => { lists[0](new Response(JSON.stringify({ files: [photo("dos")] }))); });
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });

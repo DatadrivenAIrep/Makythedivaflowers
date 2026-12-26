@@ -2681,6 +2681,26 @@
     "col_qty": "Quantity per piece",
     "col_material": "Material",
     "col_total": "Total",
-    "col_breakdown": "By piece"
+    "col_breakdown": "By piece",
+    "files_title": "Floor plan and event files",
+    "files_floorplan": "Floor plan",
+    "files_media": "Photos and videos",
+    "files_media_of": "Photos and videos of {name}",
+    "uploading": "Uploading {name}",
+    "cancel_upload": "Cancel {name}",
+    "upload_error_cannot_decode": "This is a HEIC photo and this browser can't read it. Upload it from the iPhone or convert it to JPG.",
+    "upload_error_too_large": "The file is over the limit (photo 8 MB, video 100 MB, floor plan 20 MB).",
+    "upload_error_event_full": "This event has reached 1 GB of files.",
+    "upload_error_storage_full": "Event file storage is full. Delete files from old events.",
+    "upload_error_bad_type": "File type not supported.",
+    "upload_error_network": "The connection dropped and the file wasn't uploaded. Try again.",
+    "upload_error_generic": "Couldn't upload the file. Try again.",
+    "view_photo": "View {name}",
+    "close_photo": "Close photo",
+    "download_file": "Download {name}",
+    "download_video": "Download video",
+    "delete_file": "Delete {name}",
+    "confirm_delete_file": "Delete “{name}”? This can't be undone.",
+    "error_delete_file": "Couldn't delete the file. Try again."
   }
 }
