@@ -1,4 +1,5 @@
 "use client";
+import { whatsappHref } from "@/lib/format";
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
@@ -108,7 +109,7 @@ export default function OccasionsView({ locale, initial }: Props) {
                     <Phone size={14} weight="bold" />
                   </a>
                   <a
-                    href={`https://wa.me/${o.phone.replace(/\D/g, "")}`}
+                    href={whatsappHref(o.phone)}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={t("whatsapp")}

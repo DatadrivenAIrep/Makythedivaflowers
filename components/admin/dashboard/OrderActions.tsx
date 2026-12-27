@@ -1,4 +1,5 @@
 "use client";
+import { whatsappHref } from "@/lib/format";
 import { useState } from "react";
 import {
   WhatsappLogo, ArrowsClockwise, Check, CheckCircle, Package, Truck, XCircle, Storefront, Star, HandCoins, Buildings,
@@ -172,7 +173,7 @@ export default function OrderActions(p: Props) {
 
       {step === "collect" ? [collecting, delivering] : [delivering, collecting]}
       <div className="flex flex-wrap gap-2">
-        <AdminButton icon={WhatsappLogo} href={`https://wa.me/${order.contact.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{t("whatsapp")}</AdminButton>
+        <AdminButton icon={WhatsappLogo} href={whatsappHref(order.contact.phone)} target="_blank" rel="noreferrer">{t("whatsapp")}</AdminButton>
         {order.status === "delivered" && (
           <AdminButton icon={Star} disabled={busy} onClick={async () => { setReview(null); setReview(await p.onRequestReview()); }}>{t("request_review")}</AdminButton>
         )}

@@ -15,6 +15,9 @@ const VARIANT: Record<Variant, string> = {
 const BASE =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-[15px] leading-tight transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge";
 
+/** The button's look for a next/link, which moves around the panel without reloading it. */
+export const buttonClass = (variant: Variant, className = "") => `${BASE} ${VARIANT[variant]} ${className}`;
+
 type CommonProps = {
   variant?: Variant;
   icon?: Icon;
@@ -30,7 +33,7 @@ type AnchorProps = CommonProps &
 
 export default function AdminButton(props: ButtonProps | AnchorProps) {
   const { variant = "secondary", icon: IconCmp, children, className = "", ...rest } = props;
-  const cls = `${BASE} ${VARIANT[variant]} ${className}`;
+  const cls = buttonClass(variant, className);
   const inner = (
     <>
       {IconCmp && <IconCmp size={18} weight="bold" />}

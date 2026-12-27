@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CaretDown, CaretUp, Plus, UserCircle } from "@phosphor-icons/react/dist/ssr";
+import { buttonClass } from "@/components/admin/dashboard/AdminButton";
 import { intakeHrefFor } from "@/components/admin/customers/RecipientList";
 import { formatPhoneUS } from "@/lib/format";
 import { relativeTime } from "@/lib/relative-time";
@@ -112,34 +113,27 @@ export default function ConversationContext({ locale, phone }: { locale: string;
   return (
     <aside
       aria-label={t("ctx_label")}
-      className="max-h-[45%] shrink-0 overflow-y-auto border-b border-ink/10 bg-white xl:max-h-none xl:w-72 xl:border-b-0 xl:border-l"
+      className="max-h-[45%] shrink-0 overflow-y-auto border-b border-admin-line bg-white xl:max-h-none xl:w-[270px] xl:border-b-0 xl:border-l"
     >
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3 xl:flex-col xl:items-stretch">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 xl:flex-col xl:items-stretch xl:p-4">
         <div className="min-w-0 flex-1">
           {state === "loading" ? (
-            <div className="text-xs text-ink/40">{t("ctx_loading")}</div>
+            <div className="text-[13px] text-mute-600">{t("ctx_loading")}</div>
           ) : (
             <>
-              {title && <div className="truncate text-sm font-semibold text-ink">{title}</div>}
-              {subtitle && <div className="text-xs text-ink/60">{subtitle}</div>}
+              {title && <div className="truncate text-[15px] font-bold text-ink">{title}</div>}
+              {subtitle && <div className="text-[13px] text-mute-600">{subtitle}</div>}
             </>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <Link
-            href={newOrderHref}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-rouge px-3 text-sm font-medium text-bone transition-colors hover:bg-rouge/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge"
-          >
-            <Plus size={16} weight="bold" /> {t("ctx_new_order")}
+        <div className="flex items-center gap-2">
+          <Link href={newOrderHref} className={buttonClass("primary", "flex-1 whitespace-nowrap")}>
+            <Plus size={18} weight="bold" aria-hidden /> {t("ctx_new_order")}
           </Link>
           {hasDetails && (
-            <button
-              type="button"
-              onClick={() => setOpen((o) => !o)}
-              aria-expanded={open}
+            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
               aria-label={open ? t("ctx_hide_details") : t("ctx_show_details")}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-ink/20 text-ink hover:bg-ink/5 xl:hidden"
-            >
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-ink/15 text-ink hover:bg-mute-100/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge xl:hidden">
               {open ? <CaretUp size={16} weight="bold" /> : <CaretDown size={16} weight="bold" />}
             </button>
           )}
@@ -149,48 +143,38 @@ export default function ConversationContext({ locale, phone }: { locale: string;
       {hasDetails && (
         <div className={`${open ? "block" : "hidden"} space-y-3 px-4 pb-4 xl:block`}>
           {customer && (
-            <Link
-              href={`/${locale}/admin/customers/${encodeURIComponent(customer.id)}`}
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-rouge underline-offset-2 hover:underline"
-            >
-              <UserCircle size={18} weight="duotone" /> {t("ctx_view_profile")}
+            <Link href={`/${locale}/admin/customers/${encodeURIComponent(customer.id)}`}
+              className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-medium text-rouge underline-offset-2 hover:underline">
+              <UserCircle size={20} aria-hidden /> {t("ctx_view_profile")}
             </Link>
           )}
           {showReceivedInDetails && (
-            <div className="rounded-lg bg-mute-100 px-3 py-2 text-xs text-ink/70">{receivedNote}</div>
+            <div className="rounded-xl bg-admin-neutral px-3 py-2 text-[13px] text-admin-neutral-ink">{receivedNote}</div>
           )}
           {recipients.length > 0 && (
             <div>
-              <div className="mb-1.5 text-[11px] uppercase tracking-widest text-ink/50">{t("ctx_recipients")}</div>
-              <ul className="flex flex-col gap-1.5">
+              <h3 className="mb-2 text-[13px] text-mute-600">{t("ctx_recipients")}</h3>
+              <ul className="flex flex-col gap-2">
                 {visible.map((r) => {
                   const label = r.name || (r.phone ? formatPhoneUS(r.phone) : "—");
                   return (
                     <li key={r.phone || `name:${r.name}`}>
-                      <Link
-                        href={intakeHrefFor(locale, digits, r)}
-                        aria-label={t("ctx_new_order_for", { name: label })}
-                        title={t("ctx_new_order_for", { name: label })}
-                        className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-mute-200 bg-white px-3 py-1.5 text-sm text-ink transition hover:border-ink/40"
-                      >
+                      <Link href={intakeHrefFor(locale, digits, r)} aria-label={t("ctx_new_order_for", { name: label })} title={t("ctx_new_order_for", { name: label })}
+                        className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-admin-line bg-admin-soft px-3 py-2 text-[15px] text-ink transition-colors hover:border-ink/40">
                         <span className="min-w-0">
-                          <span className="block truncate font-medium">{label}</span>
-                          <span className="block truncate text-xs text-ink/50">
+                          <span className="block truncate font-bold">{label}</span>
+                          <span className="block truncate text-[13px] text-mute-600">
                             {[r.lastAddress?.city, `×${r.orderCount}`].filter(Boolean).join(" · ")}
                           </span>
                         </span>
-                        <Plus size={14} weight="bold" className="shrink-0 text-rouge" />
+                        <Plus size={16} weight="bold" aria-hidden className="shrink-0 text-rouge" />
                       </Link>
                     </li>
                   );
                 })}
               </ul>
               {!showAll && recipients.length > RECIPIENTS_SHOWN && (
-                <button
-                  type="button"
-                  onClick={() => setShowAll(true)}
-                  className="mt-1 min-h-11 text-sm text-rouge underline"
-                >
+                <button type="button" onClick={() => setShowAll(true)} className="mt-1 min-h-11 text-[15px] font-medium text-rouge hover:underline">
                   {t("ctx_show_more", { count: recipients.length - RECIPIENTS_SHOWN })}
                 </button>
               )}

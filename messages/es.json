@@ -2380,7 +2380,16 @@
     "ctx_new_number": "Número nuevo",
     "ctx_new_number_hint": "Aún no tiene pedidos con nosotros.",
     "ctx_show_details": "Ver detalles del cliente",
-    "ctx_hide_details": "Ocultar detalles del cliente"
+    "ctx_hide_details": "Ocultar detalles del cliente",
+    "load_error": "No se pudieron cargar los mensajes.",
+    "thread_error": "No se pudo cargar esta conversación.",
+    "retry": "Reintentar",
+    "no_match": "Nadie con ese nombre o teléfono.",
+    "back": "Volver a las conversaciones",
+    "conversation": "Conversación",
+    "dir_in": "Recibido:",
+    "dir_out": "Enviado:",
+    "photo": "Ver la foto"
   },
   "admin_promos": {
     "title": "Códigos promocionales",

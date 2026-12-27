@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, WhatsappLogo, Phone, X, PencilSimple } from "@phosphor-icons/react/dist/ssr";
 import { formatDate, localYmd } from "@/lib/format-datetime";
+import { whatsappHref } from "@/lib/format";
 import { isExemptionValid } from "@/lib/tax-exempt";
 import type { TaxExemption } from "@/types/tax-exempt";
 import TaxExemptFields from "@/components/admin/TaxExemptFields";
@@ -48,7 +49,6 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
   const [savingLocale, setSavingLocale] = useState(false);
 
   const { customer, metrics, tags, orders } = data;
-  const digits = customer.phone.replace(/\D/g, "");
 
   async function refresh() {
     try {
@@ -326,7 +326,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
             <Plus size={16} weight="bold" /> {t("new_order_cta")}
           </Link>
           <a
-            href={`https://wa.me/${digits}`}
+            href={whatsappHref(customer.phone)}
             target="_blank"
             rel="noreferrer"
             className="flex min-h-11 items-center gap-1 rounded-lg border border-ink/20 px-3 text-sm hover:bg-ink/5"

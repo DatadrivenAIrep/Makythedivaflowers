@@ -16,6 +16,7 @@ const REDESIGNED = [
     "FulfillmentBlock", "FuneralHomePicker", "CardMessageField", "ProductPicker", "CartLines",
     "CartTotals", "TaxExemptToggle", "PromoField", "PaymentBlock", "IntakeForm", "IntakeNotices", "SaveBar", "DraftsDrawer"].map((f) => `components/admin/intake/${f}.tsx`),
   "components/admin/accounts/AccountSearch.tsx",
+  ...readdirSync("components/admin/messages").map((f) => `components/admin/messages/${f}`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];
 
@@ -29,7 +30,6 @@ const ALLOWED: Record<string, number> = {
   "components/admin/tv/TvBoard.tsx": 1, // the shop TV, not part of the panel
   "components/admin/dashboard/DashboardShell.tsx": 1, // the page itself
   "components/admin/intake/IntakeForm.tsx": 1, // the page itself
-  "components/admin/messages/MessagesInbox.tsx": 1, // received bubble on white
   "components/admin/campaigns/CampaignsPage.tsx": 1, // message bubble in the preview
 };
 

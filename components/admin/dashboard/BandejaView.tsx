@@ -1,4 +1,5 @@
 "use client";
+import { whatsappHref } from "@/lib/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellSlash, CheckCircle } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
@@ -103,8 +104,7 @@ export default function BandejaView({ locale }: { locale: string }) {
       case "open": setDrawerOrderId(orderId); return;
       case "whatsapp": {
         const order = queue.find((q) => q.orderId === orderId)?.order as Order | undefined;
-        const phone = order?.contact.phone.replace(/\D/g, "") ?? "";
-        window.open(`https://wa.me/${phone}`, "_blank"); return;
+        window.open(whatsappHref(order?.contact.phone ?? ""), "_blank"); return;
       }
       case "call": {
         const order = queue.find((q) => q.orderId === orderId)?.order as Order | undefined;

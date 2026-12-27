@@ -1,4 +1,5 @@
 "use client";
+import { whatsappHref } from "@/lib/format";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Phone, WhatsappLogo, EnvelopeSimple, X } from "@phosphor-icons/react/dist/ssr";
@@ -23,7 +24,6 @@ export default function InquiryDrawer({ detail, locale, onClose, onChanged, even
   const [followUp, setFollowUp] = useState(inquiry.followUpDate ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const digits = inquiry.contactPhone.replace(/\D/g, "");
 
   async function patch(body: unknown) {
     setBusy(true);
@@ -58,7 +58,7 @@ export default function InquiryDrawer({ detail, locale, onClose, onChanged, even
         <section className="mb-3 rounded border border-ink/10 p-3 text-sm">
           <div className="flex flex-wrap gap-2">
             <a href={`tel:${inquiry.contactPhone}`} className="flex items-center gap-1 underline"><Phone size={14} /> {t("call")}</a>
-            <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 underline"><WhatsappLogo size={14} /> {t("whatsapp")}</a>
+            <a href={whatsappHref(inquiry.contactPhone)} target="_blank" rel="noreferrer" className="flex items-center gap-1 underline"><WhatsappLogo size={14} /> {t("whatsapp")}</a>
             <a href={`mailto:${inquiry.contactEmail}`} className="flex items-center gap-1 underline"><EnvelopeSimple size={14} /> {t("email")}</a>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-1 text-ink/70">
