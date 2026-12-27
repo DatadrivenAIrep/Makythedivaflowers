@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle, ArrowCounterClockwise, X } from "@phosphor-icons/react/dist/ssr";
+import { Camera, CheckCircle, ArrowCounterClockwise } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
+import Modal from "@/components/admin/ui/Modal";
 import AdminButton from "./AdminButton";
 import { prepareDeliveryPhoto } from "@/lib/client/prepare-delivery-photo";
 import type { Order } from "@/types/order";
@@ -129,62 +130,57 @@ export default function DeliverSheet({ order, onDelivered, onClose, prepare = pr
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center" role="dialog" aria-modal="true" aria-label={t("title")}>
-      <div className="w-full max-w-md rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl">
-        <div className="mb-3 flex items-start gap-2">
-          <div className="flex-1">
-            <h2 className="text-base font-semibold">
-              {t("title")}{order.orderNumber != null ? ` #${order.orderNumber}` : ""}
-            </h2>
-            {f && <p className="text-sm text-ink/70">{f.recipient.name} · {f.address.street1}</p>}
-          </div>
-          <button type="button" aria-label={t("cancel")} onClick={close} disabled={busy} className="p-1 text-ink/60"><X size={20} /></button>
-        </div>
+    <Modal
+      title={`${t("title")}${order.orderNumber != null ? ` #${order.orderNumber}` : ""}`}
+      closeLabel={t("cancel")}
+      onClose={close}
+      dismissible={!busy}
+    >
+      {f && <p className="mb-3 text-sm text-ink/70">{f.recipient.name} · {f.address.street1}</p>}
 
-        <input
-          ref={inputRef}
-          data-testid="deliver-photo-input"
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }}
-        />
+      <input
+        ref={inputRef}
+        data-testid="deliver-photo-input"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }}
+      />
 
-        {previewUrl && phase.kind !== "choose" && (
-          // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-          <img src={previewUrl} alt="" className="mb-3 max-h-72 w-full rounded-lg bg-ink/5 object-contain" />
+      {previewUrl && phase.kind !== "choose" && (
+        // eslint-disable-next-line @next/next/no-img-element -- local blob preview
+        <img src={previewUrl} alt="" className="mb-3 max-h-72 w-full rounded-lg bg-ink/5 object-contain" />
+      )}
+
+      {phase.kind === "uploading" && <p className="mb-3 text-sm text-ink/70">{t("uploading")}</p>}
+      {phase.kind === "delivering" && <p className="mb-3 text-sm text-ink/70">{t("delivering")}</p>}
+      {phase.kind === "error" && <p className="mb-3 text-sm text-error">{t(phase.message)}</p>}
+
+      <div className="flex flex-col gap-2">
+        {phase.kind === "choose" && (
+          <>
+            <AdminButton variant="primary" icon={Camera} className="w-full" onClick={() => inputRef.current?.click()}>{t("take_photo")}</AdminButton>
+            <p className="text-center text-xs text-ink/50">{t("photo_hint")}</p>
+            <AdminButton variant="secondary" className="w-full" onClick={() => void deliverWithoutPhoto()}>{t("without_photo")}</AdminButton>
+            <AdminButton variant="secondary" className="w-full" onClick={close}>{t("cancel")}</AdminButton>
+          </>
         )}
-
-        {phase.kind === "uploading" && <p className="mb-3 text-sm text-ink/70">{t("uploading")}</p>}
-        {phase.kind === "delivering" && <p className="mb-3 text-sm text-ink/70">{t("delivering")}</p>}
-        {phase.kind === "error" && <p className="mb-3 text-sm text-error">{t(phase.message)}</p>}
-
-        <div className="flex flex-col gap-2">
-          {phase.kind === "choose" && (
-            <>
-              <AdminButton variant="primary" icon={Camera} className="w-full" onClick={() => inputRef.current?.click()}>{t("take_photo")}</AdminButton>
-              <p className="text-center text-xs text-ink/50">{t("photo_hint")}</p>
-              <AdminButton variant="secondary" className="w-full" onClick={() => void deliverWithoutPhoto()}>{t("without_photo")}</AdminButton>
-              <AdminButton variant="secondary" className="w-full" onClick={close}>{t("cancel")}</AdminButton>
-            </>
-          )}
-          {phase.kind === "preview" && (
-            <>
-              <AdminButton variant="primary" icon={CheckCircle} className="w-full" onClick={() => void confirmWithPhoto()}>{t("confirm")}</AdminButton>
-              <AdminButton variant="secondary" icon={ArrowCounterClockwise} className="w-full" onClick={() => inputRef.current?.click()}>{t("retake")}</AdminButton>
-            </>
-          )}
-          {phase.kind === "error" && (
-            <>
-              <AdminButton variant="primary" className="w-full" onClick={retry}>
-                {phase.message === "decode_failed" ? t("retake") : t("retry")}
-              </AdminButton>
-              <AdminButton variant="secondary" className="w-full" onClick={() => void deliverWithoutPhoto()}>{t("without_photo")}</AdminButton>
-            </>
-          )}
-        </div>
+        {phase.kind === "preview" && (
+          <>
+            <AdminButton variant="primary" icon={CheckCircle} className="w-full" onClick={() => void confirmWithPhoto()}>{t("confirm")}</AdminButton>
+            <AdminButton variant="secondary" icon={ArrowCounterClockwise} className="w-full" onClick={() => inputRef.current?.click()}>{t("retake")}</AdminButton>
+          </>
+        )}
+        {phase.kind === "error" && (
+          <>
+            <AdminButton variant="primary" className="w-full" onClick={retry}>
+              {phase.message === "decode_failed" ? t("retake") : t("retry")}
+            </AdminButton>
+            <AdminButton variant="secondary" className="w-full" onClick={() => void deliverWithoutPhoto()}>{t("without_photo")}</AdminButton>
+          </>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

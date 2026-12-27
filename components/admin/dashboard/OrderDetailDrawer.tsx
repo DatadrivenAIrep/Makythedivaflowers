@@ -1,16 +1,17 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   WhatsappLogo, ArrowsClockwise, Check, CheckCircle,
-  Package, Truck, XCircle, X, Pencil, Eye, Printer, FileText, Storefront, Star, HandCoins, Buildings, PaperPlaneTilt,
+  Package, Truck, XCircle, Pencil, Eye, Printer, FileText, Storefront, Star, HandCoins, Buildings, PaperPlaneTilt,
 } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations, useLocale } from "next-intl";
 import { FLOWERS } from "@/lib/date-preference-options";
 import { formatDateTime } from "@/lib/format-datetime";
 import { formatClock } from "@/lib/format";
 import { resolveLine } from "./product-lookup";
+import SidePanel from "@/components/admin/ui/SidePanel";
 import AdminButton from "./AdminButton";
 import OrderEditForm from "./OrderEditForm";
 import OrderHistoryList from "./OrderHistoryList";
@@ -86,9 +87,6 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
   const [accountErr, setAccountErr] = useState<string | null>(null);
   const [delivering, setDelivering] = useState(false);
   const [invoiceSendOpen, setInvoiceSendOpen] = useState(false);
-  // Mirrors `delivering` for the document-level Escape handler (which must not close the drawer under the sheet).
-  const deliveringRef = useRef(false);
-  useEffect(() => { deliveringRef.current = delivering; }, [delivering]);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,9 +98,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
         void fetch(`/api/admin/orders/${orderId}/ack`, { method: "POST" });
       }
     })();
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape" && !deliveringRef.current) onClose(); }
-    document.addEventListener("keydown", onKey);
-    return () => { cancelled = true; document.removeEventListener("keydown", onKey); };
+    return () => { cancelled = true; };
   }, [orderId, onClose]);
 
   async function reload() {
@@ -208,11 +204,9 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
 
   if (!data) {
     return (
-      <div className="fixed inset-0 z-20 flex" onClick={onClose}>
-        <div className="ml-auto h-full w-full max-w-xl animate-pulse bg-white p-4 shadow-xl text-sm text-ink/40">
-          {t("loading")}
-        </div>
-      </div>
+      <SidePanel size="xl" title={t("loading")} closeLabel={t("close")} onClose={onClose}>
+        <div aria-hidden className="h-24 animate-pulse rounded-admin-card bg-admin-soft" />
+      </SidePanel>
     );
   }
 
@@ -232,13 +226,13 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
     .join(", ");
 
   return (
-    <div className="fixed inset-0 z-20 flex" onClick={onClose}>
-      <div className="ml-auto h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <header className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{f.recipient.name} · #{order.id.slice(-6)}</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            {!editing && (
-              <>
+    <SidePanel
+      size="xl"
+      title={`${f.recipient.name} · #${order.id.slice(-6)}`}
+      closeLabel={t("close")}
+      onClose={onClose}
+      headerExtra={!editing && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
                 <AdminButton variant="secondary" icon={Pencil} disabled={busy} onClick={() => setEditing(true)}>{t("edit")}</AdminButton>
                 <AdminButton variant="secondary" icon={Eye} href={`/api/admin/orders/${order.id}/sheet`} target="_blank" rel="noreferrer">{t("preview")}</AdminButton>
                 <AdminButton variant="secondary" icon={FileText} href={`/api/admin/orders/${order.id}/invoice`} target="_blank" rel="noreferrer">{t("invoice")}</AdminButton>
@@ -246,11 +240,138 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
                   onClick={() => setInvoiceSendOpen((v) => !v)}>{t("invoice_send")}</AdminButton>
                 <AdminButton variant="secondary" icon={Printer} disabled={busy} onClick={reprint}>{t("reprint")}</AdminButton>
                 <AdminButton variant="secondary" icon={ArrowsClockwise} href={`/${locale}/admin/intake?repeat=${encodeURIComponent(order.id)}`}>{t("repeat_order")}</AdminButton>
+          </div>
+      )}
+      footer={!editing && (<>
+          <div className="flex flex-wrap gap-2">
+            {order.paymentStatus === "pending" && order.status !== "canceled" && !depositOpen && !onAccount && (
+              <AdminButton variant="secondary" icon={HandCoins} disabled={busy}
+                onClick={() => { setDepositErr(null); setDepositOpen(true); }}>{t("record_deposit")}</AdminButton>
+            )}
+            {order.paymentStatus !== "paid" && !onAccount && (
+              <>
+                <AdminButton variant="secondary" icon={ArrowsClockwise} disabled={busy}
+                  onClick={() => call("POST", `/api/admin/orders/${order.id}/resend`, { kind: "payment_link" })}>{t("resend_link")}</AdminButton>
+                <AdminButton variant="primary" icon={Check} disabled={busy}
+                  onClick={() => call("PATCH", `/api/admin/orders/${order.id}/payment`, { method: "cash" })}>{t("cash")}</AdminButton>
+                <AdminButton variant="primary" icon={Check} disabled={busy}
+                  onClick={() => call("PATCH", `/api/admin/orders/${order.id}/payment`, { method: "zelle" })}>{t("zelle")}</AdminButton>
               </>
             )}
-            <AdminButton variant="secondary" icon={X} onClick={onClose} aria-label={t("close")}>{t("close")}</AdminButton>
+            {order.paymentStatus === "pending" && order.status !== "canceled" && !onAccount && !accountPickOpen && (
+              <AdminButton variant="secondary" icon={Buildings} disabled={busy} onClick={() => { setAccountErr(null); setAccountPickOpen(true); }}>{t("move_to_account")}</AdminButton>
+            )}
+            {onAccount && order.paymentStatus === "pending" && order.status !== "canceled" && data.houseAccount && !data.houseAccount.billed && (
+              <AdminButton variant="secondary" icon={Buildings} disabled={busy} onClick={() => accountCall({ removeFromAccount: true })}>{t("remove_from_account")}</AdminButton>
+            )}
+            {order.status !== "delivered" && order.status !== "canceled" && (
+              <>
+                {order.status === "pending" && (
+                  <AdminButton variant="secondary" icon={Package} disabled={busy}
+                    onClick={() => call("PATCH", `/api/admin/orders/${order.id}/fulfillment`, { status: "preparing" })}>{t("prepare")}</AdminButton>
+                )}
+                {order.status !== "out-for-delivery" && (
+                  <AdminButton variant="secondary" icon={order.fulfillment.method === "pickup" ? Storefront : Truck} disabled={busy}
+                    onClick={() => call("PATCH", `/api/admin/orders/${order.id}/fulfillment`, { status: "out-for-delivery" })}>{order.fulfillment.method === "pickup" ? t("ready_for_pickup") : t("out_for_delivery")}</AdminButton>
+                )}
+                <AdminButton variant="primary" icon={CheckCircle} disabled={busy}
+                  onClick={() => order.fulfillment.method === "delivery"
+                    ? setDelivering(true)
+                    : call("PATCH", `/api/admin/orders/${order.id}/fulfillment`, { status: "delivered" })}>{order.fulfillment.method === "pickup" ? t("picked_up") : t("delivered")}</AdminButton>
+              </>
+            )}
+            <AdminButton variant="secondary" icon={WhatsappLogo}
+              href={`https://wa.me/${order.contact.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{t("whatsapp")}</AdminButton>
+            {order.status === "delivered" && (
+              <AdminButton variant="secondary" icon={Star} disabled={busy} onClick={requestReview}>{t("request_review")}</AdminButton>
+            )}
+            {order.status !== "delivered" && order.status !== "canceled" && !cancelOpen && (
+              <AdminButton variant="danger" icon={XCircle} disabled={busy}
+                className="ml-auto" onClick={() => setCancelOpen(true)}>{t("cancel_order")}</AdminButton>
+            )}
           </div>
-        </header>
+          {reviewMsg && (
+            <p className={`mt-2 text-xs ${reviewMsg.ok ? "text-success" : "text-error"}`}>{reviewMsg.text}</p>
+          )}
+          {depositOpen && (
+            <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-3 text-xs">
+              <div className="mb-2 font-semibold text-amber-900">
+                {t("record_deposit")} · {t("balance_due")} {money(balance)}
+              </div>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <div className="relative w-28">
+                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-ink/50">$</span>
+                  <input
+                    autoFocus
+                    inputMode="decimal"
+                    value={depositText}
+                    placeholder="0.00"
+                    aria-label={t("deposit_amount")}
+                    onChange={(e) => setDepositText(e.target.value.replace(/[^0-9.]/g, ""))}
+                    onKeyDown={(e) => { if (e.key === "Enter") void saveDeposit(); }}
+                    className="w-full rounded border border-amber-200 bg-white py-1 pl-5 pr-2 text-sm tabular-nums"
+                  />
+                </div>
+                {DEPOSIT_METHODS.map((m) => (
+                  <button key={m} type="button" aria-pressed={depositMethod === m}
+                    onClick={() => setDepositMethod(m)}
+                    className={`rounded-full border px-2.5 py-1 ${depositMethod === m ? "border-ink bg-ink text-bone" : "border-amber-300 bg-white text-ink/70 hover:border-ink"}`}>
+                    {t(DEPOSIT_METHOD_LABEL[m])}
+                  </button>
+                ))}
+              </div>
+              {depositErr && <p className="mb-2 text-error">{depositErr}</p>}
+              <div className="flex gap-2">
+                <AdminButton variant="primary" icon={Check}
+                  disabled={busy || !(parseFloat(depositText) > 0)} onClick={saveDeposit}>{t("save_deposit")}</AdminButton>
+                <AdminButton variant="secondary" disabled={busy} onClick={() => setDepositOpen(false)}>{t("back")}</AdminButton>
+              </div>
+            </div>
+          )}
+          {accountErr && <p className="mt-2 text-xs text-error">{accountErr}</p>}
+          {accountPickOpen && (
+            <div className="mt-2 rounded border border-sky-300 bg-sky-50 p-3 text-xs">
+              <div className="mb-2 font-semibold text-sky-900">{t("account_pick")} · {t("balance_due")} {money(balance)}</div>
+              <AccountSearch autoFocus value={null} onSelect={async (a) => {
+                if (!a) return;
+                if (await accountCall({ moveToAccount: { accountId: a.id } })) setAccountPickOpen(false);
+              }} />
+              <div className="mt-2"><AdminButton variant="secondary" disabled={busy} onClick={() => setAccountPickOpen(false)}>{t("back")}</AdminButton></div>
+            </div>
+          )}
+          {cancelOpen && (
+            <div className="mt-2 rounded border border-red-300 bg-red-50 p-3 text-xs">
+              <div className="mb-2 font-semibold text-red-700">{t("cancel_this_order")}</div>
+              <input
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder={t("cancel_reason_placeholder")}
+                className="mb-2 w-full rounded border border-red-200 bg-white px-2 py-1"
+              />
+              {order.paymentStatus === "paid" && (
+                <label className="mb-2 flex items-center gap-2 text-red-700">
+                  <input type="checkbox" checked={refundChecked} onChange={(e) => setRefundChecked(e.target.checked)} />
+                  {t("mark_refunded")}
+                </label>
+              )}
+              <div className="flex gap-2">
+                <AdminButton
+                  variant="dangerSolid"
+                  disabled={busy}
+                  onClick={async () => {
+                    await call("PATCH", `/api/admin/orders/${order.id}/cancel`, {
+                      refund: order.paymentStatus === "paid" ? refundChecked : false,
+                      reason: cancelReason.trim() || undefined,
+                    });
+                    setCancelOpen(false); setCancelReason(""); setRefundChecked(false);
+                  }}
+                >{t("confirm_cancel")}</AdminButton>
+                <AdminButton variant="secondary" disabled={busy} onClick={() => setCancelOpen(false)}>{t("back")}</AdminButton>
+              </div>
+            </div>
+          )}
+      </>)}
+    >
 
         {!editing && invoiceSendOpen && (
           <InvoiceSendPanel
@@ -506,135 +627,6 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           <OrderHistoryList history={data.history ?? []} />
         </section>
 
-        <footer className="sticky bottom-0 -mx-4 -mb-4 border-t border-ink/10 bg-white p-3">
-          <div className="flex flex-wrap gap-2">
-            {order.paymentStatus === "pending" && order.status !== "canceled" && !depositOpen && !onAccount && (
-              <AdminButton variant="secondary" icon={HandCoins} disabled={busy}
-                onClick={() => { setDepositErr(null); setDepositOpen(true); }}>{t("record_deposit")}</AdminButton>
-            )}
-            {order.paymentStatus !== "paid" && !onAccount && (
-              <>
-                <AdminButton variant="secondary" icon={ArrowsClockwise} disabled={busy}
-                  onClick={() => call("POST", `/api/admin/orders/${order.id}/resend`, { kind: "payment_link" })}>{t("resend_link")}</AdminButton>
-                <AdminButton variant="primary" icon={Check} disabled={busy}
-                  onClick={() => call("PATCH", `/api/admin/orders/${order.id}/payment`, { method: "cash" })}>{t("cash")}</AdminButton>
-                <AdminButton variant="primary" icon={Check} disabled={busy}
-                  onClick={() => call("PATCH", `/api/admin/orders/${order.id}/payment`, { method: "zelle" })}>{t("zelle")}</AdminButton>
-              </>
-            )}
-            {order.paymentStatus === "pending" && order.status !== "canceled" && !onAccount && !accountPickOpen && (
-              <AdminButton variant="secondary" icon={Buildings} disabled={busy} onClick={() => { setAccountErr(null); setAccountPickOpen(true); }}>{t("move_to_account")}</AdminButton>
-            )}
-            {onAccount && order.paymentStatus === "pending" && order.status !== "canceled" && data.houseAccount && !data.houseAccount.billed && (
-              <AdminButton variant="secondary" icon={Buildings} disabled={busy} onClick={() => accountCall({ removeFromAccount: true })}>{t("remove_from_account")}</AdminButton>
-            )}
-            {order.status !== "delivered" && order.status !== "canceled" && (
-              <>
-                {order.status === "pending" && (
-                  <AdminButton variant="secondary" icon={Package} disabled={busy}
-                    onClick={() => call("PATCH", `/api/admin/orders/${order.id}/fulfillment`, { status: "preparing" })}>{t("prepare")}</AdminButton>
-                )}
-                {order.status !== "out-for-delivery" && (
-                  <AdminButton variant="secondary" icon={order.fulfillment.method === "pickup" ? Storefront : Truck} disabled={busy}
-                    onClick={() => call("PATCH", `/api/admin/orders/${order.id}/fulfillment`, { status: "out-for-delivery" })}>{order.fulfillment.method === "pickup" ? t("ready_for_pickup") : t("out_for_delivery")}</AdminButton>
-                )}
-                <AdminButton variant="primary" icon={CheckCircle} disabled={busy}
-                  onClick={() => order.fulfillment.method === "delivery"
-                    ? setDelivering(true)
-                    : call("PATCH", `/api/admin/orders/${order.id}/fulfillment`, { status: "delivered" })}>{order.fulfillment.method === "pickup" ? t("picked_up") : t("delivered")}</AdminButton>
-              </>
-            )}
-            <AdminButton variant="secondary" icon={WhatsappLogo}
-              href={`https://wa.me/${order.contact.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{t("whatsapp")}</AdminButton>
-            {order.status === "delivered" && (
-              <AdminButton variant="secondary" icon={Star} disabled={busy} onClick={requestReview}>{t("request_review")}</AdminButton>
-            )}
-            {order.status !== "delivered" && order.status !== "canceled" && !cancelOpen && (
-              <AdminButton variant="danger" icon={XCircle} disabled={busy}
-                className="ml-auto" onClick={() => setCancelOpen(true)}>{t("cancel_order")}</AdminButton>
-            )}
-          </div>
-          {reviewMsg && (
-            <p className={`mt-2 text-xs ${reviewMsg.ok ? "text-success" : "text-error"}`}>{reviewMsg.text}</p>
-          )}
-          {depositOpen && (
-            <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-3 text-xs">
-              <div className="mb-2 font-semibold text-amber-900">
-                {t("record_deposit")} · {t("balance_due")} {money(balance)}
-              </div>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <div className="relative w-28">
-                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-ink/50">$</span>
-                  <input
-                    autoFocus
-                    inputMode="decimal"
-                    value={depositText}
-                    placeholder="0.00"
-                    aria-label={t("deposit_amount")}
-                    onChange={(e) => setDepositText(e.target.value.replace(/[^0-9.]/g, ""))}
-                    onKeyDown={(e) => { if (e.key === "Enter") void saveDeposit(); }}
-                    className="w-full rounded border border-amber-200 bg-white py-1 pl-5 pr-2 text-sm tabular-nums"
-                  />
-                </div>
-                {DEPOSIT_METHODS.map((m) => (
-                  <button key={m} type="button" aria-pressed={depositMethod === m}
-                    onClick={() => setDepositMethod(m)}
-                    className={`rounded-full border px-2.5 py-1 ${depositMethod === m ? "border-ink bg-ink text-bone" : "border-amber-300 bg-white text-ink/70 hover:border-ink"}`}>
-                    {t(DEPOSIT_METHOD_LABEL[m])}
-                  </button>
-                ))}
-              </div>
-              {depositErr && <p className="mb-2 text-error">{depositErr}</p>}
-              <div className="flex gap-2">
-                <AdminButton variant="primary" icon={Check}
-                  disabled={busy || !(parseFloat(depositText) > 0)} onClick={saveDeposit}>{t("save_deposit")}</AdminButton>
-                <AdminButton variant="secondary" disabled={busy} onClick={() => setDepositOpen(false)}>{t("back")}</AdminButton>
-              </div>
-            </div>
-          )}
-          {accountErr && <p className="mt-2 text-xs text-error">{accountErr}</p>}
-          {accountPickOpen && (
-            <div className="mt-2 rounded border border-sky-300 bg-sky-50 p-3 text-xs">
-              <div className="mb-2 font-semibold text-sky-900">{t("account_pick")} · {t("balance_due")} {money(balance)}</div>
-              <AccountSearch autoFocus value={null} onSelect={async (a) => {
-                if (!a) return;
-                if (await accountCall({ moveToAccount: { accountId: a.id } })) setAccountPickOpen(false);
-              }} />
-              <div className="mt-2"><AdminButton variant="secondary" disabled={busy} onClick={() => setAccountPickOpen(false)}>{t("back")}</AdminButton></div>
-            </div>
-          )}
-          {cancelOpen && (
-            <div className="mt-2 rounded border border-red-300 bg-red-50 p-3 text-xs">
-              <div className="mb-2 font-semibold text-red-700">{t("cancel_this_order")}</div>
-              <input
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder={t("cancel_reason_placeholder")}
-                className="mb-2 w-full rounded border border-red-200 bg-white px-2 py-1"
-              />
-              {order.paymentStatus === "paid" && (
-                <label className="mb-2 flex items-center gap-2 text-red-700">
-                  <input type="checkbox" checked={refundChecked} onChange={(e) => setRefundChecked(e.target.checked)} />
-                  {t("mark_refunded")}
-                </label>
-              )}
-              <div className="flex gap-2">
-                <AdminButton
-                  variant="dangerSolid"
-                  disabled={busy}
-                  onClick={async () => {
-                    await call("PATCH", `/api/admin/orders/${order.id}/cancel`, {
-                      refund: order.paymentStatus === "paid" ? refundChecked : false,
-                      reason: cancelReason.trim() || undefined,
-                    });
-                    setCancelOpen(false); setCancelReason(""); setRefundChecked(false);
-                  }}
-                >{t("confirm_cancel")}</AdminButton>
-                <AdminButton variant="secondary" disabled={busy} onClick={() => setCancelOpen(false)}>{t("back")}</AdminButton>
-              </div>
-            </div>
-          )}
-        </footer>
         {delivering && (
           <DeliverSheet
             order={order}
@@ -643,7 +635,6 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           />
         )}
         </>)}
-      </div>
-    </div>
+    </SidePanel>
   );
 }
