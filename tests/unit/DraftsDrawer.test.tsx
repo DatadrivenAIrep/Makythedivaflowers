@@ -118,4 +118,26 @@ describe("DraftsDrawer", () => {
     // row must still be present because the DELETE failed
     expect(screen.getByText("Ana")).toBeDefined();
   });
+
+  it("drafts that fail to load are not «no drafts»", async () => {
+    mockFetchSequence().mockRejectedValueOnce(new TypeError("offline"));
+    render(<DraftsDrawer locale="es" onResume={() => {}} onClose={() => {}} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("drafts_load_error");
+    expect(screen.queryByText("drafts_empty")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    expect(await screen.findByText("Ana")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each(["draft_resume", "draft_delete"])("when %s fails it says so and the row stays", async (action) => {
+    const fetchMock = mockFetchSequence();
+    const onResume = vi.fn();
+    render(<DraftsDrawer locale="es" onResume={onResume} onClose={() => {}} />);
+    await screen.findByText("Ana");
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("draft_action_error");
+    expect(screen.getByText("Ana")).toBeInTheDocument();
+    expect(onResume).not.toHaveBeenCalled();
+  });
 });

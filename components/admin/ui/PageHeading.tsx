@@ -1,6 +1,6 @@
 type Props = {
   title: string;
-  eyebrow?: string;
+  eyebrow?: React.ReactNode;
   description?: string;
   actions?: React.ReactNode;
   /** Actions that need their own line on narrow screens. */

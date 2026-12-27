@@ -42,8 +42,8 @@ describe("IntakeForm reset", () => {
     expect((screen.getByPlaceholderText("card_message_placeholder") as HTMLTextAreaElement).value).toBe("");
 
     // channel reset to walk-in
-    expect(screen.getByRole("button", { name: "channel_walk_in" }).className).toContain("bg-ink");
-    expect(screen.getByRole("button", { name: "channel_phone" }).className).not.toContain("bg-ink");
+    expect(screen.getByRole("button", { name: "channel_walk_in" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "channel_phone" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("clears fulfillment after a successful create", async () => {
@@ -60,7 +60,7 @@ describe("IntakeForm reset", () => {
     fireEvent.change(screen.getByLabelText("products_custom_price_placeholder"), { target: { value: "50" } });
     fireEvent.click(screen.getByRole("button", { name: "products_custom_add" }));
 
-    const save = screen.getByRole("button", { name: "action_save" }) as HTMLButtonElement;
+    const save = screen.getByRole("button", { name: /^action_save(?!_draft)/ }) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
 

@@ -1265,7 +1265,22 @@
     "tv_low_res": "Low-resolution photo"
   },
   "admin_intake": {
-    "page_subtitle": "Diva Flowers · iPad intake",
+    "channel_group": "How it came in",
+    "action_save_plus_delivery": "{action} · {amount} + delivery",
+    "drafts_load_error": "Drafts could not be loaded.",
+    "draft_action_error": "That didn't work. Try again.",
+    "retry": "Try again",
+    "save_error": {
+      "fields": "Check these: {fields}.",
+      "offline": "There was no answer and we can't tell if the order was saved. Check the Inbox before saving it again.",
+      "account_invalid": "That account is no longer active. Pick another.",
+      "account_gift_card": "An order on account can't use a gift card.",
+      "promo_invalid": "The promo code no longer works for this order. Remove it or use another.",
+      "gift_card_invalid": "That gift card can't be used here. Check the code.",
+      "deposit_exceeds_total": "The deposit must be less than the total.",
+      "tax_exempt_cert_required": "Enter the certificate number.",
+      "unknown": "The order could not be saved. Try again."
+    },
     "title_new": "New order",
     "channel_walk_in": "Walk-in",
     "channel_phone": "Phone",

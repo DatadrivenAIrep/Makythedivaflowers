@@ -1,10 +1,17 @@
 "use client";
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import type { Product } from "@/types/product";
 import type { CartLine, OrderTotals } from "@/types/order";
 import type { KnownRecipient } from "@/lib/recipient-history";
+import { Files } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Card from "@/components/admin/ui/Card";
+import Choices from "@/components/admin/ui/Choices";
 import Field from "@/components/admin/ui/Field";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
+import { money } from "@/components/admin/ui/money";
 import CustomerBlock, { type CustomerSnapshot } from "./CustomerBlock";
 import FulfillmentBlock, { type FulfillmentState } from "./FulfillmentBlock";
 import ProductPicker from "./ProductPicker";
@@ -15,13 +22,16 @@ import PaymentBlock, { type PaymentState } from "./PaymentBlock";
 import TaxExemptToggle from "./TaxExemptToggle";
 import { canRememberDate, toOrderFulfillment } from "./FulfillmentBlock";
 import DraftsDrawer from "./DraftsDrawer";
+import IntakeNotices, { type SavedOrder } from "./IntakeNotices";
+import SaveBar from "./SaveBar";
+import { saveError } from "./save-errors";
 import type { DraftPayload } from "@/types/draft";
 import type { DefaultExemption, TaxExemptRequest } from "@/types/tax-exempt";
 import { isRequestExempt } from "@/lib/tax-exempt";
 import { cartSubtotalCents } from "@/lib/cart-helpers";
 import { computeDeliveryCentsForAddress, resolveOrderTotals } from "@/lib/totals";
 import { useRouter, useSearchParams } from "next/navigation";
-import { formatDate, formatDateTime } from "@/lib/format-datetime";
+import { formatDateTime } from "@/lib/format-datetime";
 import type { RepeatedOrder } from "@/lib/repeat-order";
 import {
   makeInitialFulfillment,
@@ -32,14 +42,8 @@ import {
   type Channel,
 } from "./intake-initial-state";
 
-function SectionCard({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className="rounded-xl border border-mute-200 bg-white p-5 mb-4">
-      {title && <h2 className="font-display text-lg text-ink mb-4">{title}</h2>}
-      {children}
-    </section>
-  );
-}
+/** Keyboard focus must not land behind the save bar: it scrolls that much further. */
+const CLEAR_OF_BAR = "[&_:is(input,textarea,button)]:scroll-mb-40 [&_:is(input,textarea,button)]:scroll-mt-20";
 
 export default function IntakeForm({
   products,
@@ -80,13 +84,7 @@ export default function IntakeForm({
   const prefillPhone = searchParams.get("phone");
   const prefillRecipientPhone = searchParams.get("rphone");
   const prefillRecipientName = searchParams.get("rname");
-  const [banner, setBanner] = useState<{
-    orderId: string;
-    channel?: string;
-    phone?: string;
-    status?: string;
-    reason?: string;
-  } | null>(null);
+  const [banner, setBanner] = useState<SavedOrder | null>(null);
 
   useEffect(() => {
     if (!okOrderId) {
@@ -272,6 +270,7 @@ export default function IntakeForm({
     setGiftCardCode(init.giftCardCode);
     setPayment(init.payment);
     setPaymentKey((k) => k + 1);
+    setError(null);
     setDraftId(null);
     draftGenRef.current++;
     setDraftSaveState("idle");
@@ -349,6 +348,7 @@ export default function IntakeForm({
   function onResumeDraft(payload: DraftPayload, id: string) {
     draftGenRef.current++;
     setRepeatInfo(null);
+    setError(null);
     setDraftSaveState("idle");
     setChannel(payload.channel ?? "walk-in");
     setCustomer(payload.customer ?? { ...INITIAL_CUSTOMER });
@@ -407,8 +407,13 @@ export default function IntakeForm({
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(JSON.stringify(data.errors ?? data.error ?? "unknown"));
+        // Past 500 nobody can tell how far the server got.
+        if (res.status >= 500) throw new Error(String(res.status));
+        const why = saveError(await res.json().catch(() => null), body);
+        setError("code" in why
+          ? t(`save_error.${why.code}`)
+          // «Email (opcional)» is the field's name; in the message its aside is noise.
+          : t("save_error.fields", { fields: why.fields.map((f) => t(f).replace(/\s*\(.*\)$/, "")).join(", ") }));
         return;
       }
       const { orderId } = await res.json();
@@ -417,6 +422,8 @@ export default function IntakeForm({
         fetch(`/api/admin/orders/drafts/${encodeURIComponent(draftId)}`, { method: "DELETE" }).catch(() => {});
       }
       resetForm();
+    } catch {
+      setError(t("save_error.offline"));
     } finally {
       setSubmitting(false);
     }
@@ -442,203 +449,109 @@ export default function IntakeForm({
     taxExempt: exemptOn,
   }).totalCents;
 
+  // Not priced yet and nobody typed a fee: the total is still missing it.
+  const plusDelivery =
+    fulfillment.method === "delivery" &&
+    override.deliveryCents === undefined &&
+    override.totalCents === undefined &&
+    computeDeliveryCentsForAddress({ zip: fulfillment.address.zip, city: fulfillment.address.city }) === null;
+
+  const canSave =
+    lines.length > 0 &&
+    !(payment.status === "account" && !payment.accountId) &&
+    !(fulfillment.method !== "pickup" && (customer.name.length === 0 || customer.phone.replace(/\D/g, "").length < 10));
+
   return (
-    <main className="max-w-[1180px] mx-auto p-6">
-      <p className="text-mute-500 text-sm mb-2">{t("page_subtitle")}</p>
-      <h1 className="font-display text-3xl text-ink mb-6">{t("title_new")}</h1>
+    <main className={`bg-bone ${CLEAR_OF_BAR}`}>
+      <div className="mx-auto max-w-[1216px] space-y-5 px-4 py-6 sm:px-8">
+        <PageHeading
+          wide
+          title={t("title_new")}
+          eyebrow={<span suppressHydrationWarning>{formatDateTime(new Date().toISOString(), locale)}</span>}
+          actions={
+            <>
+              <Choices look="segmented" label={t("channel_group")} options={channels} value={channel} onChange={setChannel} />
+              <AdminButton type="button" icon={Files} onClick={() => setDraftsOpen(true)}>{t("drafts_button")}</AdminButton>
+            </>
+          }
+        />
+        <IntakeNotices saved={banner} onRetry={retrySend} onDismiss={() => setBanner(null)} repeat={repeatInfo} repeatMissing={repeatMissingShown} />
 
-      {repeatInfo && (
-        <div role="status" className="mb-4 rounded-2xl border border-mute-200 bg-white px-5 py-3 text-sm">
-          <p className="font-medium">
-            {t("repeat_banner", {
-              number: repeatInfo.from.orderNumber ? `#${repeatInfo.from.orderNumber}` : repeatInfo.from.id,
-              date: formatDate(repeatInfo.from.createdAt, locale),
-            })}
-          </p>
-          <p className="mt-0.5 text-mute-500">{t("repeat_banner_hint")}</p>
-          {repeatInfo.dropped.length > 0 && (
-            <p className="mt-2 text-rouge">
-              {t("repeat_dropped", { items: repeatInfo.dropped.map((d) => d[locale]).join(", ") })}
-            </p>
-          )}
-        </div>
-      )}
-      {repeatMissingShown && (
-        <div role="status" className="mb-4 rounded-2xl border border-mute-200 bg-white px-5 py-3 text-sm text-rouge">
-          {t("repeat_missing")}
-        </div>
-      )}
-
-      {banner && (
-        <div className="mb-4 px-5 py-3 rounded-2xl bg-white border border-mute-200 flex items-center justify-between gap-3 text-sm">
-          <div>
-            <span className="font-medium">{t("banner_saved", { orderId: banner.orderId })}</span>
-            {banner.channel && banner.status === "sent" && (
-              <span className="text-mute-600">
-                {" · "}
-                {t("banner_message_sent", {
-                  channel: banner.channel.toUpperCase(),
-                  phone: banner.phone ?? "",
-                })}
-              </span>
-            )}
-            {banner.status === "skipped" && (
-              <span className="text-mute-600">
-                {" · "}
-                {t("banner_message_skipped", {
-                  channel: (banner.channel ?? "").toUpperCase(),
-                  reason: banner.reason ?? "",
-                })}
-              </span>
-            )}
-            {banner.status === "failed" && (
-              <span className="text-error">
-                {" · "}
-                {t("banner_message_failed", {
-                  channel: (banner.channel ?? "").toUpperCase(),
-                  phone: banner.phone ?? "",
-                })}
-              </span>
-            )}
-          </div>
-          <div className="flex gap-2">
-            {banner.status === "failed" && (
-              <button
-                type="button"
-                onClick={retrySend}
-                className="px-3 py-1.5 rounded-full bg-ink text-bone text-xs"
-              >
-                {t("banner_retry")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              className="px-3 py-1.5 rounded-full border border-mute-200 text-mute-600 text-xs"
-            >
-              {t("banner_dismiss")}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="bg-white rounded-bento shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-7 py-5 border-b border-mute-100">
-          <div className="flex gap-1.5">
-            {channels.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setChannel(c.id)}
-                className={`px-3.5 py-1.5 rounded-full text-sm transition ${
-                  channel === c.id
-                    ? "bg-ink text-bone"
-                    : "bg-mute-100 text-mute-600 hover:bg-mute-200"
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setDraftsOpen(true)}
-              className="px-3.5 py-1.5 rounded-full border border-mute-200 text-sm text-mute-600 hover:bg-ink/5"
-            >
-              {t("drafts_button")}
-            </button>
-            <div className="text-mute-400 text-xs tabular-nums" suppressHydrationWarning>
-              {formatDateTime(new Date().toISOString(), locale)}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-5 bg-bone">
-          <div>
-            <SectionCard>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="min-w-0 space-y-5">
+            <Card overflow="visible">
               <CustomerBlock
                 value={customer}
                 onChange={setCustomer}
                 onApplyAddress={(addr) => setFulfillment((f) => ({ ...f, address: addr, method: "delivery" }))}
                 onPickRecipient={pickRecipient}
               />
-            </SectionCard>
-            <SectionCard title={t("section_fulfillment")}>
+            </Card>
+            <Card overflow="visible" className="space-y-4">
+              <SectionTitle title={`2. ${t("section_fulfillment")}`} />
               <FulfillmentBlock
                 value={fulfillment}
                 onChange={setFulfillment}
                 previousCardMessage={repeatInfo?.previousCardMessage}
                 messageLocale={customer.locale}
               />
-            </SectionCard>
+            </Card>
           </div>
-          <div>
-            <SectionCard title={t("section_products")}>
+          <div className="min-w-0 space-y-5">
+            <Card className="space-y-4">
+              <SectionTitle title={`3. ${t("section_products")}`} />
               <ProductPicker products={products} onAdd={addLine} />
-              <div className="mt-4"><CartLines lines={lines} onChangeLines={setLines} /></div>
-            </SectionCard>
-            <SectionCard title={t("section_payment")}>
-              <TaxExemptToggle fallback={exemptInfo.default} expired={exemptInfo.expired} value={taxExempt} onChange={setTaxExempt} />
-              <CartTotals
-                lines={lines}
-                fulfillmentMethod={fulfillment.method}
-                deliveryZip={fulfillment.address.zip}
-                deliveryCity={fulfillment.address.city}
-                override={override}
-                onOverride={setOverride}
-                taxExempt={exemptOn}
-              />
-              <div className="mt-4">
-                <PromoField
-                  subtotalCents={promoSubtotalCents}
-                  deliveryCents={promoDeliveryCents}
-                  locale={locale}
-                  phone={customer.phone || undefined}
-                  email={customer.email || undefined}
-                  applied={promo}
-                  onApply={applyPromo}
-                  onClear={clearPromo}
+              <CartLines lines={lines} onChangeLines={setLines} />
+            </Card>
+            <Card className="space-y-4">
+              <SectionTitle title={`4. ${t("section_payment")}`} />
+              <div>
+                <TaxExemptToggle fallback={exemptInfo.default} expired={exemptInfo.expired} value={taxExempt} onChange={setTaxExempt} />
+                <CartTotals
+                  lines={lines}
+                  fulfillmentMethod={fulfillment.method}
+                  deliveryZip={fulfillment.address.zip}
+                  deliveryCity={fulfillment.address.city}
+                  override={override}
+                  onOverride={setOverride}
+                  taxExempt={exemptOn}
                 />
               </div>
-              <div className="mt-4"><PaymentBlock key={paymentKey} value={payment} onChange={setPayment} totalCents={liveTotalCents} /></div>
-              {linkedAccount && <p className="mt-2 text-xs text-mute-600">{t("account_chip", { name: linkedAccount.name })}</p>}
+              <PromoField
+                subtotalCents={promoSubtotalCents}
+                deliveryCents={promoDeliveryCents}
+                locale={locale}
+                phone={customer.phone || undefined}
+                email={customer.email || undefined}
+                applied={promo}
+                onApply={applyPromo}
+                onClear={clearPromo}
+              />
+              <div>
+                <PaymentBlock key={paymentKey} value={payment} onChange={setPayment} totalCents={liveTotalCents} />
+                {linkedAccount && <p className="mt-2 text-[13px] text-mute-600">{t("account_chip", { name: linkedAccount.name })}</p>}
+              </div>
               {payment.status !== "account" && (
-                <Field label={t("gift_card_label")} value={giftCardCode} onChange={(e) => setGiftCardCode(e.target.value)} placeholder="DIVA-XXXX-XXXX" className="mt-4" />
+                <Field label={t("gift_card_label")} value={giftCardCode} onChange={(e) => setGiftCardCode(e.target.value)} placeholder="DIVA-XXXX-XXXX" />
               )}
-            </SectionCard>
+            </Card>
           </div>
-        </div>
-
-        <div className="px-7 py-4 border-t border-mute-100 bg-white">
-          <div className="flex items-center justify-between">
-            <button type="button" onClick={resetForm} className="px-5 py-3 rounded-full border border-mute-200 text-mute-600">
-              {t("action_discard")}
-            </button>
-            <div className="flex items-center gap-3">
-              {draftSaveState === "saved" && <span className="text-xs text-mute-500">{t("draft_saved")}</span>}
-              {draftSaveState === "error" && <span className="text-xs text-error">{t("draft_save_failed")}</span>}
-              <button
-                type="button"
-                onClick={onSaveDraft}
-                disabled={savingDraft || !canSaveDraft}
-                className="px-5 py-3 rounded-full border border-ink/30 text-ink disabled:opacity-40"
-              >
-                {savingDraft ? t("action_saving_draft") : t("action_save_draft")}
-              </button>
-              <button
-                type="button"
-                disabled={submitting || lines.length === 0 || (payment.status === "account" && !payment.accountId) || (fulfillment.method !== "pickup" && (customer.name.length === 0 || customer.phone.replace(/\D/g, "").length < 10))}
-                onClick={onSubmit}
-                className="px-7 py-3.5 rounded-full bg-ink text-bone font-display disabled:opacity-40"
-              >
-                {submitting ? t("action_saving") : t("action_save")}
-              </button>
-            </div>
-          </div>
-          {error && <p className="text-error text-sm mt-2 break-all">{error}</p>}
         </div>
       </div>
+
+      <SaveBar
+        total={lines.length > 0 ? money(liveTotalCents) : null}
+        plusDelivery={plusDelivery}
+        saving={submitting}
+        canSave={canSave}
+        savingDraft={savingDraft}
+        canSaveDraft={canSaveDraft}
+        draftState={draftSaveState}
+        error={error}
+        onDiscard={resetForm}
+        onSaveDraft={onSaveDraft}
+        onSave={onSubmit}
+      />
 
       {draftsOpen && (
         <DraftsDrawer

@@ -1265,7 +1265,22 @@
     "tv_low_res": "Foto de baja resolución"
   },
   "admin_intake": {
-    "page_subtitle": "Diva Flowers · iPad intake",
+    "channel_group": "Por dónde llegó",
+    "action_save_plus_delivery": "{action} · {amount} + envío",
+    "drafts_load_error": "No se pudieron cargar los borradores.",
+    "draft_action_error": "No se pudo. Intenta de nuevo.",
+    "retry": "Reintentar",
+    "save_error": {
+      "fields": "Revisa estos datos: {fields}.",
+      "offline": "No hubo respuesta y no sabemos si la orden se guardó. Mira la Bandeja antes de guardarla otra vez.",
+      "account_invalid": "Esa cuenta ya no está activa. Elige otra.",
+      "account_gift_card": "Una orden a cuenta no acepta gift card.",
+      "promo_invalid": "El código promocional ya no sirve para esta orden. Quítalo o usa otro.",
+      "gift_card_invalid": "Esa gift card no sirve para esta orden. Revisa el código.",
+      "deposit_exceeds_total": "El depósito debe ser menor que el total.",
+      "tax_exempt_cert_required": "Escribe el número de certificado.",
+      "unknown": "No se pudo guardar la orden. Intenta de nuevo."
+    },
     "title_new": "Nuevo pedido",
     "channel_walk_in": "Walk-in",
     "channel_phone": "Teléfono",
