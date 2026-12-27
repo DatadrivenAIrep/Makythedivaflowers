@@ -1,6 +1,7 @@
 import type { FulfillmentStatus, PaymentStatus } from "@/types/order";
 import type { PendingReason } from "@/lib/order-queue";
 import type { Segment } from "@/lib/customer-metrics";
+import type { GiftCardDisplayStatus } from "@/types/gift-card";
 
 /** What a status means at a glance. Color never says it alone: the words always go with it. */
 export type StatusTone = "urgent" | "attention" | "brand" | "good" | "neutral";
@@ -22,6 +23,10 @@ export const PENDING_REASON_TONE: Record<PendingReason, StatusTone> = {
 
 export const SEGMENT_TONE: Record<Segment, StatusTone> = {
   new: "neutral", recurring: "good", vip: "brand", at_risk: "attention", lapsed: "neutral",
+};
+
+export const GIFT_CARD_TONE: Record<GiftCardDisplayStatus, StatusTone> = {
+  active: "good", partial: "attention", empty: "neutral", expired: "attention", void: "neutral",
 };
 
 /** Text on white. */

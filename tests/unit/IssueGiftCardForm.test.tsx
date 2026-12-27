@@ -9,7 +9,7 @@ afterEach(() => vi.restoreAllMocks());
 function wrap() {
   return render(
     <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
-      <IssueGiftCardForm onIssued={() => {}} />
+      <IssueGiftCardForm onIssued={() => {}} onBusy={() => {}} />
     </NextIntlClientProvider>,
   );
 }

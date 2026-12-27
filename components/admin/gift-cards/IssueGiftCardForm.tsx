@@ -1,17 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatMoneyCents } from "@/lib/format";
-import { cn } from "@/lib/cn";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Choices from "@/components/admin/ui/Choices";
+import Field, { FIELD, LABEL, TextArea } from "@/components/admin/ui/Field";
+import Notice from "@/components/admin/ui/Notice";
 import {
   GIFT_CARD_AMOUNTS,
   ADMIN_GIFT_CARD_MIN_CENTS,
   ADMIN_GIFT_CARD_MAX_CENTS,
 } from "@/schemas/gift-card";
+import type { GiftCard } from "@/types/gift-card";
 import type { Locale } from "@/types/locale";
 import { GIFT_CARD_PARTNERS, GIFT_CARD_PARTNER_IDS } from "@/data/gift-card-partners";
 
-export default function IssueGiftCardForm({ onIssued }: { onIssued: () => void }) {
+export type IssueResult = { card: GiftCard; emailSent: boolean; smsSent: boolean };
+type Props = { onIssued: (result: IssueResult) => void; /** While true, the panel must stay open. */ onBusy: (busy: boolean) => void };
+
+export default function IssueGiftCardForm({ onIssued, onBusy }: Props) {
   const t = useTranslations("admin_gift_cards");
   const locale = useLocale() as Locale;
   const [amountCents, setAmountCents] = useState<number>(15000);
@@ -31,9 +38,12 @@ export default function IssueGiftCardForm({ onIssued }: { onIssued: () => void }
   const [paymentMethod, setPaymentMethod] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // State arrives a beat late: a second press in the same instant would issue two cards.
+  const inFlight = useRef(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (inFlight.current) return;
     setError(null);
     const cents = isCustom ? Math.round(Number(customAmount.replace(",", ".")) * 100) : amountCents;
     if (
@@ -59,161 +69,84 @@ export default function IssueGiftCardForm({ onIssued }: { onIssued: () => void }
       setError(t("payment_method_required"));
       return;
     }
+    inFlight.current = true;
     setBusy(true);
-    const res = await fetch("/api/admin/gift-cards", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        amountCents: cents,
-        recipientEmail: email,
-        recipientName: name || undefined,
-        recipientPhone: phoneDigits || undefined,
-        fromLabel: from || undefined,
-        personalMessage: message || undefined,
-        headline: headline.trim() || undefined,
-        partner: partner || undefined,
-        reason: reason || undefined,
-        paymentMethod: reason === "purchase" ? paymentMethod : undefined,
-      }),
-    });
-    setBusy(false);
-    if (!res.ok) {
-      setError(t("form_error"));
-      return;
+    onBusy(true);
+    try {
+      const res = await fetch("/api/admin/gift-cards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amountCents: cents,
+          recipientEmail: email,
+          recipientName: name || undefined,
+          recipientPhone: phoneDigits || undefined,
+          fromLabel: from || undefined,
+          personalMessage: message || undefined,
+          headline: headline.trim() || undefined,
+          partner: partner || undefined,
+          reason: reason || undefined,
+          paymentMethod: reason === "purchase" ? paymentMethod : undefined,
+        }),
+      });
+      if (!res.ok) { setError(t("form_error")); return; }
+      onIssued((await res.json()) as IssueResult);
+    } catch {
+      // No answer is not a «no»: the card may have been issued.
+      setError(t("form_no_answer"));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+      onBusy(false);
     }
-    onIssued();
   }
 
+  const optional = (key: string) => `${t(key)} (${t("form_optional")})`;
+  const select = (label: string, el: React.ReactNode) => (
+    <label className="block min-w-0"><span className={LABEL}>{label}</span>{el}</label>
+  );
+
   return (
-    <form onSubmit={submit} className="max-w-md space-y-4">
+    <form onSubmit={submit} className="space-y-4">
       <div>
-        <label className="mb-1 block text-xs font-semibold">{t("form_amount")}</label>
-        <div className="flex flex-wrap gap-2">
-          {GIFT_CARD_AMOUNTS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={!isCustom && amountCents === c}
-              onClick={() => {
-                setIsCustom(false);
-                setAmountCents(c);
-              }}
-              className={cn(
-                "rounded-lg border px-4 py-2 font-bold",
-                !isCustom && amountCents === c
-                  ? "border-transparent bg-rouge text-bone"
-                  : "border-ink/20 text-ink hover:border-ink/50",
-              )}
-            >
-              {formatMoneyCents(c, locale)}
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-pressed={isCustom}
-            onClick={() => setIsCustom(true)}
-            className={cn(
-              "rounded-lg border px-4 py-2 font-bold",
-              isCustom ? "border-transparent bg-rouge text-bone" : "border-ink/20 text-ink hover:border-ink/50",
-            )}
-          >
-            {t("form_amount_custom")}
-          </button>
-        </div>
+        <Choices showLabel label={t("form_amount")} value={isCustom ? "custom" : String(amountCents)}
+          options={[...GIFT_CARD_AMOUNTS.map((c) => ({ id: String(c), label: formatMoneyCents(c, locale) })), { id: "custom", label: t("form_amount_custom") }]}
+          onChange={(id) => { setIsCustom(id === "custom"); if (id !== "custom") setAmountCents(Number(id)); }} />
         {isCustom && (
-          <label className="mt-2 block max-w-[10rem]">
-            <span className="sr-only">{t("form_amount_custom")}</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={ADMIN_GIFT_CARD_MIN_CENTS / 100}
-              max={ADMIN_GIFT_CARD_MAX_CENTS / 100}
-              step={1}
-              required
-              value={customAmount}
-              onChange={(e) => setCustomAmount(e.target.value)}
-              placeholder="35"
-              className="w-full rounded-lg border border-ink/20 px-3 py-2"
-            />
-          </label>
+          <Field label={t("form_amount_custom")} className="mt-3 max-w-[12rem]" sign="$" type="number" inputMode="numeric"
+            min={ADMIN_GIFT_CARD_MIN_CENTS / 100} max={ADMIN_GIFT_CARD_MAX_CENTS / 100} step={1} required placeholder="35"
+            value={customAmount} onChange={(e) => setCustomAmount(e.target.value)} />
         )}
       </div>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_recipient_email")}</span>
-        <input
-          type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-lg border border-ink/20 px-3 py-2"
-        />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_recipient_name")} <em className="opacity-50">({t("form_optional")})</em></span>
-        <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-ink/20 px-3 py-2" />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_recipient_phone")} <em className="opacity-50">({t("form_optional")})</em></span>
-        <input
-          type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)}
-          placeholder="(516) 555-0123"
-          className="w-full rounded-lg border border-ink/20 px-3 py-2"
-        />
-        <span className="mt-1 block text-[11px] opacity-60">{t("form_recipient_phone_hint")}</span>
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_from")} <em className="opacity-50">({t("form_optional")})</em></span>
-        <input value={from} onChange={(e) => setFrom(e.target.value)} className="w-full rounded-lg border border-ink/20 px-3 py-2" />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_headline")} <em className="opacity-50">({t("form_optional")})</em></span>
-        <input
-          value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={90}
-          placeholder={t("form_headline_placeholder")}
-          className="w-full rounded-lg border border-ink/20 px-3 py-2"
-        />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_message")} <em className="opacity-50">({t("form_optional")})</em></span>
-        <textarea value={message} onChange={(e) => setMessage(e.target.value)} className="min-h-[60px] w-full rounded-lg border border-ink/20 px-3 py-2" />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_partner")} <em className="opacity-50">({t("form_optional")})</em></span>
-        <select value={partner} onChange={(e) => setPartner(e.target.value)} className="w-full rounded-lg border border-ink/20 px-3 py-2">
+      <Field label={t("form_recipient_email")} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Field label={optional("form_recipient_name")} value={name} onChange={(e) => setName(e.target.value)} />
+      <div>
+        <Field label={optional("form_recipient_phone")} type="tel" inputMode="tel" autoComplete="off" placeholder="(516) 555-0123" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <p className="mt-1 text-[13px] text-mute-600">{t("form_recipient_phone_hint")}</p>
+      </div>
+      <Field label={optional("form_from")} value={from} onChange={(e) => setFrom(e.target.value)} />
+      <Field label={optional("form_headline")} maxLength={90} placeholder={t("form_headline_placeholder")} value={headline} onChange={(e) => setHeadline(e.target.value)} />
+      <TextArea label={optional("form_message")} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />
+      {select(optional("form_partner"),
+        <select value={partner} onChange={(e) => setPartner(e.target.value)} className={FIELD}>
           <option value="">—</option>
-          {GIFT_CARD_PARTNER_IDS.map((id) => (
-            <option key={id} value={id}>{GIFT_CARD_PARTNERS[id].name}</option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-xs font-semibold">{t("form_reason")} <em className="opacity-50">({t("form_optional")})</em></span>
-        <select value={reason} onChange={(e) => setReason(e.target.value)} className="w-full rounded-lg border border-ink/20 px-3 py-2">
-          <option value="purchase">{t("reason_purchase")}</option>
-          <option value="loyalty">{t("reason_loyalty")}</option>
-          <option value="apology">{t("reason_apology")}</option>
-          <option value="prize">{t("reason_prize")}</option>
-          <option value="marketing">{t("reason_marketing")}</option>
-          <option value="other">{t("reason_other")}</option>
+          {GIFT_CARD_PARTNER_IDS.map((id) => <option key={id} value={id}>{GIFT_CARD_PARTNERS[id].name}</option>)}
+        </select>)}
+      {select(optional("form_reason"),
+        <select value={reason} onChange={(e) => setReason(e.target.value)} className={FIELD}>
+          {["purchase", "loyalty", "apology", "prize", "marketing", "other"].map((r) => <option key={r} value={r}>{t(`reason_${r}`)}</option>)}
           <option value="">—</option>
-        </select>
-      </label>
-      {reason === "purchase" && (
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold">{t("form_payment_method")}</span>
-          <select
-            required value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}
-            className="w-full rounded-lg border border-ink/20 px-3 py-2"
-          >
-            <option value="">—</option>
-            <option value="cash">{t("payment_cash")}</option>
-            <option value="zelle">Zelle</option>
-            <option value="card-terminal">{t("payment_terminal")}</option>
-            <option value="ach">ACH</option>
-          </select>
-        </label>
-      )}
-      {error && <p className="text-sm text-rouge">{error}</p>}
-      <button type="submit" disabled={busy} className="w-full rounded-lg bg-rouge py-3 font-bold text-bone disabled:opacity-50">
-        {busy ? t("form_submitting") : t("form_submit")}
-      </button>
+        </select>)}
+      {reason === "purchase" && select(t("form_payment_method"),
+        <select required value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className={FIELD}>
+          <option value="">—</option>
+          <option value="cash">{t("payment_cash")}</option>
+          <option value="zelle">Zelle</option>
+          <option value="card-terminal">{t("payment_terminal")}</option>
+          <option value="ach">ACH</option>
+        </select>)}
+      {error && <Notice>{error}</Notice>}
+      <AdminButton type="submit" variant="primary" disabled={busy} className="w-full">{t(busy ? "form_submitting" : "form_submit")}</AdminButton>
     </form>
   );
 }

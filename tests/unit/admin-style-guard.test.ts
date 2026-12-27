@@ -19,6 +19,7 @@ const REDESIGNED = [
   ...readdirSync("components/admin/occasions").map((f) => `components/admin/occasions/${f}`),
   ...readdirSync("components/admin/customers").map((f) => `components/admin/customers/${f}`),
   ...readdirSync("components/admin/promos").map((f) => `components/admin/promos/${f}`),
+  ...readdirSync("components/admin/gift-cards").map((f) => `components/admin/gift-cards/${f}`),
   ...readdirSync("components/admin/messages").map((f) => `components/admin/messages/${f}`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];
