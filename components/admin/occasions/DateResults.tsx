@@ -1,53 +1,53 @@
 "use client";
 import { useTranslations } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
+import StatBand from "@/components/admin/ui/StatBand";
+import { money } from "@/components/admin/ui/money";
 import type { DateResults as Results } from "@/lib/date-results";
 
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
+const STAGES = ["d7", "d3"] as const;
 
 /** The 90-day readout of stamps-for-data. Numbers only; the note says not to over-read them. */
 export default function DateResults({ results }: { results: Results }) {
   const t = useTranslations("admin_customers");
-  const stages = ["d7", "d3"] as const;
   return (
-    <section className="mx-auto mb-4 max-w-4xl rounded border border-ink/10 bg-white p-3">
-      <h2 className="mb-2 text-sm font-semibold">{t("results_title")}</h2>
-      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-        <Stat label={t("results_customers")} value={results.customersWithOwnDates} />
-        <Stat label={t("results_with_sms")} value={results.withSms} />
-        <Stat label={t("results_stops")} value={results.stopsWithin48h} />
+    <section aria-label={t("results_title")} className="mx-auto max-w-4xl pb-8 pt-8">
+      <SectionTitle large title={t("results_title")} />
+      <div className="mt-3 flex flex-col gap-3">
+        <StatBand items={[
+          { id: "own_dates", label: t("results_customers"), value: String(results.customersWithOwnDates) },
+          { id: "with_sms", label: t("results_with_sms"), value: String(results.withSms) },
+          { id: "stops", label: t("results_stops"), value: String(results.stopsWithin48h) },
+        ]} />
+        <Card className="p-0 sm:px-0">
+          <div role="region" aria-label={t("results_stage")} tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rouge">
+            <table className="w-full text-[15px]">
+              <thead>
+                <tr className="border-b border-admin-line text-right text-[13px] text-mute-600 [&>th]:whitespace-nowrap [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
+                  <th scope="col" className="text-left">{t("results_stage")}</th>
+                  <th scope="col">{t("results_sent")}</th>
+                  <th scope="col">{t("results_skipped")}</th>
+                  <th scope="col">{t("results_orders")}</th>
+                  <th scope="col">{t("results_revenue")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {STAGES.map((s) => (
+                  <tr key={s} className="border-b border-admin-line text-right last:border-0 [&>td]:whitespace-nowrap [&>td]:px-4 [&>td]:py-3">
+                    <td className="text-left">{t(`results_stage_${s}`)}</td>
+                    <td>{results.stages[s].sent}</td>
+                    <td>{results.stages[s].skipped}</td>
+                    <td>{results.stages[s].orders}</td>
+                    <td className="font-display text-lg">{money(results.stages[s].revenueCents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        <p className="text-[13px] text-mute-600">{t("results_note")}</p>
       </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase tracking-wide text-ink/50">
-            <th className="py-1 font-normal">{t("results_stage")}</th>
-            <th className="py-1 text-right font-normal">{t("results_sent")}</th>
-            <th className="py-1 text-right font-normal">{t("results_skipped")}</th>
-            <th className="py-1 text-right font-normal">{t("results_orders")}</th>
-            <th className="py-1 text-right font-normal">{t("results_revenue")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {stages.map((s) => (
-            <tr key={s} className="border-t border-ink/10">
-              <td className="py-1">{t(`results_stage_${s}`)}</td>
-              <td className="py-1 text-right">{results.stages[s].sent}</td>
-              <td className="py-1 text-right">{results.stages[s].skipped}</td>
-              <td className="py-1 text-right">{results.stages[s].orders}</td>
-              <td className="py-1 text-right">{money(results.stages[s].revenueCents)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-2 text-xs italic text-ink/60">{t("results_note")}</p>
     </section>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded border border-ink/10 p-2">
-      <div className="text-xl font-semibold">{value}</div>
-      <div className="text-xs text-ink/60">{label}</div>
-    </div>
   );
 }

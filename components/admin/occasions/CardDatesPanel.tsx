@@ -1,12 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Card from "@/components/admin/ui/Card";
+import Field from "@/components/admin/ui/Field";
+import Notice from "@/components/admin/ui/Notice";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
 import type { CardReview, CardScanPreview, CardScanReport } from "@/lib/card-dates-scan";
 import { formatMonthDay } from "@/lib/customer-dates";
 
 type Props = { initialPreview: CardScanPreview; initialReviews: CardReview[]; locale?: string };
-
-const BTN = "flex min-h-11 items-center rounded-lg px-3 text-sm disabled:opacity-40";
 
 /** Reads the card messages of past orders and lets staff settle the unclear ones. Sends nothing. */
 export default function CardDatesPanel({ initialPreview, initialReviews, locale = "es" }: Props) {
@@ -69,76 +72,64 @@ export default function CardDatesPanel({ initialPreview, initialReviews, locale 
   }
 
   return (
-    <section className="mx-auto mb-4 max-w-4xl rounded border border-ink/10 bg-white p-3">
-      <h2 className="mb-2 text-sm font-semibold">{t("title")}</h2>
-      {preview.pendingOrders > 0 ? (
-        <p className="mb-2 text-sm">
-          {t("pending", { orders: preview.pendingOrders, saved: preview.wouldSave, review: preview.wouldReview })}
-        </p>
-      ) : (
-        <p className="mb-2 text-sm text-ink/60">{t("nothing")}</p>
-      )}
-      {preview.unlinkedOrders > 0 && (
-        <p className="mb-2 text-sm text-ink/70">{t("unlinked", { count: preview.unlinkedOrders })}</p>
-      )}
-      <button
-        type="button"
-        disabled={busy || preview.pendingOrders === 0}
-        onClick={() => void run()}
-        className={`${BTN} bg-rouge text-bone`}
-      >
-        {t("run")}
-      </button>
-      {report && (
-        <div className="mt-2 text-sm" role="status">
-          <p>{t("done", { saved: report.saved, review: report.review })}</p>
-          {report.failed > 0 && <p className="text-ink/70">{t("failed", { count: report.failed })}</p>}
-        </div>
-      )}
-      {error && <p className="mt-2 text-sm text-rouge" role="alert">{t("error")}</p>}
-      {note && <p className="mt-2 text-sm text-ink/70" role="status">{note}</p>}
+    <section aria-label={t("title")} className="mx-auto max-w-4xl pt-8">
+      <SectionTitle large title={t("title")} />
+      <div className="mt-3">
+        <Card>
+          <div className="flex flex-wrap items-center gap-3 text-[15px]">
+            <div className="min-w-0 flex-[1_1_300px] space-y-1">
+              {preview.pendingOrders > 0 ? (
+                <p className="text-ink">
+                  {t("pending", { orders: preview.pendingOrders, saved: preview.wouldSave, review: preview.wouldReview })}
+                </p>
+              ) : (
+                <p className="text-mute-600">{t("nothing")}</p>
+              )}
+              {preview.unlinkedOrders > 0 && <p className="text-mute-600">{t("unlinked", { count: preview.unlinkedOrders })}</p>}
+            </div>
+            <AdminButton variant="outline" disabled={busy || preview.pendingOrders === 0} onClick={() => void run()}>{t("run")}</AdminButton>
+          </div>
+          {report && (
+            <div className="mt-3 rounded-xl bg-admin-good px-4 py-3 text-[15px] text-admin-good-ink" role="status">
+              <p>{t("done", { saved: report.saved, review: report.review })}</p>
+              {report.failed > 0 && <p>{t("failed", { count: report.failed })}</p>}
+            </div>
+          )}
+          {error && <div className="mt-3"><Notice>{t("error")}</Notice></div>}
+          {note && <p className="mt-3 rounded-xl bg-admin-attention px-4 py-3 text-[15px] text-admin-attention-ink" role="status">{note}</p>}
 
-      {reviews.length > 0 && (
-        <div className="mt-4">
-          <h3 className="mb-2 text-sm font-semibold">{t("review_title", { count: reviews.length })}</h3>
-          <ul className="divide-y divide-ink/10">
-            {reviews.map((r) => {
-              const typed = (names[r.orderId] ?? "").trim();
-              const blocked = busy || (r.needsName && typed === "");
-              return (
-                <li key={r.orderId} className="py-2">
-                  <p className="text-sm font-medium">
-                    {r.customerName} · {r.recipientName}
-                    {r.orderNumber !== undefined ? ` · #${r.orderNumber}` : ""} · {formatMonthDay(r.month, r.day, locale)}
-                    {r.relationship ? ` · ${t(`relationship.${r.relationship}`)}` : ""}
-                  </p>
-                  <p className="my-1 whitespace-pre-line text-sm italic text-ink/70">{r.cardMessage}</p>
-                  {r.needsName && (
-                    <input
-                      value={names[r.orderId] ?? ""}
-                      maxLength={40}
-                      onChange={(e) => setNames((n) => ({ ...n, [r.orderId]: e.target.value }))}
-                      placeholder={t("name_placeholder")}
-                      className="mb-1 min-h-11 w-full rounded-lg border border-ink/20 bg-white px-3 text-sm"
-                    />
-                  )}
-                  <div className="flex flex-wrap gap-1">
-                    <button type="button" disabled={blocked} onClick={() => void resolve(r, "birthday")} className={`${BTN} border border-ink/20 hover:bg-ink/5`}>
-                      {t("birthday")}
-                    </button>
-                    <button type="button" disabled={blocked} onClick={() => void resolve(r, "anniversary")} className={`${BTN} border border-ink/20 hover:bg-ink/5`}>
-                      {t("anniversary")}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => void resolve(r, "dismiss")} className={`${BTN} text-ink/60 hover:bg-ink/5`}>
-                      {t("dismiss")}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+          {reviews.length > 0 && (
+            <div className="mt-4 border-t border-admin-line pt-4">
+              <h3 className="text-[15px] font-bold text-ink">{t("review_title", { count: reviews.length })}</h3>
+              <ul className="divide-y divide-admin-line">
+                {reviews.map((r) => {
+                  const typed = (names[r.orderId] ?? "").trim();
+                  const blocked = busy || (r.needsName && typed === "");
+                  return (
+                    <li key={r.orderId} className="py-4 last:pb-0">
+                      <p className="text-[15px] font-medium text-ink [overflow-wrap:anywhere]">
+                        {r.customerName} · {r.recipientName}
+                        {r.orderNumber !== undefined ? ` · #${r.orderNumber}` : ""} · {formatMonthDay(r.month, r.day, locale)}
+                        {r.relationship ? ` · ${t(`relationship.${r.relationship}`)}` : ""}
+                      </p>
+                      <p className="my-2 whitespace-pre-line font-display text-lg italic text-ink [overflow-wrap:anywhere]">{r.cardMessage}</p>
+                      {r.needsName && (
+                        <Field label={t("name_placeholder")} value={names[r.orderId] ?? ""} maxLength={40}
+                          onChange={(e) => setNames((n) => ({ ...n, [r.orderId]: e.target.value }))} className="mb-3 max-w-sm" />
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <AdminButton disabled={blocked} onClick={() => void resolve(r, "birthday")}>{t("birthday")}</AdminButton>
+                        <AdminButton disabled={blocked} onClick={() => void resolve(r, "anniversary")}>{t("anniversary")}</AdminButton>
+                        <AdminButton variant="ghost" disabled={busy} onClick={() => void resolve(r, "dismiss")}>{t("dismiss")}</AdminButton>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </Card>
+      </div>
     </section>
   );
 }

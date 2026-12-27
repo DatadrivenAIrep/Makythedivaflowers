@@ -1937,7 +1937,13 @@
     "remove_item": "Quitar {name}",
     "date_kind_label": "Tipo de fecha",
     "date_label_label": "Para quién",
-    "days_unit": "{days, plural, one {día} other {días}}"
+    "days_unit": "{days, plural, one {día} other {días}}",
+    "occasions_intro": "Fechas de tus clientes para llamar antes que nadie.",
+    "occasions_range": "Rango",
+    "call_name": "Llamar a {name}",
+    "whatsapp_name": "WhatsApp a {name}",
+    "new_order_name": "Nueva orden para {name}",
+    "new_order_short": "Nueva orden"
   },
   "admin_accounts": {
     "account_search_placeholder": "Buscar cuenta por nombre",

@@ -27,9 +27,9 @@ export default async function AdminOccasionsPage({
   }
   return (
     <DashboardShell locale={locale}>
-      {results && <DateResults results={results} />}
-      {card && <CardDatesPanel initialPreview={card.preview} initialReviews={card.reviews} locale={locale} />}
       <OccasionsView locale={locale} initial={initial} />
+      {card && <CardDatesPanel initialPreview={card.preview} initialReviews={card.reviews} locale={locale} />}
+      {results && <DateResults results={results} />}
     </DashboardShell>
   );
 }

@@ -90,7 +90,7 @@ describe("CardDatesPanel", () => {
     const anniv = screen.getByRole("button", { name: "Aniversario" }) as HTMLButtonElement;
     expect(bday.disabled).toBe(true);
     expect(anniv.disabled).toBe(true);
-    await user.type(screen.getByPlaceholderText("¿Para quién es?"), "Luz");
+    await user.type(screen.getByLabelText("¿Para quién es?"), "Luz");
     expect(bday.disabled).toBe(false);
     await user.click(bday);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -115,7 +115,7 @@ describe("CardDatesPanel", () => {
     vi.stubGlobal("fetch", vi.fn().mockImplementation(() => json({ result: "name_required" }, 400)));
     const user = userEvent.setup();
     wrap(<CardDatesPanel initialPreview={preview} initialReviews={[review({ needsName: true })]} />);
-    await user.type(screen.getByPlaceholderText("¿Para quién es?"), "x");
+    await user.type(screen.getByLabelText("¿Para quién es?"), "x");
     await user.click(screen.getByRole("button", { name: "Cumpleaños" }));
     await waitFor(() => expect(screen.getByText("Escribe para quién es.")).toBeDefined());
     expect(screen.getByText(/Feliz cumpleaños mamá/)).toBeDefined();

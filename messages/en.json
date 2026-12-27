@@ -1937,7 +1937,13 @@
     "remove_item": "Remove {name}",
     "date_kind_label": "Kind of date",
     "date_label_label": "Who for",
-    "days_unit": "{days, plural, one {day} other {days}}"
+    "days_unit": "{days, plural, one {day} other {days}}",
+    "occasions_intro": "Your customers' dates, so you can call before anyone else.",
+    "occasions_range": "Range",
+    "call_name": "Call {name}",
+    "whatsapp_name": "WhatsApp {name}",
+    "new_order_name": "New order for {name}",
+    "new_order_short": "New order"
   },
   "admin_accounts": {
     "account_search_placeholder": "Search account by name",
