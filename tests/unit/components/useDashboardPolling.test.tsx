@@ -6,7 +6,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 it("polls queue + feed + attention on mount and every 20s", async () => {
   const fetchMock = vi.spyOn(global, "fetch").mockResolvedValue(
@@ -46,4 +46,22 @@ it("invokes onNewItem with attention ids appearing for the first time", async ()
   attentionResp = { items: [{ id: "new1" }], generatedAt: "y" };
   await act(async () => { vi.advanceTimersByTime(20_000); await Promise.resolve(); });
   expect(onNewItem).toHaveBeenCalledWith(["new1"]);
+});
+
+it("asks for the local day on every round and exposes the count, null until it arrives", async () => {
+  vi.stubEnv("TZ", "America/New_York");
+  vi.setSystemTime(new Date("2026-05-26T01:30:00Z")); // 9:30 p.m. on the 25th
+  const fetchMock = vi.spyOn(global, "fetch").mockImplementation(() => Promise.resolve(
+    new Response(JSON.stringify({ items: [], events: [], generatedAt: "x", deliveriesToday: 2 }), { status: 200 }),
+  ));
+  const queueUrls = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/queue"));
+  const { result } = renderHook(() => useDashboardPolling({ intervalMs: 20_000 }));
+  expect(result.current.deliveriesToday).toBeNull();
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(queueUrls()).toEqual(["/api/admin/orders/queue?date=2026-05-25"]);
+  expect(result.current.deliveriesToday).toBe(2);
+
+  vi.setSystemTime(new Date("2026-05-26T04:00:10Z")); // past midnight, with the page still open
+  await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+  expect(queueUrls().at(-1)).toBe("/api/admin/orders/queue?date=2026-05-26");
 });

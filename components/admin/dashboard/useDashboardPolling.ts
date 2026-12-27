@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { AttentionSnapshot } from "@/lib/attention";
+import { localYmd } from "@/lib/format-datetime";
 
 type PendingItem = { orderId: string; reason: string; order: unknown };
-type QueueResp = { items: PendingItem[]; generatedAt: string };
+type QueueResp = { items: PendingItem[]; deliveriesToday: number; generatedAt: string };
 type FeedEvent = { kind: string; orderId: string; at: string; label: string; source: string; totalCents: number; recipientName: string };
 type FeedResp = { events: FeedEvent[] };
 
@@ -16,6 +17,8 @@ export type DashboardPollingState = {
   queue: PendingItem[];
   feed: FeedEvent[];
   attention: AttentionSnapshot | null;
+  /** Same day and same orders as the run sheet; null until the first answer. */
+  deliveriesToday: number | null;
   lastUpdated: string | null;
   error: boolean;
   refresh: () => Promise<void>;
@@ -26,6 +29,7 @@ export function useDashboardPolling(opts: DashboardPollingOptions = {}): Dashboa
   const [queue, setQueue] = useState<PendingItem[]>([]);
   const [feed, setFeed] = useState<FeedEvent[]>([]);
   const [attention, setAttention] = useState<AttentionSnapshot | null>(null);
+  const [deliveriesToday, setDeliveriesToday] = useState<number | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const seenIdsRef = useRef<Set<string>>(new Set());
@@ -36,7 +40,7 @@ export function useDashboardPolling(opts: DashboardPollingOptions = {}): Dashboa
   async function tick() {
     try {
       const [qRes, fRes, aRes] = await Promise.all([
-        fetch("/api/admin/orders/queue", { cache: "no-store" }),
+        fetch(`/api/admin/orders/queue?date=${localYmd()}`, { cache: "no-store" }),
         fetch("/api/admin/orders/feed", { cache: "no-store" }),
         fetch("/api/admin/attention", { cache: "no-store" }),
       ]);
@@ -57,6 +61,7 @@ export function useDashboardPolling(opts: DashboardPollingOptions = {}): Dashboa
       setQueue(q.items);
       setFeed(f.events);
       setAttention(a);
+      setDeliveriesToday(q.deliveriesToday);
       setLastUpdated(new Date().toISOString());
       setError(false);
       if (newIds.length > 0 && onNewItemRef.current) onNewItemRef.current(newIds);
@@ -85,5 +90,5 @@ export function useDashboardPolling(opts: DashboardPollingOptions = {}): Dashboa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intervalMs]);
 
-  return { queue, feed, attention, lastUpdated, error, refresh: tick };
+  return { queue, feed, attention, deliveriesToday, lastUpdated, error, refresh: tick };
 }
