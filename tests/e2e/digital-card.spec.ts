@@ -10,24 +10,20 @@ test("an order's digital card link prepares, then redirects", async ({ page }) =
   await page.waitForURL(/\/admin\/intake/);
 
   // Same walk-in delivery flow as admin-intake.spec.ts, to get a real order id.
-  // Note: the intake UI under /en renders English copy (see messages/en.json),
-  // not the Spanish placeholders admin-intake.spec.ts uses — that mismatch is
-  // pre-existing on this branch (confirmed by running admin-intake.spec.ts,
-  // which fails the same way). Selectors below use the actual English text.
   await page.click("button:has-text('Walk-in')");
-  await page.fill("input[placeholder='Phone']", "5165550371");
-  await page.fill("input[placeholder='Name']", "E2E Digital Card");
+  await page.getByLabel("Phone", { exact: true }).fill("5165550371");
+  await page.getByLabel("Name", { exact: true }).fill("E2E Digital Card");
   await page.click("button:has-text('Delivery')");
-  await page.fill("input[placeholder='Recipient']", "Raymond");
-  await page.fill("input[placeholder='Recipient phone']", "5165550399");
-  await page.fill("input[placeholder*='Street']", "1 Main St, Albertson NY 11507");
+  await page.getByLabel("Recipient", { exact: true }).fill("Raymond");
+  await page.getByLabel("Recipient phone").fill("5165550399");
+  await page.getByLabel("Street and number").fill("1 Main St, Albertson NY 11507");
   // No Google Places API key in the test env, so the address autocomplete
   // dropdown never appears (see app/api/admin/places/autocomplete/route.ts);
   // city/zip must be filled directly. "City"/"ZIP" also appear in the buyer
   // address block above, so scope to the second (recipient) occurrence.
-  await page.locator("input[placeholder='City']").nth(1).fill("Albertson");
-  await page.locator("input[placeholder='ZIP']").nth(1).fill("11507");
-  await page.locator(".grid-cols-3 > button").first().click();
+  await page.getByLabel("City").nth(1).fill("Albertson");
+  await page.getByLabel("ZIP").nth(1).fill("11507");
+  await page.locator("main button:has(img)").first().click();
   await page.click("button:has-text('Cash')");
   await page.click("button:has-text('Save and print ticket')");
   await page.waitForURL(/\?ok=do_/);

@@ -1298,7 +1298,7 @@
     "customer_use_last_address": "Usar última dirección",
     "known_recipients_label": "Destinatarios anteriores",
     "known_recipients_more": "Ver {count} más",
-    "known_recipient_pick": "Enviar a {name}",
+    "known_recipient_pick": "Enviar a",
     "caller_received_one": "Este número también recibió 1 pedido (de {sender})",
     "caller_received_other": "Este número también recibió {count} pedidos (el último de {sender})",
     "recipient_known_one": "Ya recibió 1 vez · de {sender}",

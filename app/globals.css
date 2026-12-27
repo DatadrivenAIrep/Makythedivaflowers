@@ -84,6 +84,12 @@ body {
   outline-offset: 2px;
 }
 
+/* New order: what the keyboard reaches must not land behind the save bar or the
+   header. On the page, not on each field: a textarea ignores its own scroll-margin. */
+html:has([data-testid="save-bar"]) {
+  scroll-padding-block: 5rem 10rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;

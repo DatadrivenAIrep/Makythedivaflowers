@@ -35,8 +35,9 @@ export default function SaveBar({
             <span className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <AdminButton type="button" variant="ghost" onClick={onDiscard} className="-ml-4 mr-auto">{t("action_discard")}</AdminButton>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+          {/* Its own side padding hangs outside, so the draft notice still fits beside it on a phone. */}
+          <div className="mr-auto"><AdminButton type="button" variant="ghost" onClick={onDiscard} className="-mx-4">{t("action_discard")}</AdminButton></div>
           <span role="status" className={`text-[13px] ${draftState === "error" ? "text-admin-urgent-ink" : "text-mute-600"}`}>
             {draftState === "saved" && t("draft_saved")}
             {draftState === "error" && t("draft_save_failed")}

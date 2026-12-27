@@ -42,9 +42,6 @@ import {
   type Channel,
 } from "./intake-initial-state";
 
-/** Keyboard focus must not land behind the save bar: it scrolls that much further. */
-const CLEAR_OF_BAR = "[&_:is(input,textarea,button)]:scroll-mb-40 [&_:is(input,textarea,button)]:scroll-mt-20";
-
 export default function IntakeForm({
   products,
   repeat = null,
@@ -462,7 +459,7 @@ export default function IntakeForm({
     !(fulfillment.method !== "pickup" && (customer.name.length === 0 || customer.phone.replace(/\D/g, "").length < 10));
 
   return (
-    <main className={`bg-bone ${CLEAR_OF_BAR}`}>
+    <main className="bg-bone">
       <div className="mx-auto max-w-[1216px] space-y-5 px-4 py-6 sm:px-8">
         <PageHeading
           wide

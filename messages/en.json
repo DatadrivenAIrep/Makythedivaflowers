@@ -1298,7 +1298,7 @@
     "customer_use_last_address": "Use last address",
     "known_recipients_label": "Past recipients",
     "known_recipients_more": "Show {count} more",
-    "known_recipient_pick": "Send to {name}",
+    "known_recipient_pick": "Send to",
     "caller_received_one": "This number also received 1 order (from {sender})",
     "caller_received_other": "This number also received {count} orders (latest from {sender})",
     "recipient_known_one": "Received once · from {sender}",

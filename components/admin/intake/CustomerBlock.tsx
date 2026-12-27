@@ -161,20 +161,22 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
         <div>
           <div className={LABEL}>{t("known_recipients_label")}</div>
           <div className="flex flex-wrap gap-2">
-            {(showAll ? recipients : recipients.slice(0, RECIPIENTS_SHOWN)).map((r) => (
-              <button
-                key={r.phone || `name:${r.name}`}
-                type="button"
-                onClick={() => onPickRecipient(r)}
-                aria-label={t("known_recipient_pick", { name: r.name })}
-                className="min-h-11 max-w-full rounded-xl border border-ink/15 bg-white px-3 py-1.5 text-left transition-colors hover:border-ink"
-              >
-                <span className="block break-words text-[15px] font-medium leading-tight text-ink">{r.name || "—"}</span>
-                <span className="block text-[13px] text-mute-600">
-                  {[r.lastAddress?.city, r.orderCount > 1 ? `×${r.orderCount}` : null].filter(Boolean).join(" · ") || r.phone}
-                </span>
-              </button>
-            ))}
+            {(showAll ? recipients : recipients.slice(0, RECIPIENTS_SHOWN)).map((r) => {
+              const detail = [r.lastAddress?.city, r.orderCount > 1 ? `×${r.orderCount}` : null].filter(Boolean).join(" · ") || r.phone;
+              return (
+                <button
+                  key={r.phone || `name:${r.name}`}
+                  type="button"
+                  onClick={() => onPickRecipient(r)}
+                  className="min-h-11 max-w-full rounded-xl border border-ink/15 bg-white px-3 py-1.5 text-left transition-colors hover:border-ink"
+                >
+                  <span className="block break-words text-[15px] font-medium leading-tight text-ink">
+                    <span className="sr-only">{t("known_recipient_pick")} </span>{r.name || "—"}
+                  </span>
+                  <span className="block text-[13px] text-mute-600">{detail}</span>
+                </button>
+              );
+            })}
             {!showAll && recipients.length > RECIPIENTS_SHOWN && (
               <AdminButton type="button" variant="ghost" onClick={() => setShowAll(true)}>
                 {t("known_recipients_more", { count: recipients.length - RECIPIENTS_SHOWN })}

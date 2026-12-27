@@ -420,3 +420,153 @@ test("filters and days stay in the address: reloading keeps them, the tab starts
   await expect(page.getByRole("button", { name: "Pago", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "false");
 });
+
+// ─── New order ───────────────────────────────────────────────────────────────
+
+/** The longest order staff can take: a known customer, a funeral, a deposit and a delivery nobody has priced. */
+async function fillLongOrder(page: Page, en: boolean) {
+  page.setDefaultTimeout(8_000); // say which field is missing instead of using up the whole test
+  const label = (es: string, enText: string) => page.getByLabel(en ? enText : es, { exact: true });
+  await label("Teléfono", "Phone").fill("5165550371");
+  await expect(page.getByText(en ? /Returning customer/ : /Cliente recurrente/)).toBeVisible();
+  await label("Tel destinatario", "Recipient phone").fill("5165550142");
+  await label("Destinatario", "Recipient").fill(LONG_NAME);
+  await label("Calle y número", "Street and number").fill("1200 Northern Boulevard West");
+  await label("Ciudad", "City").nth(1).fill("Nowhereville");
+  await label("ZIP", "ZIP").nth(1).fill("99999");
+  await label("Mensaje en tarjeta", "Card message").fill("Con todo nuestro cariño en este momento tan difícil. ".repeat(6));
+  await label("Es para funeral", "For a funeral").check();
+  await page.getByRole("button", { name: en ? "Custom" : "A medida" }).click();
+  await label("Nombre del arreglo", "Arrangement name").fill(LONG_TITLE);
+  await label("Precio ($)", "Price ($)").fill("1193.15");
+  await page.getByRole("button", { name: en ? "Add" : "Agregar", exact: true }).click();
+  await page.getByRole("button", { name: en ? /^Standard \$/ : /^Clásico \$/ }).first().click();
+  // This customer has a house account, so the order starts out charged to it.
+  await page.getByRole("button", { name: en ? "Pending" : "Pendiente", exact: true }).click();
+  await label("Depósito / abono (opcional)", "Deposit / down payment (optional)").fill("200");
+}
+
+for (const locale of ["es", "en"]) {
+  for (const width of [390, 820, 1280]) {
+    test(`${locale} at ${width}px: New order reads well and fits, empty and full, drafts too`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const en = locale === "en";
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/dashboard`);
+      await seedQueue(page);
+      await page.goto(`/${locale}/admin/intake`);
+      await page.waitForLoadState("networkidle");
+      const check = async () => {
+        await expectNoSideScroll(page);
+        await expectNoCutControls(page);
+        await expectTouchSize(page, "main");
+        expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+      };
+      // The site's cookie notice sits over the bar until it is closed, once per device.
+      await page.getByRole("region", { name: "Cookie notice" }).getByRole("button").click();
+      await check();
+      await fillLongOrder(page, en);
+      await expect(page.getByRole("button", { name: /^(Guardar e imprimir ticket|Save and print ticket) · \$[\d,.]+ \+ / })).toBeEnabled();
+      await check();
+      const bar = (await page.getByTestId("save-bar").boundingBox())!;
+      expect(bar.y + bar.height, "the bar sits at the bottom").toBeCloseTo(844, 0);
+      expect(bar.height).toBeLessThanOrEqual(width < 640 ? 130 : 80);
+
+      await page.getByRole("button", { name: en ? "Save draft" : "Guardar borrador" }).click();
+      await expect(page.getByText(en ? "Draft saved" : "Borrador guardado")).toBeVisible();
+      expect((await page.getByTestId("save-bar").boundingBox())!.height, "the draft notice doesn't add a row").toBe(bar.height);
+      await page.getByRole("button", { name: en ? "Drafts" : "Borradores", exact: true }).click();
+      const panel = page.getByRole("dialog");
+      await expect(panel.getByRole("button", { name: en ? "Resume" : "Retomar" }).first()).toBeVisible();
+      await expectNoSideScroll(page);
+      await expectTouchSize(page, "[role=dialog]");
+      expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+    });
+  }
+}
+
+for (const width of [390, 1280]) {
+  test(`at ${width}px the suggested addresses are seen whole, also when editing an order`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, "/es/admin/dashboard");
+    await seedQueue(page);
+    // A customer of its own: the others change address while this runs.
+    await seedOrder(page, {
+      customer: { phone: `51655506${width === 390 ? 10 : 11}`, name: "Vive Aquí", messagingChannel: "none" },
+      fulfillment: {
+        method: "delivery", recipient: { name: "Vive Aquí", phone: "5165550612" },
+        address: { street1: "77 Suggested Lane", city: "Roslyn", state: "NY", zip: "11576", country: "US" }, window: { date: "2099-05-10", slot: "midday" },
+      },
+    });
+    /** Each row is the top thing at its own middle: neither cut by its card nor under the bar. */
+    const seenWhole = async (field: ReturnType<Page["getByLabel"]>) => {
+      await field.scrollIntoViewIfNeeded();
+      await field.fill("77 Sugg");
+      const rows = field.locator("xpath=ancestor::div[contains(@class,'relative')][last()]").locator("ul button").or(page.locator("ul.absolute button"));
+      await expect(rows.first()).toBeVisible();
+      await rows.last().scrollIntoViewIfNeeded();
+      const hidden = await rows.evaluateAll((els) => els.filter((el) => {
+        const b = el.getBoundingClientRect();
+        return !el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+      }).length);
+      expect(hidden).toBe(0);
+      await field.fill("");
+      await expect(rows).toHaveCount(0);
+    };
+    await page.goto("/es/admin/intake");
+    await page.waitForLoadState("networkidle");
+    await seenWhole(page.getByLabel("Dirección del comprador (opcional)"));
+    await seenWhole(page.getByLabel("Calle y número"));
+
+    await page.goto("/es/admin/dashboard");
+    await page.getByRole("button", { name: "Carolina Méndez", exact: true }).first().click();
+    const panel = page.getByRole("dialog");
+    await panel.getByRole("button", { name: "Editar" }).click();
+    await expect(panel.getByLabel("Calle y número")).toBeVisible();
+    await expectNoSideScroll(page);
+    await expectTouchSize(page, "[role=dialog]");
+    expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+    await seenWhole(panel.getByLabel("Calle y número"));
+  });
+}
+
+test("on a phone, no field reached with the keyboard hides behind the save bar", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "/es/admin/intake");
+  await page.waitForLoadState("networkidle");
+  // One product is enough to walk past; the catalog alone is over a hundred stops.
+  await page.getByRole("searchbox").fill("zzz");
+  await page.getByRole("link", { name: "Bandeja" }).focus();
+  const covered: string[] = [];
+  let stops = 0;
+  for (; stops < 80; stops++) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const bar = document.querySelector("[data-testid=save-bar]")!;
+      if (bar.contains(el)) return "bar";
+      const b = el.getBoundingClientRect();
+      const under = Math.round(b.bottom - bar.getBoundingClientRect().top);
+      return under > 0 ? `${el.textContent || (el as HTMLInputElement).labels?.[0]?.textContent || el.id}: ${under}px` : "";
+    });
+    if (at === "bar") break;
+    if (at) covered.push(at);
+  }
+  expect(stops, "reached the bar").toBeLessThan(80);
+  expect(covered).toEqual([]);
+});
+
+test("on a sideways phone, the save bar goes at the end instead of covering the form", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await login(page, "/es/admin/intake");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId("save-bar")).not.toBeInViewport();
+  const save = page.getByRole("button", { name: /^Guardar e imprimir/ });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport();
+});
