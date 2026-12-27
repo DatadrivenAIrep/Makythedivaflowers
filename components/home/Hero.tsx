@@ -43,6 +43,13 @@ export async function Hero({ locale }: { locale: Locale }) {
             className="absolute inset-0 bg-gradient-to-t from-charcoal/85 via-charcoal/45 to-charcoal/10 lg:bg-gradient-to-r lg:from-charcoal/80 lg:via-charcoal/40 lg:to-transparent"
           />
         )}
+        {/* This video opens on a near-white backdrop: shade the lower half, full width so no edge shows */}
+        {season.subject === "behind" && (
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_18%,rgba(14,13,12,0.2)_38%,rgba(14,13,12,0.38)_56%,rgba(14,13,12,0.38)_78%,rgba(14,13,12,0.2)_100%)]"
+          />
+        )}
         {/* Brand accent — radial rouge wash from top-right */}
         <div
           aria-hidden
@@ -101,8 +108,8 @@ export async function Hero({ locale }: { locale: Locale }) {
           </div>
           <div>
             <p
-              className="font-sans text-bone/90 text-base max-w-[46ch] leading-relaxed mt-6"
-              style={{ textShadow: "0 1px 12px rgba(14,13,12,0.6)" }}
+              className="font-sans font-medium text-bone text-[17px] lg:text-lg max-w-[42ch] leading-relaxed mt-6 text-pretty"
+              style={{ textShadow: "0 1px 3px rgba(14,13,12,0.45), 0 0 22px rgba(14,13,12,0.5)" }}
             >
               {copy("sub")}
             </p>
