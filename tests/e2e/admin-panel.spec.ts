@@ -40,6 +40,28 @@ async function expectNoSideScroll(page: Page) {
   expect(content, `side scroll on ${page.url()}`).toBeLessThanOrEqual(screen);
 }
 
+/** Controls cut off by a card with hidden overflow never widen the page, so they need their own check. */
+async function expectNoCutControls(page: Page) {
+  const cut = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("main :is(button, input, select, textarea, a)")) {
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      for (let up = el.parentElement; up && up.tagName !== "MAIN"; up = up.parentElement) {
+        const overflow = getComputedStyle(up).overflowX;
+        if (overflow === "auto" || overflow === "scroll") break; // can be scrolled to
+        if (overflow === "visible") continue;
+        const frame = up.getBoundingClientRect();
+        const lost = Math.max(box.right - frame.right, frame.left - box.left);
+        if (lost > 1) out.push(`${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName}: ${Math.round(lost)}px`);
+        break;
+      }
+    }
+    return out;
+  });
+  expect(cut, `controls cut off on ${page.url()}`).toEqual([]);
+}
+
 test("sign-in page has no accessibility violations, contrast included", async ({ page }) => {
   await page.goto("/es/admin/login");
   await expect(page.getByRole("heading", { name: "Maky the Diva" })).toBeVisible();
@@ -77,6 +99,7 @@ for (const locale of ["es", "en"]) {
         await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => {});
         expect((await header.boundingBox())!.height, `header height on ${route}`).toBeLessThanOrEqual(112);
         await expectNoSideScroll(page);
+        await expectNoCutControls(page);
       }
     });
   }
@@ -108,4 +131,48 @@ test("«Más» works with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   await page.waitForURL((url) => url.pathname === "/es/admin/dashboard/cierre");
   await expect(more).toHaveText("Más · Cierre");
+});
+
+for (const width of [360, 390]) {
+  test(`a price can be saved or cancelled at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, "/es/admin/products");
+    const main = page.locator("main");
+    for (let i = 0; i < 6; i++) {
+      await main.getByRole("button", { name: "Editar precio" }).nth(i * 2).click();
+      await expect(main.getByRole("button", { name: "Guardar" })).toBeVisible();
+      await expectNoCutControls(page);
+      await main.getByRole("button", { name: "Cancelar" }).click();
+    }
+  });
+
+  test(`every setting can be saved at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, "/es/admin/settings");
+    await expect(page.getByRole("button", { name: "Guardar número" })).toBeVisible();
+    await expectNoCutControls(page);
+  });
+}
+
+test("on a sideways phone, the materials bar doesn't cover «Más»", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await login(page, "/es/admin/events");
+  const send = async (url: string, data: unknown) => {
+    const res = await page.request.post(url, { data });
+    expect(res.ok(), url).toBe(true);
+    return res.json();
+  };
+  const unique = Date.now().toString(36);
+  const { material } = await send("/api/admin/materials", { kind: "flower", name: `Rosa ${unique}`, unit: "stem" });
+  const { event: { id } } = await send("/api/admin/events", { name: `Boda ${unique}`, type: "wedding" });
+  const op = (data: unknown) => send(`/api/admin/events/${id}/ops`, data);
+  const { event: withSection } = await op({ op: "section.add", name: "Ceremonia" });
+  const { event: withItem } = await op({ op: "item.add", sectionId: withSection.sections.at(-1).id, name: "Arco" });
+  const itemId = withItem.sections.at(-1).items[0].id;
+  await op({ op: "recipe.set", itemId, lines: [{ materialId: material.id, qtyPerItem: 40, rented: false }] });
+  await page.goto(`/es/admin/events/${id}`);
+  await expect(page.getByText("40 tallos").last()).toBeVisible();
+  await page.locator("header").getByRole("button", { name: /^Más/ }).click();
+  await page.locator("header").getByRole("link", { name: "Campañas" }).click({ timeout: 5_000 });
+  await page.waitForURL((url) => url.pathname === "/es/admin/campaigns");
 });

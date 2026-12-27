@@ -79,7 +79,7 @@ export default function EventsBoard({ locale, initial }: Props) {
         <h1 className="font-display text-4xl leading-none tracking-tight">{t("title")}</h1>
         <div className="ml-auto flex items-center gap-2">
           <Link href={`/${locale}/admin/events/materials`}
-            className="flex min-h-11 items-center rounded-full bg-white px-5 text-[15px] font-medium transition-transform active:scale-[0.97]">
+            className="flex min-h-11 items-center rounded-full border border-ink/15 bg-white px-5 text-[15px] font-medium transition-transform active:scale-[0.97]">
             {t("materials")}
           </Link>
           {newButton}

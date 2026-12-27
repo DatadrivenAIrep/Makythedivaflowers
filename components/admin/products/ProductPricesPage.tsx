@@ -179,7 +179,7 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
     editing?.productId === pid && editing?.variantId === vid;
 
   return (
-    <div className="max-w-[860px] mx-auto p-6">
+    <div className="max-w-[860px] mx-auto py-6 sm:px-6">
       {/* Hidden file input shared across all products */}
       <input
         ref={fileInputRef}
@@ -226,7 +226,7 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
 
           return (
             <div key={product.id} className="bg-white rounded-bento shadow-sm overflow-hidden">
-              <div className="px-5 py-3 border-b border-mute-100 flex items-center gap-3">
+              <div className="px-4 sm:px-5 py-3 border-b border-mute-100 flex flex-wrap items-center gap-x-3 gap-y-2">
                 {/* Thumbnail with upload overlay */}
                 {imageSrc && (
                   <div className="relative flex-shrink-0 group">
@@ -268,7 +268,7 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex min-w-0 flex-1 basis-36 items-center gap-2">
                   <span className="font-display text-sm text-ink truncate">{product.title[locale]}</span>
                   <span className="text-xs text-mute-400 capitalize flex-shrink-0">{product.category}</span>
                 </div>
@@ -311,7 +311,7 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
 
                     return (
                       <tr key={variant.id} className="border-t border-admin-line first:border-0">
-                        <td className="px-5 py-3 text-mute-700">
+                        <td className="px-4 sm:px-5 py-3 text-mute-700">
                           {variant.label[locale]}
                           {variant.subtitle && (
                             <span className="ml-1.5 text-xs text-mute-400">{variant.subtitle[locale]}</span>
@@ -319,14 +319,14 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
                         </td>
 
                         {/* Base price */}
-                        <td className="px-3 py-3 text-right tabular-nums text-mute-400 text-xs whitespace-nowrap">
+                        <td className="px-1 sm:px-3 py-3 text-right tabular-nums text-mute-400 text-xs whitespace-nowrap">
                           {hasOverride ? (
                             <span>{t("base_label")}: {money(variant.priceCents)}</span>
                           ) : null}
                         </td>
 
                         {/* Active price / edit */}
-                        <td className="px-5 py-3 text-right whitespace-nowrap">
+                        <td className="px-4 sm:px-5 py-3 text-right whitespace-nowrap">
                           {isEditing(product.id, variant.id) ? (
                             <span className="inline-flex items-center gap-1.5">
                               <span className="text-mute-500 text-sm">$</span>

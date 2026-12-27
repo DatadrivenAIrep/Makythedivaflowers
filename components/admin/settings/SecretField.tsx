@@ -107,7 +107,7 @@ export default function SecretField({
       </div>
 
       <div className="flex gap-2">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <input
             type={show ? "text" : "password"}
             value={input}

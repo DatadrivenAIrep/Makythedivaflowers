@@ -102,7 +102,7 @@ export default function EventSheetView({ locale, today: firstToday, initial }: P
           </header>
           {(notice || printBlocked) && (
             // Sticks below the panel's header, so a failure is seen from anywhere in a long sheet.
-            <div role="alert" className="sticky top-32 z-20 mb-6 flex items-center gap-2 rounded-2xl bg-rose-50 p-4 text-[15px] text-rose-800 shadow-lg">
+            <div role="alert" className="sticky top-32 z-[6] mb-6 flex items-center gap-2 rounded-2xl bg-rose-50 p-4 text-[15px] text-rose-800 shadow-lg">
               <div className="flex-1">
                 {notice && <p>{t(`error_${notice}`)}</p>}
                 {notice === "session" && (

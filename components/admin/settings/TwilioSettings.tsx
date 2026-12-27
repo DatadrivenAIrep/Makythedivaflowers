@@ -205,7 +205,7 @@ export default function TwilioSettings() {
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
               placeholder={t("twilio_phone_placeholder")}
-              className="flex-1 p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
+              className="min-w-0 flex-1 p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
             />
             <button
               type="button"
