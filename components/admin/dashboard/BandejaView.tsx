@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WarningCircle, CheckCircle } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
+import StatBand from "@/components/admin/ui/StatBand";
 import DashboardShell from "./DashboardShell";
 import OrderDetailDrawer from "./OrderDetailDrawer";
 import DeliverSheet from "./DeliverSheet";
@@ -67,7 +68,7 @@ export default function BandejaView({ locale }: { locale: string }) {
     flashTitle(ids.length);
   }, []);
 
-  const { queue, feed, attention, lastUpdated, error, refresh } = useDashboardPolling({ onNewItem });
+  const { queue, feed, attention, deliveriesToday, lastUpdated, error, refresh } = useDashboardPolling({ onNewItem });
   // SMS replies get their own card; orders have the pending queue below.
   const newRequests = (attention?.items ?? []).filter((item) => item.kind === "inquiry" || item.kind === "contact");
   const unreadSms = (attention?.items ?? []).filter((item) => item.kind === "sms");
@@ -142,6 +143,7 @@ export default function BandejaView({ locale }: { locale: string }) {
             <AdminButton variant="danger" className="ml-auto" onClick={() => { void refresh(); }}>{t("retry")}</AdminButton>
           </div>
         )}
+        <StatBand items={[{ id: "deliveries", label: t("nav_run_sheet"), value: String(deliveriesToday ?? "—") }]} />
         <SmsInboxWidget locale={locale} items={unreadSms} />
 
         <section className="mb-6">
