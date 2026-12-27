@@ -29,6 +29,9 @@ export type UpcomingDate = {
   kind: DateKind; label?: string; recipientPhone?: string; date: string; daysUntil: number;
 };
 
+/** `thumb`: its photo; null for a custom piece or one no longer in the catalogue. */
+export type ProductRow = ProductRevenue & { thumb: string | null };
+
 export type MetricsPayload = {
   range: MetricsRange;
   period: Period;
@@ -41,7 +44,7 @@ export type MetricsPayload = {
   trend: TrendPoint[];
   insights: Insight[];
   sales: {
-    channels: ChannelShare[]; channelTrend: ChannelBucket[]; products: ProductRevenue[];
+    channels: ChannelShare[]; channelTrend: ChannelBucket[]; products: ProductRow[];
     promos: PromoStats & DigitalCardStats & { giftCardsIssuedCents: number }; byZone: ZoneRank[];
   };
   operations: { heatmap: Heatmap; upcoming: DayLoad[] };
@@ -167,6 +170,7 @@ export function getMetrics(range: MetricsRange, now: Date, locale: "en" | "es", 
   const atRisk: AtRiskCustomer[] = listCustomers({ segment: "at_risk", sort: "ltv", limit: 10 }, now).customers.map((c) => ({
     id: c.id, name: c.name, phone: c.phone, orderCount: c.metrics.orderCount, ltvCents: c.metrics.ltvCents, lastOrderAt: c.metrics.lastOrderAt,
   }));
+  const photos = new Map(getPricedProducts().map((p) => [p.id, p.images[0]?.src ?? null]));
   const holiday = nextHoliday(today);
   const lastYearHoliday = holiday
     ? holidaysForYear(Number(holiday.date.slice(0, 4)) - 1).find((h) => h.id === holiday.id)
@@ -208,7 +212,8 @@ export function getMetrics(range: MetricsRange, now: Date, locale: "en" | "es", 
     sales: {
       channels,
       channelTrend: channelTrend(cur, period),
-      products: productRevenue(cur, prev, lineResolver(locale, labels.customProducts)),
+      products: productRevenue(cur, prev, lineResolver(locale, labels.customProducts))
+        .map((p) => ({ ...p, thumb: photos.get(p.key) ?? null })),
       promos: { ...promoStats(cur), ...digitalCardStats(cur), giftCardsIssuedCents: giftCardsIssuedCents(period.start, period.end) },
       byZone: byZone(cur.filter(isLive), resolveZone, labels.unknownZone),
     },

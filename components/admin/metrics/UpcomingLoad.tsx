@@ -15,7 +15,7 @@ export default function UpcomingLoad({ days, locale }: { days: DayLoad[]; locale
   const peaks = days.filter((d) => busy(d.count));
   return (
     <div>
-      <div className="flex h-24 items-end gap-1" role="group" aria-label={t("upcoming_title")}>
+      <div className="flex h-32 items-end gap-1" role="group" aria-label={t("upcoming_title")}>
         {days.map((d, i) => (
           <div
             key={d.date}
@@ -28,21 +28,21 @@ export default function UpcomingLoad({ days, locale }: { days: DayLoad[]; locale
             onFocus={() => setActive(i)}
             onBlur={() => setActive(null)}
           >
-            <div className="w-full max-w-6 rounded-t" style={{ height: `${(d.count / max) * 100}%`, minHeight: d.count ? 3 : 0, background: busy(d.count) ? "#B8345E" : "#DCD5C9" }} />
+            <div className="w-full max-w-7 rounded-t-md" style={{ height: `${(d.count / max) * 100}%`, minHeight: d.count ? 3 : 0, background: busy(d.count) ? "#B8345E" : "#DCD5C9" }} />
           </div>
         ))}
       </div>
       {days.length > 0 && (
-        <div className="mt-1 flex justify-between text-[11px] text-ink/50">
+        <div className="mt-1 flex justify-between text-[13px] text-mute-600">
           <span>{label(days[0].date)}</span>
           <span>{label(days[days.length - 1].date)}</span>
         </div>
       )}
-      <div role="status" className="mt-1 min-h-4 text-xs font-semibold text-ink/80">
+      <div role="status" className="mt-1 min-h-5 text-[13px] font-bold text-ink">
         {active !== null && name(days[active])}
       </div>
       {peaks.length > 0 && (
-        <p className="mt-1 text-xs text-ink/70">{peaks.map((d) => `${label(d.date)}: ${t("upcoming_count", { count: d.count })}`).join(" · ")}</p>
+        <p className="mt-1 text-[13px] text-mute-600">{peaks.map((d) => `${label(d.date)}: ${t("upcoming_count", { count: d.count })}`).join(" · ")}</p>
       )}
       <table className="sr-only" aria-label={t("upcoming_title")}>
         <tbody>{days.map((d) => <tr key={d.date}><td>{label(d.date)}</td><td>{d.count}</td></tr>)}</tbody>

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { getMetrics } from "@/lib/metrics-storage";
+import { PRODUCTS } from "@/data/products";
 
 // 2026-10-12 15:00 New York.
 const NOW = new Date("2026-10-12T19:00:00Z");
@@ -59,6 +60,16 @@ describe("getMetrics", () => {
     expect(m.sales.products[0]).toMatchObject({ key: "__custom__", name: "Personalizados", qty: 2, cents: 8000 });
     expect(m.kpis.pendingCount).toBe(1);
     expect(m.kpis.pendingCents).toBe(7000);
+  });
+
+  it("a product carries its photo; a custom one, none", () => {
+    seed({ at: "2026-10-05T15:00:00Z", lines: [
+      { kind: "catalog", productId: PRODUCTS[0].id, qty: 1 },
+      { kind: "custom", title: "Especial", priceCents: 1, qty: 1 },
+      { kind: "catalog", productId: "ya-no-existe", qty: 1 },
+    ] });
+    const photo = Object.fromEntries(getMetrics("30d", NOW, "es", LABELS).sales.products.map((p) => [p.key, p.thumb]));
+    expect(photo).toEqual({ [PRODUCTS[0].id]: PRODUCTS[0].images[0].src, __custom__: null, "ya-no-existe": null });
   });
 
   it("builds the operations tab from scheduled days", () => {

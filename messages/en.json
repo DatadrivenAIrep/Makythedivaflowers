@@ -2250,7 +2250,12 @@
     "holiday_christmas": "Christmas",
     "kind_birthday": "Birthday",
     "kind_anniversary": "Anniversary",
-    "kind_custom": "Date"
+    "kind_custom": "Date",
+    "retry": "Try again",
+    "range_label": "Period",
+    "delta_up": "up",
+    "delta_down": "down",
+    "zone_orders": "{n, plural, one {# order} other {# orders}}"
   },
   "admin_tax_exempt": {
     "title": "Sales tax",

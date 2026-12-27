@@ -42,7 +42,7 @@ const payload: MetricsPayload = {
       { channel: "event", cents: 0, orders: 0, sharePct: 0, shareDeltaPts: null },
     ],
     channelTrend: [{ key: "2026-10-12", ...zeroCh, web: 60000 }],
-    products: [{ key: "a", name: "Docena de rosas", qty: 18, cents: 171000, delta: { kind: "pct", pct: 22 } }],
+    products: [{ key: "a", name: "Docena de rosas", qty: 18, cents: 171000, delta: { kind: "pct", pct: 22 }, thumb: null }],
     promos: { discountCents: 41000, promoOrders: 23, giftCardRedeemedCents: 54000, funeralOrders: 6, funeralSharePct: 11, digitalCardOrders: 9, digitalCardSharePct: 16, giftCardsIssuedCents: 125000 },
     byZone: [{ zoneId: "albertson", label: "Albertson", orderCount: 20, cents: 210000 }],
   },
@@ -63,7 +63,8 @@ describe("MetricsView", () => {
   it("shows the summary: KPIs with deltas, the chart and the insights", () => {
     wrap(<MetricsView locale="es" initial={payload} />);
     expect(screen.getByText("$12,480")).toBeDefined();
-    expect(screen.getByText("▲ 18%")).toBeDefined();
+    expect(screen.getByTestId("stat-revenue").parentElement).toHaveTextContent(/sube\s*18%/);
+    expect(screen.getByTestId("stat-new_customers").parentElement).toHaveTextContent(/baja\s*4%/);
     expect(screen.getByText("Clientes nuevos")).toBeDefined();
     expect(screen.getByText("7 órdenes con pago pendiente ($1,840).")).toBeDefined();
     expect(screen.getByText("Halloween en 19 días. El año pasado esa semana vendiste $2,300.")).toBeDefined();
@@ -127,9 +128,46 @@ describe("MetricsView", () => {
     wrap(<MetricsView locale="es" initial={payload} />);
     fireEvent.click(screen.getByRole("button", { name: "7 días" }));
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe("No se pudo actualizar. Se muestran los datos anteriores.");
+    expect(alert).toHaveTextContent("No se pudo actualizar. Se muestran los datos anteriores.");
     expect(screen.getByText("96")).toBeDefined();
     expect(screen.getByRole("button", { name: "30 días" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "7 días" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("«Por cobrar» goes to Cuentas", () => {
+    wrap(<MetricsView locale="es" initial={payload} />);
+    expect(screen.getByRole("link", { name: /Por cobrar/ })).toHaveAttribute("href", "/es/admin/accounts");
+  });
+
+  it("tabs move with the arrows, and only the open one is a Tab stop", () => {
+    wrap(<MetricsView locale="es" initial={payload} />);
+    const tab = (name: string) => screen.getByRole("tab", { name });
+    tab("Ventas").focus();
+    fireEvent.keyDown(tab("Ventas"), { key: "ArrowRight" });
+    expect(tab("Operación")).toHaveAttribute("aria-selected", "true");
+    expect(tab("Operación")).toHaveFocus();
+    expect(tab("Ventas")).toHaveAttribute("tabindex", "-1");
+    fireEvent.keyDown(tab("Operación"), { key: "End" });
+    expect(tab("Clientes")).toHaveFocus();
+    fireEvent.keyDown(tab("Clientes"), { key: "ArrowRight" });
+    expect(tab("Ventas")).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Ventas" })).toBeInTheDocument();
+  });
+
+  it("no emoji is left in any tab", () => {
+    wrap(<MetricsView locale="es" initial={payload} />);
+    for (const name of ["Ventas", "Operación", "Clientes"]) {
+      fireEvent.click(screen.getByRole("tab", { name }));
+      expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}|[▲▼→]/u);
+    }
+  });
+
+  it("«try again» asks for the period that failed", async () => {
+    const spy = vi.spyOn(global, "fetch").mockImplementation(async () => new Response("{}", { status: 500 }));
+    wrap(<MetricsView locale="es" initial={payload} />);
+    fireEvent.click(screen.getByRole("button", { name: "7 días" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(String(spy.mock.calls[1][0])).toContain("range=7d");
   });
 });

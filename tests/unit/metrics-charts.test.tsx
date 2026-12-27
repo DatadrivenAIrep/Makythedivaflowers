@@ -1,8 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
-import KpiCard from "@/components/admin/metrics/KpiCard";
+import DeltaNote from "@/components/admin/metrics/DeltaNote";
 import SalesTrendChart from "@/components/admin/metrics/SalesTrendChart";
 import ChannelColumns from "@/components/admin/metrics/ChannelColumns";
 import HeatmapGrid from "@/components/admin/metrics/Heatmap";
@@ -28,20 +28,20 @@ describe("format", () => {
   });
 });
 
-describe("KpiCard", () => {
+describe("DeltaNote", () => {
   it("shows the delta with its direction", () => {
-    wrap(<KpiCard label="Ingresos cobrados" value="$12,480" delta={{ kind: "pct", pct: 18 }} />);
-    expect(screen.getByText("▲ 18%")).toBeDefined();
+    wrap(<DeltaNote delta={{ kind: "pct", pct: 18 }} />);
+    expect(document.body.textContent).toMatch(/sube\s*18%/);
   });
   it("says 'nuevo' when there was nothing before", () => {
-    wrap(<KpiCard label="Órdenes" value="3" delta={{ kind: "new" }} />);
+    wrap(<DeltaNote delta={{ kind: "new" }} />);
     expect(screen.getByText("nuevo")).toBeDefined();
   });
 });
 
-describe("KpiCard empty delta", () => {
+describe("DeltaNote empty delta", () => {
   it("shows a dash when there is no comparison", () => {
-    const { container } = wrap(<KpiCard label="Órdenes" value="0" delta={{ kind: "none" }} />);
+    const { container } = wrap(<DeltaNote delta={{ kind: "none" }} />);
     expect(container.textContent).toContain("—");
   });
 });
@@ -173,5 +173,36 @@ describe("x-axis labels do not collide (final fix)", () => {
     const labels = axisLabels(container);
     expect(labels).toContain("12 oct");
     expect(labels).not.toContain("11 oct");
+  });
+});
+
+describe("charts are drawn at the width they have", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 };
+  const days = Array.from({ length: 30 }, (_, i) => addDaysStr("2026-09-13", i));
+
+  it.each([
+    ["trend", () => <SalesTrendChart granularity="day" locale="es" points={days.map((key) => ({ key, revenueCents: 1000, orders: 1, prevRevenueCents: 500, prevOrders: 1 }))} />],
+    ["channels", () => <ChannelColumns granularity="day" locale="es" shares={[]} buckets={days.map((key) => ({ key, ...zero, web: 1000 }))} />],
+  ])("%s keeps its text legible on a phone", (_name, chart) => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(330);
+    const { container } = wrap(chart());
+    const svg = container.querySelector("svg[viewBox^='0 0 330 ']")!;
+    expect(svg).not.toBeNull();
+    const texts = [...svg.querySelectorAll("text")];
+    expect(texts.length).toBeGreaterThan(3);
+    for (const text of texts) expect(Number(text.getAttribute("font-size"))).toBeGreaterThanOrEqual(13);
+    // Dates along the bottom: at least a word's width between them.
+    const xs = texts.filter((t) => /^\d+ \S+$/.test(t.textContent ?? "")).map((t) => Number(t.getAttribute("x"))).sort((a, b) => a - b);
+    expect(xs.length).toBeGreaterThan(1);
+    xs.slice(1).forEach((x, i) => expect(x - xs[i]).toBeGreaterThanOrEqual(44));
+  });
+
+  it("each channel keeps its color and place, whatever it sells", () => {
+    const share = (channel: "web" | "phone" | "whatsapp" | "walk-in" | "event", cents: number) => ({ channel, cents, orders: 1, sharePct: 20, shareDeltaPts: null });
+    wrap(<ChannelColumns granularity="day" locale="es" buckets={[]} shares={[share("event", 5), share("web", 4), share("walk-in", 3), share("phone", 2), share("whatsapp", 1)]} />);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent?.match(/^\D+(?= 20%)/)?.[0])).toEqual(["Teléfono", "Web", "WhatsApp", "Tienda", "Eventos"]);
+    expect(rows.map((r) => r.querySelector("[data-color]")?.getAttribute("data-color"))).toEqual(["#B8345E", "#4C8FC7", "#A66A00", "#8E6CC9", "#1F8A70"]);
   });
 });

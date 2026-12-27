@@ -1,9 +1,16 @@
 "use client";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { METRICS_RANGES, type MetricsRange } from "@/lib/metrics/period";
+import { METRICS_RANGES, type Delta, type MetricsRange } from "@/lib/metrics/period";
 import type { MetricsPayload } from "@/lib/metrics-storage";
-import KpiCard from "./KpiCard";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Card from "@/components/admin/ui/Card";
+import Choices from "@/components/admin/ui/Choices";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
+import StatBand from "@/components/admin/ui/StatBand";
+import DeltaNote from "./DeltaNote";
 import SalesTrendChart from "./SalesTrendChart";
 import InsightList, { type TabId } from "./InsightList";
 import SalesTab from "./SalesTab";
@@ -25,7 +32,8 @@ export default function MetricsView({ locale, initial }: Props) {
   const [range, setRange] = useState<MetricsRange>(initial.range);
   const [tab, setTab] = useState<TabId>("sales");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  /** The period that could not be loaded, so «try again» asks for that one. */
+  const [failed, setFailed] = useState<MetricsRange | null>(null);
   const latest = useRef(0);
 
   async function pick(r: MetricsRange) {
@@ -39,12 +47,12 @@ export default function MetricsView({ locale, initial }: Props) {
       const next = (await res.json()) as MetricsPayload;
       if (id !== latest.current) return; // a newer request superseded this one
       setData(next);
-      setError(false);
+      setFailed(null);
       setLoading(false);
     } catch {
       if (id !== latest.current) return;
       setRange(shownRange); // pills must match the data actually shown
-      setError(true);
+      setFailed(r);
       setLoading(false);
     }
   }
@@ -55,72 +63,44 @@ export default function MetricsView({ locale, initial }: Props) {
   }
 
   const k = data.kpis;
+  const panelId = (id: TabId) => `panel-${id}`;
+  const vsPrev = (d: Delta) => <><DeltaNote delta={d} />{d.kind === "pct" && ` ${t("delta_vs_prev")}`}</>;
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="font-display text-2xl text-ink">{t("title")}</h1>
-        <div className="ml-auto flex flex-wrap gap-1" role="group">
-          {METRICS_RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              aria-pressed={range === r}
-              onClick={() => void pick(r)}
-              className={`min-h-10 rounded-full px-3.5 text-sm ${range === r ? "bg-rouge text-bone" : "border border-ink/15 bg-white hover:bg-ink/5"}`}
-            >
-              {t(`range_${r}`)}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+      <PageHeading wide title={t("title")} actions={
+        <Choices look="segmented" label={t("range_label")} value={range} onChange={(r) => void pick(r)}
+          options={METRICS_RANGES.map((r) => ({ id: r, label: t(`range_${r}`) }))} />
+      } />
 
-      {error && (
-        <div role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">
-          {t("load_error")}
+      {failed && (
+        <div className="mt-5">
+          <Notice action={<AdminButton onClick={() => void pick(failed)}>{t("retry")}</AdminButton>}>{t("load_error")}</Notice>
         </div>
       )}
 
-      <div className={`transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
-        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          <KpiCard label={t("kpi_revenue")} value={money(k.revenue.value)} delta={k.revenue.delta} />
-          <KpiCard label={t("kpi_orders")} value={String(k.orders.value)} delta={k.orders.delta} />
-          <KpiCard label={t("kpi_aov")} value={money(k.aov.value)} delta={k.aov.delta} />
-          <KpiCard label={t("kpi_new_customers")} value={String(k.newCustomers.value)} delta={k.newCustomers.delta} />
-          <KpiCard
-            label={t("kpi_pending")}
-            value={money(k.pendingCents + k.houseAccountsCents)}
-            sub={t("kpi_pending_sub", { n: k.pendingCount, amount: money(k.houseAccountsCents) })}
-            href={`/${locale}/admin/accounts`}
-          />
-        </div>
+      <div className={`mt-5 flex flex-col gap-4 transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
+        <StatBand items={[
+          { id: "revenue", label: t("kpi_revenue"), value: money(k.revenue.value), note: vsPrev(k.revenue.delta) },
+          { id: "orders", label: t("kpi_orders"), value: String(k.orders.value), note: vsPrev(k.orders.delta) },
+          { id: "aov", label: t("kpi_aov"), value: money(k.aov.value), note: vsPrev(k.aov.delta) },
+          { id: "new_customers", label: t("kpi_new_customers"), value: String(k.newCustomers.value), note: vsPrev(k.newCustomers.delta) },
+          { id: "pending", label: t("kpi_pending"), value: money(k.pendingCents + k.houseAccountsCents), href: `/${locale}/admin/accounts`,
+            note: t("kpi_pending_sub", { n: k.pendingCount, amount: money(k.houseAccountsCents) }) },
+        ]} />
 
-        <div className="mb-4 grid gap-3 lg:grid-cols-[1.7fr_1fr]">
-          <div className="rounded-2xl border border-admin-line bg-white p-3.5">
-            <SalesTrendChart points={data.trend} granularity={data.period.granularity} locale={locale} />
-          </div>
-          <div className="rounded-2xl border border-admin-line bg-white p-3.5">
-            <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("insights_title")}</div>
+        <div className="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
+          <Card><SalesTrendChart points={data.trend} granularity={data.period.granularity} locale={locale} /></Card>
+          <Card>
+            <SectionTitle title={t("insights_title")} />
             <InsightList insights={data.insights} onTab={openTab} />
-          </div>
+          </Card>
         </div>
 
-        <div id="metrics-tabs" role="tablist" aria-label={t("title")} className="mb-3 flex gap-5 border-b border-mute-200">
-          {TABS.map((x) => (
-            <button
-              key={x.id}
-              id={`tab-${x.id}`}
-              role="tab"
-              type="button"
-              aria-selected={tab === x.id}
-              aria-controls={`panel-${x.id}`}
-              onClick={() => setTab(x.id)}
-              className={`-mb-px border-b-2 py-2 text-sm ${tab === x.id ? "border-rouge font-semibold text-ink" : "border-transparent text-ink/60 hover:text-ink"}`}
-            >
-              {t(x.key)}
-            </button>
-          ))}
+        <div id="metrics-tabs" className="scroll-mt-24 pt-2">
+          <Choices look="segmented" as="tabs" label={t("title")} value={tab} onChange={setTab} panelId={panelId}
+            options={TABS.map((x) => ({ id: x.id, label: t(x.key) }))} />
         </div>
-        <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <div id={panelId(tab)} role="tabpanel" aria-labelledby={`${panelId(tab)}-tab`}>
           {tab === "sales" && <SalesTab data={data} locale={locale} />}
           {tab === "operations" && <OperationsTab data={data} locale={locale} />}
           {tab === "customers" && <CustomersTab data={data} locale={locale} />}
