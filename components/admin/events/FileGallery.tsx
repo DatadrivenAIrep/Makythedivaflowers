@@ -134,7 +134,7 @@ export default function FileGallery({ files, arch = false }: Props) {
           </li>
         ))}
       </ul>
-      {failed && <p role="alert" className="text-sm text-rose-800">{t("error_delete_file")}</p>}
+      {failed && <p role="alert" className="text-sm text-admin-urgent-ink">{t("error_delete_file")}</p>}
       {open && <PhotoViewer {...open} onClose={() => setOpen(null)} />}
     </div>
   );

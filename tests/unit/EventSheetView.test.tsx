@@ -108,7 +108,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 describe("EventSheetView", () => {
   it("shows the sheet with a link back to the board", async () => {
     await view();
-    expect(screen.getByRole("link", { name: "← Eventos" })).toHaveAttribute("href", "/es/admin/events");
+    expect(screen.getByRole("link", { name: "Eventos" })).toHaveAttribute("href", "/es/admin/events");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Boda Ana");
     expect(field("Lugar")).toHaveValue("Crest Hollow");
     expect(screen.getByRole("region", { name: "Ramo" })).toContainElement(field("Nombre de la pieza"));
@@ -554,7 +554,7 @@ describe("EventSheetView", () => {
       await view();
       const confirm = vi.fn(() => false);
       vi.stubGlobal("confirm", confirm);
-      const back = screen.getByRole("link", { name: "← Eventos" });
+      const back = screen.getByRole("link", { name: "Eventos" });
       await type(field("Descripción"), "Alto");
       await act(async () => { expect(fireEvent.click(back)).toBe(false); });
       expect(confirm).toHaveBeenCalledTimes(1);
@@ -596,7 +596,7 @@ describe("EventSheetView", () => {
       await view();
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Una pieza más" }));
-        fireEvent.click(screen.getByRole("link", { name: "← Eventos" }));
+        fireEvent.click(screen.getByRole("link", { name: "Eventos" }));
       });
       expect(confirm).toHaveBeenCalledTimes(1);
       expect(router.push).not.toHaveBeenCalled();

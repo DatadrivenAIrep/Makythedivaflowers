@@ -2739,7 +2739,7 @@
     "cancel": "Cancelar",
     "error_load": "No se pudo cargar. Intenta de nuevo.",
     "error_create": "No se pudo crear el evento. Intenta de nuevo.",
-    "back": "← Eventos",
+    "back": "Eventos",
     "details": "Datos del evento",
     "time": "Hora",
     "venue_address": "Dirección",
@@ -2896,6 +2896,10 @@
     "delete_event_type": "Para confirmar, escribe el nombre del evento: {name}",
     "delete_event_name": "Nombre del evento que se borra",
     "delete_event_confirm": "Borrar para siempre",
-    "error_delete_event": "No se pudo borrar el evento. Intenta de nuevo."
+    "error_delete_event": "No se pudo borrar el evento. Intenta de nuevo.",
+    "close": "Cerrar",
+    "creating": "Creando…",
+    "create_unknown": "No hubo respuesta y puede que el evento ya esté creado. Revisa la lista de eventos antes de repetir.",
+    "board_description": "Hojas de producción de bodas y eventos, con sus piezas y materiales."
   }
 }

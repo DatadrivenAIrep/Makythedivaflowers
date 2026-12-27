@@ -25,7 +25,7 @@ export default function BaseReturns() {
 
   return (
     <section aria-label={t("rented_bases")} className={CARD}>
-      <h2 className="mb-1 font-display text-xl tracking-tight">{t("rented_bases")}</h2>
+      <h2 className="mb-1 font-display text-xl font-medium tracking-[-0.01em]">{t("rented_bases")}</h2>
       <ul className="flex flex-col gap-5">
         {rows.map(({ materialId, out, returned, pending }) => {
           const material = materialLabel(sheet.materials[materialId]);
@@ -36,7 +36,7 @@ export default function BaseReturns() {
                 <span className="shrink-0 text-sm text-mute-500">{t("returns_out", { count: out })}</span>
               </div>
               <div aria-hidden className="my-2 h-1.5 overflow-hidden rounded-full bg-mute-200">
-                <div className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${pending === 0 ? "bg-success" : "bg-rouge"}`}
+                <div className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${pending === 0 ? "bg-admin-good-ink" : "bg-rouge"}`}
                   style={{ width: `${(returned / out) * 100}%` }} />
               </div>
               <div className="flex flex-wrap items-center gap-2 text-[15px]">
@@ -44,7 +44,7 @@ export default function BaseReturns() {
                 <SavedField type="number" inputMode="numeric" value={String(returned)} label={t("returns_field", { material })}
                   className="w-18 text-center" onSave={(text) => save(materialId, out, returned, text)} />
                 {pending === 0 ? (
-                  <span className="ml-auto flex items-center gap-1 font-medium text-success">
+                  <span className="ml-auto flex items-center gap-1 font-medium text-admin-good-ink">
                     <CheckCircle size={18} weight="fill" aria-hidden />
                     {t("returns_done")}
                   </span>

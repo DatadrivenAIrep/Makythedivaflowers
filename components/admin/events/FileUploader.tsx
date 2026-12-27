@@ -128,7 +128,7 @@ export default function FileUploader({ itemId, floorplan = false, label, ariaLab
               <div className="min-w-24 flex-1">
                 <p className="truncate">{row.name}</p>
                 {row.error ? (
-                  <p role="alert" className="text-rose-800">{message(row.error)}</p>
+                  <p role="alert" className="text-admin-urgent-ink">{message(row.error)}</p>
                 ) : (
                   // Without a value the bar is indeterminate: waiting, preparing or sending the first part.
                   <progress className="h-2 w-full accent-rouge" aria-label={t("uploading", { name: row.name })}

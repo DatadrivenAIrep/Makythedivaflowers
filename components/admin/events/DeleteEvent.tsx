@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { confirmsEventName } from "@/lib/events";
 import { useEventSheet } from "./EventSheetView";
-import { BUTTON, CARD, FIELD, TEXT_BUTTON } from "./styles";
+import { BUTTON, CARD, FIELD, HEADING, TEXT_BUTTON } from "./styles";
 import { useOneAtATime } from "./useOneAtATime";
 
 /** Deletes the whole event, once its name has been typed. */
@@ -59,15 +59,15 @@ export default function DeleteEvent() {
   }
   return (
     <form onSubmit={remove} aria-label={t("delete_event")} className={`${CARD} flex flex-col gap-3`}>
-      <h2 className="font-display text-2xl tracking-tight">{t("delete_event")}</h2>
+      <h2 className={HEADING}>{t("delete_event")}</h2>
       <p className="text-[15px]">{t("delete_event_warning")}</p>
       <p className="text-[15px]">{t("delete_event_type", { name: sheet.name })}</p>
       <input autoFocus autoComplete="off" autoCorrect="off" value={typed} onChange={(e) => setTyped(e.target.value)}
         aria-label={t("delete_event_name")} className={FIELD} />
-      {error && <p role="alert" className="text-sm text-rose-800">{t(error)}</p>}
+      {error && <p role="alert" className="text-sm text-admin-urgent-ink">{t(error)}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={!confirmed || busy || deleted}
-          className="min-h-11 rounded-full bg-error px-5 text-[15px] font-medium text-bone transition-transform active:scale-[0.97] disabled:opacity-40">
+          className="min-h-11 rounded-full bg-error px-5 text-[15px] font-bold text-white transition-transform active:scale-[0.97] disabled:opacity-40">
           {t("delete_event_confirm")}
         </button>
         <button type="button" disabled={busy || deleted} onClick={close} className={BUTTON}>{t("cancel")}</button>

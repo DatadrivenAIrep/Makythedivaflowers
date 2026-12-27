@@ -47,7 +47,7 @@ export default function MaterialTotals() {
   }
 
   return (
-    <section id={TOTALS_ID} aria-label={t("totals_title")} className="scroll-mt-32 rounded-3xl bg-ink px-5 pb-4 pt-6 text-bone">
+    <section id={TOTALS_ID} aria-label={t("totals_title")} className="scroll-mt-32 rounded-admin-card bg-ink px-5 pb-4 pt-6 text-bone">
       <h2 className="font-display text-2xl tracking-tight">{t("to_buy")}</h2>
       <p className="mb-4 text-[15px] text-mute-300">
         {flowers.length + bases.length === 0 ? t("totals_empty") : t("items", { count: pieces })}

@@ -2739,7 +2739,7 @@
     "cancel": "Cancel",
     "error_load": "Could not load. Try again.",
     "error_create": "Could not create the event. Try again.",
-    "back": "← Events",
+    "back": "Events",
     "details": "Event details",
     "time": "Time",
     "venue_address": "Address",
@@ -2896,6 +2896,10 @@
     "delete_event_type": "To confirm, type the name of the event: {name}",
     "delete_event_name": "Name of the event to delete",
     "delete_event_confirm": "Delete forever",
-    "error_delete_event": "The event could not be deleted. Try again."
+    "error_delete_event": "The event could not be deleted. Try again.",
+    "close": "Close",
+    "creating": "Creating…",
+    "create_unknown": "There was no answer and the event may already exist. Check the list of events before trying again.",
+    "board_description": "Production sheets for weddings and events, with their pieces and materials."
   }
 }

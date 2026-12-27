@@ -51,7 +51,7 @@ export default function EventDetails() {
         {t(open ? "hide_details" : "see_details")}
       </button>
       {/* The field that says so itself is out of sight. */}
-      {!open && <span className="ml-3 hidden text-[15px] text-rose-800 group-has-[[aria-invalid=true]]:inline">{t("unsaved")}</span>}
+      {!open && <span className="ml-3 hidden text-[15px] text-admin-urgent-ink group-has-[[aria-invalid=true]]:inline">{t("unsaved")}</span>}
       {/* Hidden, not removed: a text that could not be saved must still be there. */}
       <div id={formId} hidden={!open} className={`${CARD} mt-1 ${open ? "flex flex-col gap-6" : ""}`}>
         <EventHeaderForm />

@@ -77,7 +77,7 @@ export default function MaterialPicker({ kind, onPick, onClose }: Props) {
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-[0_4px_24px_rgb(14_13_12/0.08)]">
+    <div className="mt-2 flex flex-col gap-2 rounded-admin-card bg-white p-3 shadow-[0_4px_24px_rgb(14_13_12/0.08)]">
       <div className="flex flex-wrap gap-2">
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={keys} maxLength={TEXT_LIMITS.name}
           aria-label={t(flower ? "flower_type" : "base_name")} placeholder={t(flower ? "flower_type" : "base_name")}

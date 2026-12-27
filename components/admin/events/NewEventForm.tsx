@@ -2,9 +2,11 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { X } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Field, { Select } from "@/components/admin/ui/Field";
+import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
+import Notice from "@/components/admin/ui/Notice";
 import { TEXT_LIMITS, type EventType } from "@/lib/events";
-import { ALERT, FIELD, ICON_BUTTON, PRIMARY } from "./styles";
 
 type Props = { locale: string; onClose: () => void };
 
@@ -16,15 +18,22 @@ export default function NewEventForm({ locale, onClose }: Props) {
   const [eventDate, setEventDate] = useState("");
   const [venue, setVenue] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"error_create" | "create_unknown" | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   // `busy` only disables the button on the next render; a double tap can beat it.
   const sending = useRef(false);
 
+  function failed(why: "error_create" | "create_unknown") {
+    sending.current = false;
+    setError(why);
+    setBusy(false);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (sending.current) return;
+    if (sending.current || !name.trim()) return;
     sending.current = true;
-    setBusy(true);
+    setBusy(true); setError(null);
     try {
       const res = await fetch("/api/admin/events", {
         method: "POST",
@@ -36,42 +45,32 @@ export default function NewEventForm({ locale, onClose }: Props) {
           venue: venue.trim() || undefined,
         }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) { failed("error_create"); return; }
       const { event } = (await res.json()) as { event: { id: string } };
       // Stays busy while navigating, so a second tap can't create a duplicate.
       router.push(`/${locale}/admin/events/${event.id}`);
     } catch {
-      sending.current = false;
-      setError(true);
-      setBusy(false);
+      failed("create_unknown");
     }
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-ink/40 p-4" onClick={onClose}>
-      <form onSubmit={(e) => void submit(e)} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl bg-white p-6 shadow-[0_24px_80px_rgb(14_13_12/0.3)]">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-2xl tracking-tight">{t("new_event")}</h2>
-          <button type="button" onClick={onClose} aria-label={t("cancel")}
-            className={`${ICON_BUTTON} -mr-2`}><X size={18} weight="bold" /></button>
-        </div>
-        {error && <div role="alert" className={`${ALERT} mb-3`}>{t("error_create")}</div>}
-        <div className="flex flex-col gap-3">
-          <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={TEXT_LIMITS.name}
-            aria-label={t("form_name")} placeholder={t("form_name")} className={FIELD} />
-          <select value={type} onChange={(e) => setType(e.target.value as EventType)} aria-label={t("form_type")} className={FIELD}>
-            <option value="wedding">{t("type_wedding")}</option>
-            <option value="event">{t("type_event")}</option>
-          </select>
-          <input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)}
-            aria-label={t("form_date")} className={FIELD} />
-          <input value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={TEXT_LIMITS.short}
-            aria-label={t("form_venue")} placeholder={t("form_venue")} className={FIELD} />
-          <button type="submit" disabled={busy || !name.trim()}
-            className={`${PRIMARY} mt-1`}>{t("create")}</button>
-        </div>
+    <Modal title={t("new_event")} closeLabel={t("close")} onClose={onClose} dismissible={!busy} initialFocus={nameRef} footer={
+      <div className="flex justify-end gap-2">
+        <AdminButton type="button" disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
+        <AdminButton type="submit" form="new-event" variant="primary" disabled={busy || !name.trim()}>{busy ? t("creating") : t("create")}</AdminButton>
+      </div>
+    }>
+      <form id="new-event" onKeyDown={ignoreHeldEnter} onSubmit={(e) => void submit(e)} className="space-y-4">
+        <Field ref={nameRef} label={t("form_name")} required maxLength={TEXT_LIMITS.name} autoComplete="off" value={name} readOnly={busy} onChange={(e) => setName(e.target.value)} />
+        <Select label={t("form_type")} value={type} disabled={busy} onChange={(e) => setType(e.target.value as EventType)}>
+          <option value="wedding">{t("type_wedding")}</option>
+          <option value="event">{t("type_event")}</option>
+        </Select>
+        <Field label={t("form_date")} type="date" value={eventDate} readOnly={busy} onChange={(e) => setEventDate(e.target.value)} />
+        <Field label={t("form_venue")} maxLength={TEXT_LIMITS.short} autoComplete="off" value={venue} readOnly={busy} onChange={(e) => setVenue(e.target.value)} />
+        {error && <Notice>{t(error)}</Notice>}
       </form>
-    </div>
+    </Modal>
   );
 }

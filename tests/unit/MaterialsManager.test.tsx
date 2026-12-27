@@ -49,7 +49,7 @@ describe("MaterialsManager", () => {
     expect(within(row("Hortensia · blanca")).getByText("usado en 1 pieza")).toBeDefined();
     expect(field("Base dorada: normalmente rentada").checked).toBe(true);
     expect(screen.queryByLabelText("Color de Base dorada")).toBeNull();
-    expect(screen.getByRole("link", { name: "← Eventos" }).getAttribute("href")).toBe("/es/admin/events");
+    expect(screen.getByRole("link", { name: "Eventos" }).getAttribute("href")).toBe("/es/admin/events");
   });
 
   it("filters by name or color ignoring accents", () => {

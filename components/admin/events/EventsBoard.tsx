@@ -3,10 +3,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Flower, Plus } from "@phosphor-icons/react/dist/ssr";
+import AdminButton, { buttonClass } from "@/components/admin/dashboard/AdminButton";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import StatusTag from "@/components/admin/ui/StatusTag";
 import { daysUntil } from "@/lib/event-format";
 import { classifyEvent } from "@/lib/events";
 import type { EventSummary } from "@/lib/event-storage";
 import NewEventForm from "./NewEventForm";
+import { HEADING, SEARCH } from "./styles";
 
 type Payload = { events: EventSummary[]; usage: { bytes: number; maxBytes: number } };
 type Props = { locale: string; initial: Payload & { today: string } };
@@ -40,6 +45,7 @@ export default function EventsBoard({ locale, initial }: Props) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState(false);
+  const [tries, setTries] = useState(0);
   const searched = useRef(false);
 
   useEffect(() => {
@@ -59,45 +65,44 @@ export default function EventsBoard({ locale, initial }: Props) {
       }
     }, SEARCH_DEBOUNCE_MS);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [query]);
+  }, [query, tries]);
 
   const upcoming = data.events.filter((e) => classifyEvent(e.eventDate, initial.today) === "upcoming").sort(byDate);
   const archive = data.events.filter((e) => classifyEvent(e.eventDate, initial.today) === "archive").sort((a, b) => byDate(b, a));
   const basesOut = archive.filter((e) => e.pendingBases > 0);
   const nothingYet = data.events.length === 0 && data.q === "";
 
-  const newButton = (
-    <button type="button" onClick={() => setAdding(true)}
-      className="flex min-h-11 items-center gap-1.5 rounded-full bg-rouge px-5 text-[15px] font-medium text-bone transition-transform active:scale-[0.97]">
-      <Plus size={16} weight="bold" /> {t("new_event")}
-    </button>
+  const newButton = (variant: "outline" | "primary") => (
+    <AdminButton type="button" variant={variant} icon={Plus} onClick={() => setAdding(true)}>{t("new_event")}</AdminButton>
   );
 
   return (
-    <div className="mx-auto max-w-5xl pb-16">
-      <div className="mb-6 mt-2 flex flex-wrap items-end gap-3">
-        <h1 className="font-display text-4xl leading-none tracking-tight">{t("title")}</h1>
-        <div className="ml-auto flex items-center gap-2">
-          <Link href={`/${locale}/admin/events/materials`}
-            className="flex min-h-11 items-center rounded-full border border-ink/15 bg-white px-5 text-[15px] font-medium transition-transform active:scale-[0.97]">
-            {t("materials")}
-          </Link>
-          {newButton}
-        </div>
+    <div className="mx-auto max-w-6xl pb-16">
+      <div className="mb-6">
+        <PageHeading wide title={t("title")} description={t("board_description")} actions={
+          <>
+            <Link href={`/${locale}/admin/events/materials`} className={buttonClass("secondary")}>{t("materials")}</Link>
+            {newButton("outline")}
+          </>
+        } />
       </div>
       <input type="search" value={query} aria-label={t("search")} placeholder={t("search")}
         onChange={(e) => { searched.current = true; setQuery(e.target.value); }}
-        className="mb-8 min-h-12 w-full rounded-full border border-ink/15 bg-white px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
+        className={`${SEARCH} mb-8`} />
 
-      {error && <div role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>}
+      {error && (
+        <div className="mb-6">
+          <Notice action={<AdminButton onClick={() => { searched.current = true; setTries((n) => n + 1); }}>{t("retry")}</AdminButton>}>{t("error_load")}</Notice>
+        </div>
+      )}
 
       {nothingYet ? (
-        <div className="flex flex-col items-center gap-4 rounded-3xl border border-admin-line bg-white px-6 py-16 text-center text-mute-500">
+        <div className="flex flex-col items-center gap-4 rounded-admin-card border border-admin-line bg-white shadow-admin-card px-6 py-16 text-center text-mute-500">
           <p>{t("empty")}</p>
-          {newButton}
+          {newButton("primary")}
         </div>
       ) : data.events.length === 0 ? (
-        <p className="rounded-3xl border border-admin-line bg-white px-6 py-12 text-center text-mute-500">{t("no_results")}</p>
+        <p className="rounded-admin-card border border-admin-line bg-white shadow-admin-card px-6 py-12 text-center text-mute-500">{t("no_results")}</p>
       ) : (
         <>
           <Section title={t("upcoming")} events={upcoming} locale={locale} today={initial.today} />
@@ -133,7 +138,7 @@ function Section({ title, events, locale, today, gallery = false }: SectionProps
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="mb-10">
-      <h2 id={headingId} className="mb-3 font-display text-2xl tracking-tight">{title}</h2>
+      <h2 id={headingId} className={`${HEADING} mb-3`}>{title}</h2>
       {events.length === 0 ? (
         <p className="text-[15px] text-mute-500">{t("empty_section")}</p>
       ) : (
@@ -152,9 +157,7 @@ function Section({ title, events, locale, today, gallery = false }: SectionProps
 function PendingBases({ count }: { count: number }) {
   const t = useTranslations("admin_events");
   if (count === 0) return null;
-  return (
-    <span className="rounded-full bg-petal px-3 py-1 text-sm font-medium text-ink">{t("pending_bases", { count })}</span>
-  );
+  return <StatusTag tone="attention">{t("pending_bases", { count })}</StatusTag>;
 }
 
 function Cover({ token, className }: { token: string | null; className: string }) {
@@ -172,7 +175,7 @@ function Row({ event: e, locale, today }: { event: EventSummary; locale: string;
   const day = e.eventDate ? localDay(e.eventDate) : null;
   return (
     <Link href={`/${locale}/admin/events/${e.id}`}
-      className={`flex items-center gap-4 rounded-3xl border border-admin-line bg-white p-3 pr-5 ${LINK}`}>
+      className={`flex items-center gap-4 rounded-admin-card border border-admin-line bg-white shadow-admin-card p-3 pr-5 ${LINK}`}>
       <Cover token={e.coverToken} className="h-20 w-16 shrink-0 rounded-b-xl rounded-t-[2rem]" />
       <span aria-hidden className="w-14 shrink-0 text-center leading-none">
         <span className="block font-display text-3xl tabular-nums">{day ? day.getDate() : "–"}</span>
@@ -204,7 +207,7 @@ function Row({ event: e, locale, today }: { event: EventSummary; locale: string;
 function GalleryCard({ event: e, locale }: { event: EventSummary; locale: string }) {
   const t = useTranslations("admin_events");
   return (
-    <Link href={`/${locale}/admin/events/${e.id}`} className={`block h-full rounded-3xl border border-admin-line bg-white p-3 ${LINK}`}>
+    <Link href={`/${locale}/admin/events/${e.id}`} className={`block h-full rounded-admin-card border border-admin-line bg-white shadow-admin-card p-3 ${LINK}`}>
       <Cover token={e.coverToken} className="aspect-[4/5] w-full rounded-b-2xl rounded-t-[10rem]" />
       <span className="mt-3 block px-1 pb-1">
         <span className="block text-base font-medium leading-snug">{e.name}</span>

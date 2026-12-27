@@ -3,7 +3,7 @@ import { createContext, useContext, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Printer, X } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, Printer, X } from "@phosphor-icons/react/dist/ssr";
 import type { EventFile } from "@/lib/event-files";
 import type { EventHeaderPatch } from "@/lib/event-storage";
 import { daysUntil, formatLongDay } from "@/lib/event-format";
@@ -83,12 +83,12 @@ export default function EventSheetView({ locale, today: firstToday, initial }: P
       <ActivityContext.Provider value={activity}>
         <div className="mx-auto max-w-6xl pb-8">
           <Link href={`/${locale}/admin/events`}
-            className="inline-flex min-h-11 items-center text-[15px] text-mute-500 hover:text-ink">
-            {t("back")}
+            className="inline-flex min-h-11 items-center gap-1.5 text-[15px] text-mute-600 hover:text-ink">
+            <ArrowLeft size={18} aria-hidden /> {t("back")}
           </Link>
           <header className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-4">
             <div className="min-w-0 flex-1 basis-80">
-              <h1 className="font-display text-4xl leading-[1.05] tracking-tight text-balance break-words sm:text-5xl">{sheet.name}</h1>
+              <h1 className="font-display text-[32px] leading-[1.05] tracking-[-0.02em] text-balance break-words sm:text-[40px]">{sheet.name}</h1>
               <p className="mt-2 text-lg text-mute-700 first-letter:uppercase">
                 {[sheet.eventDate ? formatLongDay(sheet.eventDate, locale) : t("no_date"), sheet.eventTime].filter(Boolean).join(", ")}
                 {days >= 0 && <span className="font-medium text-rouge"> · {t("days_left", { count: days })}</span>}
@@ -102,7 +102,7 @@ export default function EventSheetView({ locale, today: firstToday, initial }: P
           </header>
           {(notice || printBlocked) && (
             // Sticks below the panel's header, so a failure is seen from anywhere in a long sheet.
-            <div role="alert" className="sticky top-32 z-[6] mb-6 flex items-center gap-2 rounded-2xl bg-rose-50 p-4 text-[15px] text-rose-800 shadow-lg">
+            <div role="alert" className="sticky top-32 z-[6] mb-6 flex items-center gap-2 rounded-admin-card bg-admin-urgent p-4 text-[15px] text-admin-urgent-ink shadow-lg">
               <div className="flex-1">
                 {notice && <p>{t(`error_${notice}`)}</p>}
                 {notice === "session" && (
@@ -129,7 +129,7 @@ export default function EventSheetView({ locale, today: firstToday, initial }: P
                 {t("add_section")}
               </button>
             </div>
-            <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-32 lg:row-span-2 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:rounded-3xl">
+            <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-32 lg:row-span-2 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:rounded-admin-card">
               <MaterialTotals />
               <BaseReturns />
             </aside>

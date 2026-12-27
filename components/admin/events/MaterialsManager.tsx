@@ -2,13 +2,15 @@
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
+import PageHeading from "@/components/admin/ui/PageHeading";
 import { materialLabel } from "@/lib/event-format";
 import { TEXT_LIMITS, normalizeMaterialKey, normalizeText, type Material, type MaterialKind } from "@/lib/events";
 import type { SaveResult } from "./activity";
 import MaterialPicker from "./MaterialPicker";
 import SavedField from "./SavedField";
 import { useSavedValue } from "./useSavedValue";
-import { ALERT, BUTTON, HEADING, PRIMARY, TEXT_BUTTON } from "./styles";
+import { ALERT, BUTTON, HEADING, PRIMARY, SEARCH, TEXT_BUTTON } from "./styles";
 import Swatch from "./Swatch";
 
 type Row = Material & { usedInItems: number };
@@ -129,15 +131,15 @@ export default function MaterialsManager({ locale, initial }: { locale: string; 
 
   return (
     <div className="mx-auto max-w-4xl pb-16">
-      <Link href={`/${locale}/admin/events`} className="inline-flex min-h-11 items-center text-[15px] text-mute-500 hover:text-ink">{t("back")}</Link>
-      <h1 className="mb-6 font-display text-4xl leading-none tracking-tight">{t("materials")}</h1>
+      <Link href={`/${locale}/admin/events`} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] text-mute-600 hover:text-ink"><ArrowLeft size={18} aria-hidden /> {t("back")}</Link>
+      <div className="mb-6 mt-1"><PageHeading title={t("materials")} /></div>
       <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
-        aria-label={t("materials_filter")} placeholder={t("materials_filter")} className="mb-8 min-h-12 w-full rounded-full border border-ink/15 bg-white px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
+        aria-label={t("materials_filter")} placeholder={t("materials_filter")} className={`${SEARCH} mb-8`} />
 
       {loadError && <div role="alert" className={`${ALERT} mb-4`}>{t("error_load")}</div>}
 
       {shown.length === 0 && (
-        <p className="rounded-3xl border border-admin-line bg-white px-6 py-12 text-center text-mute-500">
+        <p className="rounded-admin-card border border-admin-line bg-white shadow-admin-card px-6 py-12 text-center text-mute-500">
           {t(materials.length === 0 ? "materials_empty" : "materials_no_results")}
         </p>
       )}
@@ -152,7 +154,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <section aria-labelledby={headingId} className="mb-10">
       <h2 id={headingId} className={`${HEADING} mb-3`}>{title}</h2>
-      <ul className="divide-y divide-mute-200 rounded-3xl border border-admin-line bg-white px-5 py-1">{children}</ul>
+      <ul className="divide-y divide-mute-200 rounded-admin-card border border-admin-line bg-white shadow-admin-card px-5 py-1">{children}</ul>
     </section>
   );
 }
@@ -208,10 +210,10 @@ function MaterialRow({ material, notice, merging, onSave, onNotice, onMerge }: {
           onPick={(into) => { if (into.id !== id) onNotice({ id, kind: "confirm", into, duplicate: false }); }} />
       )}
       {notice?.kind === "error" && (
-        <div role="alert" className="mt-2 rounded-2xl bg-rose-50 p-4 text-[15px] text-rose-800">{t(notice.message)}</div>
+        <div role="alert" className="mt-2 rounded-admin-card bg-admin-urgent p-4 text-[15px] text-admin-urgent-ink">{t(notice.message)}</div>
       )}
       {notice?.kind === "confirm" && (
-        <div role="alert" className="mt-2 flex flex-col gap-2 rounded-2xl bg-rose-50 p-4 text-[15px] text-rose-800">
+        <div role="alert" className="mt-2 flex flex-col gap-2 rounded-admin-card bg-admin-urgent p-4 text-[15px] text-admin-urgent-ink">
           {notice.duplicate && <p className="font-semibold">{t("duplicate_material", { name: materialLabel(notice.into) })}</p>}
           <p>{t("merge_warning", { from: label, into: materialLabel(notice.into) })}</p>
           <div className="flex flex-wrap gap-2">

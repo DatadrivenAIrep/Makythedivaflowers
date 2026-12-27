@@ -44,7 +44,7 @@ export default function MoreMenu({ label, actions }: { label: string; actions: A
         <DotsThree size={24} weight="bold" />
       </button>
       {open && (
-        <div ref={menu} id={id} className="absolute right-0 top-full z-20 mt-1 scroll-mb-24 min-w-52 origin-top-right rounded-2xl bg-white p-1.5 shadow-[0_12px_40px_rgb(14_13_12/0.18)]">
+        <div ref={menu} id={id} className="absolute right-0 top-full z-20 mt-1 scroll-mb-24 min-w-52 origin-top-right rounded-admin-card bg-white p-1.5 shadow-xl ring-1 ring-ink/10">
           {actions.map((a) => (
             <button key={a.label} type="button" aria-label={a.label} disabled={a.disabled}
               onClick={() => { trigger.current?.focus(); setOpen(false); a.onSelect(); }}

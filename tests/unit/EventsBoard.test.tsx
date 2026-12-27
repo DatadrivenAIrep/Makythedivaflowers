@@ -142,6 +142,20 @@ describe("EventsBoard", () => {
     expect(names("Próximos")).toEqual(["b"]);
   });
 
+  it("a search that failed can be tried again", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ events: [ev("b", "2027-02-05")], usage: { bytes: 0, maxBytes: 1 } }))));
+    board([ev("a", "2027-01-16")]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "x" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(names("Próximos")).toEqual(["b"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("creates an event and opens its sheet", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ event: { id: "ev_1" } }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);

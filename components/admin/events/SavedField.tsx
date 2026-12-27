@@ -115,7 +115,7 @@ export default function SavedField({ value, label, onSave, multiline, options, s
     "aria-invalid": state.failed || undefined,
     "aria-describedby": state.failed ? noticeId : undefined,
     value: state.draft,
-    className: `${quiet ? QUIET_FIELD : FIELD} ${className} ${state.failed ? "bg-rose-50! outline-2 outline-rose-700" : ""}`,
+    className: `${quiet ? QUIET_FIELD : FIELD} ${className} ${state.failed ? "bg-admin-urgent! outline-2 outline-admin-urgent-ink" : ""}`,
   };
 
   if (options) {
@@ -136,7 +136,7 @@ export default function SavedField({ value, label, onSave, multiline, options, s
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
       )}
       {state.failed && (
-        <div className="flex basis-full items-center gap-2 text-[15px] text-rose-800">
+        <div className="flex basis-full items-center gap-2 text-[15px] text-admin-urgent-ink">
           <span id={noticeId}>{t("unsaved")}</span>
           <button type="button" aria-label={t("retry_named", { name: label })} className={BUTTON}
             onClick={() => void commit(state.draft)}>
