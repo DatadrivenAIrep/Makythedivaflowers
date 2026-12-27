@@ -58,4 +58,24 @@ describe("CartTotals", () => {
     fireEvent.blur(screen.getByRole("textbox", { name: "totals_total" }));
     expect(onOverride).not.toHaveBeenCalled();
   });
+
+  it.each([["1,250", 125000], ["1,250.50", 125050], ["12,50", 1250], ["$60", 6000], ["60.5", 6050]])("typing %s means %i cents", (typed, cents) => {
+    const onOverride = vi.fn();
+    render(<CartTotals lines={lines} fulfillmentMethod="in-store" deliveryZip="" deliveryCity="" override={{}} onOverride={onOverride} />);
+    fireEvent.click(screen.getByRole("button", { name: /^totals_total/ }));
+    const input = screen.getByRole("textbox", { name: "totals_total" });
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(onOverride).toHaveBeenCalledWith({ totalCents: cents });
+  });
+
+  it.each(["1,2,3", "-5", "abc", ""])("typing «%s» changes nothing", (typed) => {
+    const onOverride = vi.fn();
+    render(<CartTotals lines={lines} fulfillmentMethod="in-store" deliveryZip="" deliveryCity="" override={{}} onOverride={onOverride} />);
+    fireEvent.click(screen.getByRole("button", { name: /^totals_total/ }));
+    const input = screen.getByRole("textbox", { name: "totals_total" });
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(onOverride).not.toHaveBeenCalled();
+  });
 });

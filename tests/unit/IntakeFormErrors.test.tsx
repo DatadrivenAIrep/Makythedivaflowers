@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (k: string, v?: Record<string, unknown>) => (v ? `${k} ${Object.values(v).join(" ")}` : k),
@@ -12,7 +12,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 import IntakeForm from "@/components/admin/intake/IntakeForm";
-import { CATALOG, addCustomLine, field, fillWholeOrder, press, saveButton, stubServer, type } from "../helpers/intake-form";
+import { money } from "@/components/admin/ui/money";
+import { CATALOG, ONE_SIZE, addCustomLine, field, fillWholeOrder, press, saveButton, stubServer, type } from "../helpers/intake-form";
 
 beforeEach(() => { vi.restoreAllMocks(); replace.mockReset(); });
 
@@ -39,6 +40,15 @@ describe("an order that can't be saved", () => {
     fireEvent.click(saveButton());
     expect(await screen.findByRole("alert")).toHaveTextContent(/save_error\.fields fulfillment_zip_placeholder$/);
   });
+});
+
+it("when the session has ended, it says to sign in, not to try again", async () => {
+  stubServer({ "/api/admin/orders": () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }) });
+  render(<IntakeForm products={CATALOG} />);
+  await fillWholeOrder("delivery");
+  fireEvent.click(saveButton());
+  expect(await screen.findByRole("alert")).toHaveTextContent("save_error.session");
+  expect(field("fulfillment_recipient_name_placeholder")).toHaveValue("Lola");
 });
 
 describe("the amount on the save button", () => {
@@ -70,5 +80,16 @@ describe("the amount on the save button", () => {
     expect(saveButton()).toHaveTextContent("action_save_plus_delivery");
     press("fulfillment_pickup");
     expect(saveButton()).toHaveTextContent(/^action_save · \$/);
+  });
+
+  it("is the block's total also when a price changed while the panel was open", () => {
+    stubServer();
+    // The page brings today's price; the layout around it may still hold yesterday's.
+    const dearer = { ...ONE_SIZE, variants: ONE_SIZE.variants.map((v) => ({ ...v, priceCents: v.priceCents + 2000 })) };
+    render(<IntakeForm products={[dearer]} />);
+    press("fulfillment_pickup");
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(ONE_SIZE.title.es) }));
+    sameTotal();
+    expect(within(screen.getByRole("listitem")).getByText(money(dearer.variants[0].priceCents))).toBeInTheDocument();
   });
 });

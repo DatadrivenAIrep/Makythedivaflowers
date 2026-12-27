@@ -3,14 +3,17 @@ import { useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowCounterClockwise, PencilSimple } from "@phosphor-icons/react/dist/ssr";
 import { FIELD } from "@/components/admin/ui/Field";
-import { money } from "@/components/admin/ui/money";
+import { money, readAmount } from "@/components/admin/ui/money";
 import { usePricedProducts } from "@/components/catalog/PricedCatalog";
+import type { Product } from "@/types/product";
 import { cn } from "@/lib/cn";
 import { cartSubtotalCents } from "@/lib/cart-helpers";
 import { computeOrderTotals, computeDeliveryCentsForAddress } from "@/lib/totals";
 import type { CartLine, OrderTotals } from "@/types/order";
 
 type Props = {
+  /** Prices to add up with, when the page brought its own; else the ones the site holds. */
+  products?: Product[];
   lines: CartLine[];
   fulfillmentMethod: "in-store" | "delivery" | "pickup";
   deliveryZip: string;
@@ -38,9 +41,9 @@ function AmountRow({ label, cents, computed, unset, large, testId, onSet, onClea
   const shown = unset ? "" : (cents / 100).toFixed(2);
   const overridden = !unset && cents !== computed;
   function commit() {
-    const v = Math.round(parseFloat(draft ?? "") * 100);
+    const v = readAmount(draft ?? "");
     // Opened and left as it was: not a change, so the amount keeps following the order.
-    if (draft !== shown && !Number.isNaN(v) && v >= 0) onSet(v);
+    if (draft !== shown && v !== null) onSet(v);
     setDraft(null);
   }
   return (
@@ -88,10 +91,11 @@ function FixedRow({ label, amount, className }: { label: string; amount: string;
 }
 
 export default function CartTotals({
-  lines, fulfillmentMethod, deliveryZip, deliveryCity, override, onOverride,
+  products: given, lines, fulfillmentMethod, deliveryZip, deliveryCity, override, onOverride,
   taxExempt = false, baseDiscountCents = 0, baseTipCents = 0,
 }: Props) {
-  const products = usePricedProducts();
+  const current = usePricedProducts();
+  const products = given ?? current;
   const t = useTranslations("admin_intake");
   const tx = useTranslations("admin_tax_exempt");
   const resolvedDelivery = useMemo(

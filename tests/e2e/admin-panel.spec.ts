@@ -494,14 +494,16 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await login(page, "/es/admin/dashboard");
     await seedQueue(page);
-    // A customer of its own: the others change address while this runs.
-    await seedOrder(page, {
-      customer: { phone: `51655506${width === 390 ? 10 : 11}`, name: "Vive Aquí", messagingChannel: "none" },
-      fulfillment: {
-        method: "delivery", recipient: { name: "Vive Aquí", phone: "5165550612" },
-        address: { street1: "77 Suggested Lane", city: "Roslyn", state: "NY", zip: "11576", country: "US" }, window: { date: "2099-05-10", slot: "midday" },
-      },
-    });
+    // Neighbours of their own (the others change address while this runs), enough to fill the list.
+    for (let i = 0; i < 5; i++) {
+      await seedOrder(page, {
+        customer: { phone: `51655506${width === 390 ? 1 : 2}${i}`, name: `Vive Aquí ${i}`, messagingChannel: "none" },
+        fulfillment: {
+          method: "delivery", recipient: { name: "Vive Aquí", phone: "5165550612" },
+          address: { street1: `77 Suggested Lane ${i}`, city: "Roslyn", state: "NY", zip: "11576", country: "US" }, window: { date: "2099-05-10", slot: "midday" },
+        },
+      });
+    }
     /** Each row is the top thing at its own middle: neither cut by its card nor under the bar. */
     const seenWhole = async (field: ReturnType<Page["getByLabel"]>) => {
       await field.scrollIntoViewIfNeeded();
@@ -519,6 +521,8 @@ for (const width of [390, 1280]) {
     };
     await page.goto("/es/admin/intake");
     await page.waitForLoadState("networkidle");
+    // Safari before 18 gives size containers a layer of their own; what a list rises above stays inside it.
+    await page.addStyleTag({ content: "[class~='@container'] { contain: layout }" });
     await seenWhole(page.getByLabel("Dirección del comprador (opcional)"));
     await seenWhole(page.getByLabel("Calle y número"));
 
@@ -534,32 +538,44 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("on a phone, no field reached with the keyboard hides behind the save bar", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await login(page, "/es/admin/intake");
-  await page.waitForLoadState("networkidle");
-  // One product is enough to walk past; the catalog alone is over a hundred stops.
-  await page.getByRole("searchbox").fill("zzz");
-  await page.getByRole("link", { name: "Bandeja" }).focus();
-  const covered: string[] = [];
-  let stops = 0;
-  for (; stops < 80; stops++) {
-    await page.keyboard.press("Tab");
-    const at = await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement;
-      const bar = document.querySelector("[data-testid=save-bar]")!;
-      if (bar.contains(el)) return "bar";
-      const b = el.getBoundingClientRect();
-      const under = Math.round(b.bottom - bar.getBoundingClientRect().top);
-      return under > 0 ? `${el.textContent || (el as HTMLInputElement).labels?.[0]?.textContent || el.id}: ${under}px` : "";
-    });
-    if (at === "bar") break;
-    if (at) covered.push(at);
-  }
-  expect(stops, "reached the bar").toBeLessThan(80);
-  expect(covered).toEqual([]);
-});
+for (const withError of [false, true]) {
+  test(`on a phone, no field reached with the keyboard hides behind the save bar${withError ? ", even with an error in it" : ""}`, async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, "/es/admin/dashboard");
+    await seedQueue(page);
+    await page.goto("/es/admin/intake");
+    await page.waitForLoadState("networkidle");
+    if (withError) {
+      await page.getByRole("region", { name: "Cookie notice" }).getByRole("button").click();
+      await fillLongOrder(page, false);
+      await context.setOffline(true);
+      await page.getByRole("button", { name: /^Guardar e imprimir/ }).click();
+      await expect(page.getByTestId("save-bar").getByRole("alert")).toBeVisible();
+      await context.setOffline(false);
+    }
+    // One product is enough to walk past; the catalog alone is over a hundred stops.
+    await page.getByRole("searchbox").fill("zzz");
+    await page.getByRole("link", { name: "Bandeja" }).focus();
+    const covered: string[] = [];
+    let stops = 0;
+    for (; stops < 90; stops++) {
+      await page.keyboard.press("Tab");
+      const at = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const bar = document.querySelector("[data-testid=save-bar]")!;
+        if (bar.contains(el)) return "bar";
+        const b = el.getBoundingClientRect();
+        const under = Math.round(b.bottom - bar.getBoundingClientRect().top);
+        return under > 0 ? `${el.textContent || (el as HTMLInputElement).labels?.[0]?.textContent || el.id}: ${under}px` : "";
+      });
+      if (at === "bar") break;
+      if (at) covered.push(at);
+    }
+    expect(stops, "reached the bar").toBeLessThan(90);
+    expect(covered).toEqual([]);
+  });
+}
 
 test("on a sideways phone, the save bar goes at the end instead of covering the form", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });

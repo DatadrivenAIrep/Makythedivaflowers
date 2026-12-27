@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { PaymentMethod } from "@/types/order";
 import Choices from "@/components/admin/ui/Choices";
 import Field, { LABEL } from "@/components/admin/ui/Field";
-import { money } from "@/components/admin/ui/money";
+import { money, readAmount } from "@/components/admin/ui/money";
 import AccountSearch from "@/components/admin/accounts/AccountSearch";
 
 export type DepositMethod = "cash" | "zelle" | "card-terminal" | "ach";
@@ -40,8 +40,8 @@ export default function PaymentBlock({ value, onChange, totalCents }: Props) {
   const [depositMethod, setDepositMethod] = useState<DepositMethod>(deposit?.method ?? "zelle");
 
   function emitDeposit(text: string, method: DepositMethod) {
-    const cents = Math.round(parseFloat(text) * 100);
-    onChange(Number.isFinite(cents) && cents > 0
+    const cents = readAmount(text);
+    onChange(cents
       ? { status: "pending", deposit: { amountCents: cents, method } }
       : { status: "pending" });
   }
@@ -73,7 +73,7 @@ export default function PaymentBlock({ value, onChange, totalCents }: Props) {
             placeholder={t("deposit_amount_placeholder")}
             error={tooBig ? t("deposit_too_big") : undefined}
             onChange={(e) => {
-              const v = e.target.value.replace(/[^0-9.]/g, "");
+              const v = e.target.value.replace(/[^0-9.,]/g, "");
               setDepositText(v);
               emitDeposit(v, depositMethod);
             }}

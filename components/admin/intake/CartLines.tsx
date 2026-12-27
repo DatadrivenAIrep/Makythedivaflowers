@@ -4,11 +4,18 @@ import { X } from "@phosphor-icons/react/dist/ssr";
 import OrderThumb from "@/components/admin/ui/OrderThumb";
 import { money } from "@/components/admin/ui/money";
 import { usePricedProducts } from "@/components/catalog/PricedCatalog";
+import type { Product } from "@/types/product";
 import type { CartLine } from "@/types/order";
 
 /** What the order has so far, each with its photo, its amount and its way out. */
-export default function CartLines({ lines, onChangeLines }: { lines: CartLine[]; onChangeLines: (l: CartLine[]) => void }) {
-  const products = usePricedProducts();
+export default function CartLines({ products: given, lines, onChangeLines }: {
+  /** Prices to show, when the page brought its own; else the ones the site holds. */
+  products?: Product[];
+  lines: CartLine[];
+  onChangeLines: (l: CartLine[]) => void;
+}) {
+  const current = usePricedProducts();
+  const products = given ?? current;
   const t = useTranslations("admin_intake");
   const locale = useLocale() as "en" | "es";
   function removeLine(i: number) { onChangeLines(lines.filter((_, idx) => idx !== i)); }

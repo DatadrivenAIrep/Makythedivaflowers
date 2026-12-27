@@ -1271,6 +1271,7 @@
     "draft_action_error": "That didn't work. Try again.",
     "retry": "Try again",
     "save_error": {
+      "session": "Your session ended. Sign in again in another tab, then save here.",
       "fields": "Check these: {fields}.",
       "offline": "There was no answer and we can't tell if the order was saved. Check the Inbox before saving it again.",
       "account_invalid": "That account is no longer active. Pick another.",

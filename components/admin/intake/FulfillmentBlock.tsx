@@ -54,7 +54,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
   const setAddress = (part: Partial<Address>) => onChange({ ...value, address: { ...value.address, ...part } });
 
   return (
-    <div className="@container space-y-4">
+    <div className="space-y-4">
       <Choices look="segmented" label={t("fulfillment_label")} value={value.method} onChange={(method) => onChange({ ...value, method })}
         options={[
           { id: "in-store", label: t("fulfillment_in_store") },
@@ -65,11 +65,13 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
       {value.method !== "in-store" && (
         <>
           <div>
-            <div className="grid gap-3 @min-[400px]:grid-cols-2">
-              <Field label={t("fulfillment_recipient_phone_placeholder")} inputMode="tel" value={value.recipient.phone}
-                onChange={(e) => setRecipient({ phone: e.target.value })} />
-              <Field label={t("fulfillment_recipient_name_placeholder")} value={value.recipient.name}
-                onChange={(e) => setRecipient({ name: e.target.value })} />
+            <div className="@container">
+              <div className="grid gap-3 @min-[400px]:grid-cols-2">
+                <Field label={t("fulfillment_recipient_phone_placeholder")} inputMode="tel" value={value.recipient.phone}
+                  onChange={(e) => setRecipient({ phone: e.target.value })} />
+                <Field label={t("fulfillment_recipient_name_placeholder")} value={value.recipient.name}
+                  onChange={(e) => setRecipient({ name: e.target.value })} />
+              </div>
             </div>
             {isNew && <p className="mt-1.5 text-[13px] text-mute-600">{t("recipient_new")}</p>}
           </div>
@@ -135,26 +137,28 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
               </div>
             </div>
           )}
-          <div className="grid gap-3 @min-[400px]:grid-cols-2">
-            <Field label={t("delivery_date_label")} type="date" value={value.window.date}
-              onChange={(e) => onChange({ ...value, window: { ...value.window, date: e.target.value } })} />
-            <Field
-              label={t("delivery_time_label")}
-              type="time"
-              value={value.window.time ?? ""}
-              onChange={(e) => {
-                const time = e.target.value; // "" when cleared, else "HH:MM"
-                onChange({
-                  ...value,
-                  window: {
-                    ...value.window,
-                    time: time || undefined,
-                    // Keep the slot in sync so the run sheet / TV board still bucket.
-                    slot: time ? slotForTime(time) : value.window.slot,
-                  },
-                });
-              }}
-            />
+          <div className="@container">
+            <div className="grid gap-3 @min-[400px]:grid-cols-2">
+              <Field label={t("delivery_date_label")} type="date" value={value.window.date}
+                onChange={(e) => onChange({ ...value, window: { ...value.window, date: e.target.value } })} />
+              <Field
+                label={t("delivery_time_label")}
+                type="time"
+                value={value.window.time ?? ""}
+                onChange={(e) => {
+                  const time = e.target.value; // "" when cleared, else "HH:MM"
+                  onChange({
+                    ...value,
+                    window: {
+                      ...value.window,
+                      time: time || undefined,
+                      // Keep the slot in sync so the run sheet / TV board still bucket.
+                      slot: time ? slotForTime(time) : value.window.slot,
+                    },
+                  });
+                }}
+              />
+            </div>
           </div>
           <Choices showLabel label={value.window.time ? t("slot_from_time_label") : t("slot_flexible_label")} value={value.window.slot}
             // Picking a window explicitly clears any exact time (goes flexible).

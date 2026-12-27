@@ -103,7 +103,7 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
   const setBuyer = (part: Partial<Address>) => onChange({ ...value, buyerAddress: { ...buyer, ...part } });
 
   return (
-    <div className="@container space-y-4">
+    <div className="space-y-4">
       <SectionTitle title={`1. ${t("section_customer")}`}>
         {match && (
           <StatusTag tone="brand">
@@ -111,10 +111,12 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
           </StatusTag>
         )}
       </SectionTitle>
-      <div className="grid gap-3 @min-[400px]:grid-cols-2">
-        <Field label={t("customer_phone_placeholder")} inputMode="tel" autoComplete="off" value={value.phone}
-          onChange={(e) => onChange({ ...value, phone: e.target.value })} />
-        <Field label={t("customer_name_placeholder")} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} />
+      <div className="@container">
+        <div className="grid gap-3 @min-[400px]:grid-cols-2">
+          <Field label={t("customer_phone_placeholder")} inputMode="tel" autoComplete="off" value={value.phone}
+            onChange={(e) => onChange({ ...value, phone: e.target.value })} />
+          <Field label={t("customer_name_placeholder")} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} />
+        </div>
       </div>
       {match && (match.lastCity || match.lastAddress) && (
         <div className="flex flex-wrap items-center gap-x-2 text-[15px] text-mute-600">

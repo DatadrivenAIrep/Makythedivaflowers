@@ -1271,6 +1271,7 @@
     "draft_action_error": "No se pudo. Intenta de nuevo.",
     "retry": "Reintentar",
     "save_error": {
+      "session": "Tu sesión venció. Entra otra vez en otra pestaña y vuelve a guardar aquí.",
       "fields": "Revisa estos datos: {fields}.",
       "offline": "No hubo respuesta y no sabemos si la orden se guardó. Mira la Bandeja antes de guardarla otra vez.",
       "account_invalid": "Esa cuenta ya no está activa. Elige otra.",

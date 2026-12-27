@@ -89,6 +89,9 @@ body {
 html:has([data-testid="save-bar"]) {
   scroll-padding-block: 5rem 10rem;
 }
+html:has([data-testid="save-bar"] [role="alert"]) {
+  scroll-padding-bottom: 17rem;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

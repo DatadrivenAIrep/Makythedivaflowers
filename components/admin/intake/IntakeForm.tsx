@@ -406,6 +406,8 @@ export default function IntakeForm({
       if (!res.ok) {
         // Past 500 nobody can tell how far the server got.
         if (res.status >= 500) throw new Error(String(res.status));
+        // Signed out: trying again never works, but signing in from another tab does.
+        if (res.status === 401) { setError(t("save_error.session")); return; }
         const why = saveError(await res.json().catch(() => null), body);
         setError("code" in why
           ? t(`save_error.${why.code}`)
@@ -498,13 +500,14 @@ export default function IntakeForm({
             <Card className="space-y-4">
               <SectionTitle title={`3. ${t("section_products")}`} />
               <ProductPicker products={products} onAdd={addLine} />
-              <CartLines lines={lines} onChangeLines={setLines} />
+              <CartLines products={products} lines={lines} onChangeLines={setLines} />
             </Card>
             <Card className="space-y-4">
               <SectionTitle title={`4. ${t("section_payment")}`} />
               <div>
                 <TaxExemptToggle fallback={exemptInfo.default} expired={exemptInfo.expired} value={taxExempt} onChange={setTaxExempt} />
                 <CartTotals
+                  products={products}
                   lines={lines}
                   fulfillmentMethod={fulfillment.method}
                   deliveryZip={fulfillment.address.zip}
