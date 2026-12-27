@@ -1,0 +1,33 @@
+import type { FulfillmentStatus, PaymentStatus } from "@/types/order";
+import type { PendingReason } from "@/lib/order-queue";
+
+/** What a status means at a glance. Color never says it alone: the words always go with it. */
+export type StatusTone = "urgent" | "attention" | "brand" | "good" | "neutral";
+
+export const PAYMENT_TONE: Record<PaymentStatus, StatusTone> = {
+  paid: "good", pending: "attention", refunded: "neutral",
+};
+
+export const FULFILLMENT_TONE: Record<FulfillmentStatus, StatusTone> = {
+  pending: "neutral", preparing: "neutral", "out-for-delivery": "brand",
+  delivered: "good", failed: "urgent", canceled: "urgent",
+};
+
+export const PENDING_REASON_TONE: Record<PendingReason, StatusTone> = {
+  delivery_today_unpaid: "urgent", pickup_today_unpaid: "urgent",
+  delivery_today_undispatched: "attention", intake_unpaid_stale: "attention",
+  web_unacknowledged: "brand",
+};
+
+/** Text on white. */
+export const TONE_TEXT: Record<StatusTone, string> = {
+  urgent: "text-admin-urgent-ink", attention: "text-admin-attention-ink", brand: "text-admin-brand-ink",
+  good: "text-admin-good-ink", neutral: "text-admin-neutral-ink",
+};
+
+/** Text on its own tint. */
+export const TONE_FILL: Record<StatusTone, string> = {
+  urgent: "bg-admin-urgent text-admin-urgent-ink", attention: "bg-admin-attention text-admin-attention-ink",
+  brand: "bg-admin-brand text-admin-brand-ink", good: "bg-admin-good text-admin-good-ink",
+  neutral: "bg-admin-neutral text-admin-neutral-ink",
+};

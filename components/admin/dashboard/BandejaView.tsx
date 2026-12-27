@@ -1,24 +1,34 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { WarningCircle, CheckCircle } from "@phosphor-icons/react/dist/ssr";
+import { Bell, BellSlash, CheckCircle } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
 import StatBand from "@/components/admin/ui/StatBand";
 import DashboardShell from "./DashboardShell";
 import OrderDetailDrawer from "./OrderDetailDrawer";
 import DeliverSheet from "./DeliverSheet";
-import PendingCard, { type PendingReason, type PendingActionId } from "./PendingCard";
+import PendingCard, { type PendingActionId } from "./PendingCard";
+import NewRequests from "./NewRequests";
+import ActivityFeed from "./ActivityFeed";
 import AdminButton from "./AdminButton";
 import AttentionDrawer from "./AttentionDrawer";
 import SmsInboxWidget from "./SmsInboxWidget";
 import ReceivablesSection from "./ReceivablesSection";
 import { unreadSmsTotal } from "./useUnreadSmsCount";
 import { useDashboardPolling } from "./useDashboardPolling";
+import type { PendingReason } from "@/lib/order-queue";
 import type { Order } from "@/types/order";
 
 function timeOf(ts: string): string {
   const d = new Date(ts);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
+
+function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 export default function BandejaView({ locale }: { locale: string }) {
   const t = useTranslations("admin_dashboard");
@@ -30,11 +40,15 @@ export default function BandejaView({ locale }: { locale: string }) {
   // Bumped whenever balances may have changed, so "Por cobrar" reloads.
   const [receivablesVersion, setReceivablesVersion] = useState(0);
   const bumpReceivables = () => setReceivablesVersion((v) => v + 1);
+  // null until "Por cobrar" loads: a $0.00 there would read as "nobody owes".
+  const [owedCents, setOwedCents] = useState<number | null>(null);
+  // The server may already be in tomorrow, so the date is only written in the browser.
+  const [inBrowser, setInBrowser] = useState(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   mutedRef.current = muted;
 
-  useEffect(() => { setMuted(localStorage.getItem("diva_dashboard_muted") === "1"); }, []);
+  useEffect(() => { setInBrowser(true); setMuted(localStorage.getItem("diva_dashboard_muted") === "1"); }, []);
 
   function toggleMute() {
     setMuted((m) => {
@@ -72,6 +86,8 @@ export default function BandejaView({ locale }: { locale: string }) {
   // SMS replies get their own card; orders have the pending queue below.
   const newRequests = (attention?.items ?? []).filter((item) => item.kind === "inquiry" || item.kind === "contact");
   const unreadSms = (attention?.items ?? []).filter((item) => item.kind === "sms");
+
+  const smsTotal = unreadSmsTotal(attention);
 
   function unlockAudio() {
     if (audioUnlockedRef.current) return;
@@ -134,94 +150,67 @@ export default function BandejaView({ locale }: { locale: string }) {
         locale={locale}
         lastUpdated={lastUpdated ? timeOf(lastUpdated) : undefined}
         onRefresh={() => { void refresh(); bumpReceivables(); }}
-        smsUnread={unreadSmsTotal(attention)}
+        smsUnread={smsTotal}
       >
-        {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
-            <WarningCircle size={18} weight="fill" />
-            <span>{t("offline_notice")}</span>
-            <AdminButton variant="danger" className="ml-auto" onClick={() => { void refresh(); }}>{t("retry")}</AdminButton>
+        <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+          {error && (
+            <div className="mb-5">
+              <Notice action={<AdminButton variant="secondary" onClick={() => { void refresh(); }}>{t("retry")}</AdminButton>}>
+                {t("offline_notice")}
+              </Notice>
+            </div>
+          )}
+
+          <div className="mb-6 grid gap-4 lg:mb-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:items-end lg:gap-6">
+            <PageHeading
+              title={t("nav_bandeja")}
+              eyebrow={inBrowser
+                ? new Date().toLocaleDateString(locale === "en" ? "en-US" : "es-US", { weekday: "long", day: "numeric", month: "long" })
+                : "\u00a0"}
+              actions={
+                <button type="button" onClick={toggleMute} aria-label={muted ? t("unmute") : t("mute")} title={muted ? t("unmute") : t("mute")}
+                  className="grid size-11 place-items-center rounded-full border border-ink/15 bg-white text-ink transition-colors hover:bg-mute-100/60">
+                  {muted ? <BellSlash size={20} aria-hidden /> : <Bell size={20} aria-hidden />}
+                </button>
+              }
+            />
+            <StatBand items={[
+              { id: "pending", label: t("pending"), value: lastUpdated ? String(queue.length) : "—" },
+              { id: "deliveries", label: t("nav_run_sheet"), value: String(deliveriesToday ?? "—") },
+              { id: "receivables", label: t("receivables"), value: owedCents === null ? "—" : money(owedCents) },
+              { id: "messages", label: t("stat_messages"), value: attention ? String(smsTotal) : "—", highlight: smsTotal > 0 },
+            ]} />
           </div>
-        )}
-        <StatBand items={[{ id: "deliveries", label: t("nav_run_sheet"), value: String(deliveriesToday ?? "—") }]} />
-        <SmsInboxWidget locale={locale} items={unreadSms} />
 
-        <section className="mb-6">
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-ink/60">
-            {t("new_requests")} · {newRequests.length}
-            <button
-              type="button"
-              onClick={toggleMute}
-              title={muted ? t("unmute") : t("mute")}
-              className="ml-auto text-base"
-            >
-              {muted ? "🔇" : "🔔"}
-            </button>
-          </h2>
-          {newRequests.length === 0 ? (
-            <p className="rounded-lg border border-ink/10 bg-white p-4 text-sm text-ink/60">
-              {t("no_new_requests")}
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {newRequests.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => setAttnId(item.id)}
-                    className="w-full rounded-lg border border-ink/10 bg-white p-3 text-left text-sm hover:bg-ink/5"
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-6">
+            <section className="space-y-3">
+              <SectionTitle large title={t("pending")} note={queue.length > 0 ? `${queue.length} · ${t("pending_hint")}` : undefined} />
+              {queue.length === 0 ? (
+                <Card><EmptyState icon={CheckCircle}>{t("all_caught_up")}</EmptyState></Card>
+              ) : (
+                <ul className="space-y-3">
+                  {queue.map((item) => (
+                    <li key={item.orderId}>
+                      <PendingCard
+                        order={item.order as Order}
+                        reason={item.reason as PendingReason}
+                        onOpen={(id) => setDrawerOrderId(id)}
+                        onAction={onAction}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-        <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">
-            {t("pending")} · {queue.length}
-          </h2>
-          {queue.length === 0 ? (
-            <p className="flex items-center gap-1.5 rounded-lg border border-ink/10 bg-white p-4 text-sm text-ink/60">
-              <CheckCircle size={18} weight="fill" className="text-success" /> {t("all_caught_up")}
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {queue.map((item) => (
-                <li key={item.orderId}>
-                  <PendingCard
-                    order={item.order as Order}
-                    reason={item.reason as PendingReason}
-                    onOpen={(id) => setDrawerOrderId(id)}
-                    onAction={onAction}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <ReceivablesSection locale={locale} version={receivablesVersion} onOpen={(id) => setDrawerOrderId(id)} />
-
-        <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">
-            {t("feed")} · {feed.length} {t("events")}
-          </h2>
-          <ul className="divide-y divide-ink/5 rounded border border-ink/10 bg-white">
-            {feed.map((e, i) => (
-              <li
-                key={`${e.orderId}-${e.kind}-${i}`}
-                className="cursor-pointer px-3 py-2 text-sm hover:bg-ink/5"
-                onClick={() => setDrawerOrderId(e.orderId)}
-              >
-                <span className="text-ink/60">{timeOf(e.at)}</span> — {e.label}
-              </li>
-            ))}
-            {feed.length === 0 && <li className="px-3 py-2 text-sm text-ink/50">{t("no_recent_activity")}</li>}
-          </ul>
-        </section>
+            <div className="min-w-0 space-y-4">
+              <SmsInboxWidget locale={locale} items={unreadSms} />
+              <NewRequests items={newRequests} onOpen={setAttnId} />
+              <ReceivablesSection locale={locale} version={receivablesVersion} onOpen={(id) => setDrawerOrderId(id)} onTotal={setOwedCents} />
+              <ActivityFeed events={feed} timeOf={timeOf} onOpen={setDrawerOrderId} />
+            </div>
+          </div>
+        </div>
 
         {drawerOrderId && (
           <OrderDetailDrawer

@@ -5,7 +5,7 @@ import { localYmd } from "@/lib/format-datetime";
 
 type PendingItem = { orderId: string; reason: string; order: unknown };
 type QueueResp = { items: PendingItem[]; deliveriesToday: number; generatedAt: string };
-type FeedEvent = { kind: string; orderId: string; at: string; label: string; source: string; totalCents: number; recipientName: string };
+export type FeedEvent = { kind: string; orderId: string; at: string; label: string; source: string; totalCents: number; recipientName: string };
 type FeedResp = { events: FeedEvent[] };
 
 export type DashboardPollingOptions = {

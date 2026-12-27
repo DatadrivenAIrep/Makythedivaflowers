@@ -3,20 +3,20 @@ import Image from "next/image";
 import type { Icon } from "@phosphor-icons/react";
 import {
   WhatsappLogo, ArrowsClockwise, Check, CheckCircle,
-  Package, Truck, ArrowRight, Phone,
+  Package, Truck, ArrowRight, Phone, Clock, MapPin, Flower,
 } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations, useLocale } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import StatusTag from "@/components/admin/ui/StatusTag";
+import { PAYMENT_TONE, PENDING_REASON_TONE, TONE_TEXT } from "@/components/admin/ui/status-tones";
 import { resolveLine, firstThumb } from "./product-lookup";
 import { formatClock } from "@/lib/format";
 import AdminButton from "./AdminButton";
 import type { Order } from "@/types/order";
+import type { PendingReason } from "@/lib/order-queue";
 import { localYmd } from "@/lib/format-datetime";
 
 type Translator = (key: string) => string;
-
-export type PendingReason =
-  | "delivery_today_unpaid" | "pickup_today_unpaid"
-  | "delivery_today_undispatched" | "intake_unpaid_stale" | "web_unacknowledged";
 
 export type PendingActionId =
   | "open" | "whatsapp" | "call" | "resend_link" | "mark_paid"
@@ -27,22 +27,6 @@ type Props = {
   reason: PendingReason;
   onOpen: (orderId: string) => void;
   onAction: (orderId: string, action: PendingActionId) => void;
-};
-
-const SOURCE_BADGE: Record<string, { label: string; cls: string }> = {
-  web: { label: "WEB", cls: "bg-red-100 text-red-700" },
-  "walk-in": { label: "INTAKE", cls: "bg-emerald-100 text-emerald-700" },
-  phone: { label: "INTAKE", cls: "bg-emerald-100 text-emerald-700" },
-  whatsapp: { label: "INTAKE", cls: "bg-emerald-100 text-emerald-700" },
-  event: { label: "INTAKE", cls: "bg-emerald-100 text-emerald-700" },
-};
-
-const URGENCY_BORDER: Record<PendingReason, string> = {
-  delivery_today_unpaid: "border-l-red-500",
-  pickup_today_unpaid: "border-l-orange-500",
-  delivery_today_undispatched: "border-l-amber-500",
-  intake_unpaid_stale: "border-l-amber-400",
-  web_unacknowledged: "border-l-rose-400",
 };
 
 function money(cents: number): string {
@@ -57,9 +41,9 @@ function recipientText(o: Order, t: Translator): string {
 
 function whenText(o: Order, t: Translator, to: Translator, locale: string): string {
   if (o.fulfillment.method === "in-store") return t("now");
-  const today = localYmd();
   const w = o.fulfillment.window;
-  const prefix = w.date === today ? t("today") : w.date;
+  const prefix = w.date === localYmd() ? t("today_button")
+    : new Date(`${w.date}T12:00:00`).toLocaleDateString(locale === "en" ? "en-US" : "es-US", { weekday: "short", day: "numeric", month: "short" });
   const when = formatClock(w.time, locale === "en" ? "en" : "es") ?? to("slot." + w.slot);
   return `${prefix} · ${when}`;
 }
@@ -93,8 +77,8 @@ function actionsFor(reason: PendingReason, t: Translator): ActionDef[] {
 export default function PendingCard({ order, reason, onOpen, onAction }: Props) {
   const t = useTranslations("admin_dashboard");
   const to = useTranslations("admin_orders");
+  const tl = useTranslations("admin_ledger");
   const locale = useLocale();
-  const badge = SOURCE_BADGE[order.source] ?? { label: order.source.toUpperCase(), cls: "bg-stone-100 text-stone-700" };
   const actions = actionsFor(reason, t);
   const thumb = firstThumb(order);
   const recipientPhone = order.fulfillment.recipient.phone;
@@ -102,59 +86,60 @@ export default function PendingCard({ order, reason, onOpen, onAction }: Props) 
   const itemName = first ? first.name + (order.lines.length > 1 ? ` + ${order.lines.length - 1} ${t("more")}` : "") : "—";
   const itemVariant = first?.variantLabel ?? null;
   const itemAddOns = first?.addOnLabels ?? [];
+  const paymentText = order.paymentStatus === "paid" ? t("paid_dot")
+    : (order.amountPaidCents ?? 0) > 0 ? t("deposit_dot", { amount: money(order.amountPaidCents ?? 0) })
+    : t("payment_pending_dot");
   return (
-    <article className={`border-l-4 ${URGENCY_BORDER[reason]} rounded-r bg-white shadow-sm`}>
-      <div className="p-3 cursor-pointer" data-testid="pending-card-body" onClick={() => onOpen(order.id)}>
-        <div className="flex items-start gap-3">
-          {thumb && (
-            <Image
-              src={thumb}
-              alt={itemName}
-              width={48}
-              height={60}
-              className="rounded object-cover flex-shrink-0"
-            />
-          )}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 text-sm">
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}`}>{badge.label}</span>
-              <span className="font-semibold">{order.fulfillment.recipient.name}</span>
-              <span className="text-xs text-ink/50">· #{order.id.slice(-6)}</span>
-              <span className="ml-auto font-semibold">{money(order.totals.totalCents)}</span>
-            </div>
-            <p className="mt-1 text-sm text-ink/70">
-              {itemName}
-              {itemVariant && <span className="ml-1 text-xs text-ink/50">· {itemVariant}</span>}
-            </p>
-            {itemAddOns.length > 0 && (
-              <p className="mt-0.5 text-xs text-emerald-700">+ {itemAddOns.join(", ")}</p>
-            )}
-            <p className="mt-1 text-xs text-ink/60">
-              {order.paymentStatus === "paid" ? t("paid_dot")
-                : (order.amountPaidCents ?? 0) > 0 ? t("deposit_dot", { amount: money(order.amountPaidCents ?? 0) })
-                : t("payment_pending_dot")} · → {whenText(order, t, to, locale)} · {recipientText(order, t)}
-            </p>
+    <Card
+      className="p-0 sm:p-0"
+      footer={
+        <div className="flex flex-wrap gap-2">
+          {actions.map((a) => (
+            <AdminButton key={a.id} variant={a.variant} icon={a.icon} className={a.variant === "primary" ? "ml-auto" : ""}
+              onClick={() => onAction(order.id, a.id)}>
+              {a.label}
+            </AdminButton>
+          ))}
+        </div>
+      }
+    >
+      <div data-testid="pending-card-body" onClick={() => onOpen(order.id)}
+        className="flex cursor-pointer flex-wrap gap-x-4 gap-y-3 px-4 py-4 sm:px-5 sm:py-[18px]">
+        {thumb ? (
+          <Image src={thumb} alt="" width={136} height={168} className="h-[84px] w-[68px] shrink-0 rounded-xl object-cover" />
+        ) : (
+          <span data-testid="no-photo" className="grid h-[84px] w-[68px] shrink-0 place-items-center rounded-xl bg-admin-neutral text-mute-500">
+            <Flower size={26} aria-hidden />
+          </span>
+        )}
+        <div className="min-w-0 flex-1 basis-44">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-mute-500">
+            <StatusTag tone={PENDING_REASON_TONE[reason]}>{t(`reason_${reason}`)}</StatusTag>
+            <span>{tl(`source_${order.source.replace("-", "_")}`)} · #{order.id.slice(-6)}</span>
+          </div>
+          <h3 className="mt-1 text-lg font-bold leading-snug text-ink">
+            {/* No handler of its own: the press bubbles up to the card, which opens the order. */}
+            <button type="button" className="min-h-11 -my-2 text-left [overflow-wrap:anywhere] hover:underline">{order.fulfillment.recipient.name}</button>
+          </h3>
+          <p className="text-[15px] text-mute-600 [overflow-wrap:anywhere]">
+            {itemName}{itemVariant && ` · ${itemVariant}`}
+            {itemAddOns.length > 0 && <span className="text-admin-good-ink"> + {itemAddOns.join(", ")}</span>}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 text-sm text-mute-600">
+            <span className="inline-flex items-center gap-1.5"><Clock size={15} aria-hidden className="text-mute-500" />{whenText(order, t, to, locale)}</span>
+            <span className="inline-flex items-center gap-1.5"><MapPin size={15} aria-hidden className="text-mute-500" />{recipientText(order, t)}</span>
             {recipientPhone && (
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-ink/60">
-                <Phone size={12} weight="bold" />
-                <a href={`tel:${recipientPhone}`} onClick={(e) => e.stopPropagation()} className="underline">{recipientPhone}</a>
-              </p>
+              <a href={`tel:${recipientPhone}`} onClick={(e) => e.stopPropagation()} className="-my-2 inline-flex min-h-11 items-center gap-1.5 underline decoration-ink/30 underline-offset-2">
+                <Phone size={15} aria-hidden className="text-mute-500" />{recipientPhone}
+              </a>
             )}
           </div>
         </div>
+        <div className="flex w-full flex-row-reverse items-baseline justify-between gap-3 sm:w-auto sm:flex-col sm:items-end sm:justify-start sm:gap-0.5">
+          <span className="font-display text-[26px] leading-tight text-ink sm:text-[28px]">{money(order.totals.totalCents)}</span>
+          <span className={`text-[13px] font-bold ${TONE_TEXT[PAYMENT_TONE[order.paymentStatus]]}`}>{paymentText}</span>
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2 border-t border-ink/5 px-3 py-2">
-        {actions.map((a) => (
-          <AdminButton
-            key={a.id}
-            variant={a.variant}
-            icon={a.icon}
-            onClick={(e) => { e.stopPropagation(); onAction(order.id, a.id); }}
-          >
-            {a.label}
-          </AdminButton>
-        ))}
-      </div>
-    </article>
+    </Card>
   );
 }

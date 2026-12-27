@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChatCircleText, CheckCircle, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircle, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import EmptyState from "@/components/admin/ui/EmptyState";
 import { relativeTime } from "@/lib/relative-time";
 import type { AttentionItem } from "@/lib/attention";
 
@@ -24,47 +25,44 @@ export default function SmsInboxWidget({ locale, items }: { locale: string; item
     <section
       data-testid="sms-widget"
       data-unread={hasUnread ? "true" : undefined}
-      className={`mb-6 rounded-bento border bg-white p-4 shadow-sm transition-colors ${
-        hasUnread ? "border-rouge/50 ring-1 ring-rouge/20" : "border-ink/10"
-      }`}
+      className={`rounded-admin-card border bg-white p-4 shadow-admin-card transition-colors sm:px-5 ${hasUnread ? "border-rouge/40" : "border-admin-line"}`}
     >
-      <header className="mb-2 flex items-center gap-2">
-        <ChatCircleText size={22} weight="duotone" className="text-rouge" />
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-ink/60">{t("sms_widget_title")}</h2>
+      <header className="mb-1 flex items-center gap-2.5">
+        <h2 className="font-display text-xl font-medium tracking-[-0.01em] text-ink">{t("sms_widget_title")}</h2>
         {hasUnread && (
           <span
             data-testid="sms-widget-total"
-            className="rounded-full bg-rouge px-2.5 py-0.5 text-sm font-semibold tabular-nums text-bone"
+            className="min-w-[22px] rounded-full bg-rouge px-1.5 text-center text-[13px] font-bold leading-[22px] text-white"
           >
             {total}
           </span>
         )}
         <Link
           href={inbox}
-          className="ml-auto flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-xs text-ink/60 hover:bg-ink/5"
+          className="-my-1.5 -mr-2 ml-auto flex min-h-11 shrink-0 items-center gap-0.5 rounded-full px-2 text-sm font-medium text-rouge hover:bg-ink/5"
         >
-          {t("sms_widget_view_all")} <CaretRight size={12} weight="bold" />
+          {t("sms_widget_view_all")} <CaretRight size={13} weight="bold" aria-hidden />
         </Link>
       </header>
 
       {hasUnread ? (
-        <ul className="divide-y divide-ink/5">
+        <ul className="divide-y divide-admin-line">
           {shown.map((item) => (
             <li key={item.id}>
               <Link
                 href={`${inbox}?c=${encodeURIComponent(item.conversationKey ?? "")}`}
-                className="flex min-h-11 items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-ink/5"
+                className="flex min-h-11 items-start gap-2.5 rounded-lg py-2.5 transition-colors hover:bg-admin-soft"
               >
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rouge" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-sm font-semibold text-ink">{item.label.replace(/^SMS · /, "")}</span>
-                    <span className="shrink-0 text-xs text-ink/40">{relativeTime(item.createdAt, locale)}</span>
+                    <span className="truncate text-[15px] font-bold text-ink">{item.label.replace(/^SMS · /, "")}</span>
+                    <span className="shrink-0 text-[13px] text-mute-500">{relativeTime(item.createdAt, locale)}</span>
                   </span>
-                  <span className="block truncate text-sm text-ink/70">{item.preview}</span>
+                  <span className="block truncate text-[15px] text-mute-600">{item.preview}</span>
                 </span>
                 {(item.count ?? 1) > 1 && (
-                  <span className="mt-0.5 shrink-0 rounded-full bg-rouge/10 px-2 text-xs font-semibold tabular-nums text-rouge">
+                  <span className="mt-0.5 shrink-0 rounded-full bg-admin-brand px-2 text-[13px] font-bold text-admin-brand-ink">
                     {item.count}
                   </span>
                 )}
@@ -73,11 +71,9 @@ export default function SmsInboxWidget({ locale, items }: { locale: string; item
           ))}
         </ul>
       ) : (
-        <p className="flex items-center gap-1.5 px-2 py-1 text-sm text-ink/60">
-          <CheckCircle size={18} weight="fill" className="text-success" /> {t("sms_widget_empty")}
-        </p>
+        <EmptyState icon={CheckCircle}>{t("sms_widget_empty")}</EmptyState>
       )}
-      {extra > 0 && <p className="mt-1 px-2 text-xs text-ink/50">{t("sms_widget_more", { count: extra })}</p>}
+      {extra > 0 && <p className="mt-1 text-[13px] text-mute-500">{t("sms_widget_more", { count: extra })}</p>}
     </section>
   );
 }

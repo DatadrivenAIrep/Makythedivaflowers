@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChatCircleText, Check, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
 import AdminButton from "./AdminButton";
 
 type Receivable = {
@@ -35,10 +38,12 @@ type Props = {
   /** Bumped by the parent after anything that may change balances (drawer edits, refresh). */
   version: number;
   onOpen: (orderId: string) => void;
+  /** Called after every successful load. */
+  onTotal?: (totalCents: number) => void;
 };
 
 /** "Por cobrar": past orders that still owe money, with one-tap collection actions. */
-export default function ReceivablesSection({ locale, version, onOpen }: Props) {
+export default function ReceivablesSection({ locale, version, onOpen, onTotal }: Props) {
   const t = useTranslations("admin_dashboard");
   const to = useTranslations("admin_orders");
   const [data, setData] = useState<Resp | null>(null);
@@ -49,8 +54,11 @@ export default function ReceivablesSection({ locale, version, onOpen }: Props) {
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/orders/receivables", { cache: "no-store" });
-    if (res.ok) setData((await res.json()) as Resp);
-  }, []);
+    if (!res.ok) return;
+    const loaded = (await res.json()) as Resp;
+    setData(loaded);
+    onTotal?.(loaded.totalCents);
+  }, [onTotal]);
 
   useEffect(() => { void load(); }, [load, version]);
 
@@ -102,63 +110,60 @@ export default function ReceivablesSection({ locale, version, onOpen }: Props) {
   const shown = expanded ? data.items : data.items.slice(0, COLLAPSED);
 
   return (
-    <section className="mb-6">
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">
-        {t("receivables")} · {data.items.length}{data.totalCents > 0 && ` · ${money(data.totalCents)}`}
-      </h2>
-      {data.items.length === 0 ? (
-        <p className="rounded-lg border border-ink/10 bg-white p-4 text-sm text-ink/60">{t("receivables_none")}</p>
-      ) : (
-        <ul className="space-y-2">
-          {shown.map((r) => {
-            const busy = busyId === r.orderId;
-            const msg = msgs[r.orderId];
-            return (
-              <li key={r.orderId} className="rounded-lg border border-amber-200 bg-white p-3 text-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <button type="button" onClick={() => onOpen(r.orderId)} className="text-left font-semibold hover:underline">
-                    {r.buyerName}{r.orderNumber != null && <span className="font-normal text-ink/50"> · #{r.orderNumber}</span>}
-                  </button>
-                  <span className="font-semibold tabular-nums text-amber-800">{money(r.balanceCents)}</span>
-                </div>
-                <div className="mt-0.5 text-xs text-ink/60">
-                  {dateFmt(r.dueDate)} · {t("receivables_days", { days: r.daysOverdue })}
-                  {r.lastReminderAt && <> · {t("receivables_reminded", { date: dateFmt(r.lastReminderAt) })}</>}
-                  {!r.canRemind && <> · {t("receivables_collect_by_hand")}</>}
-                </div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {r.canRemind && (
-                    <AdminButton variant="secondary" icon={ChatCircleText} disabled={busy} onClick={() => remind(r.orderId)}>
-                      {t("receivables_remind")}
-                    </AdminButton>
-                  )}
-                  <AdminButton variant="secondary" icon={Check} disabled={busy}
-                    onClick={() => setPayingId(payingId === r.orderId ? null : r.orderId)}>
-                    {t("action_mark_paid")}
-                  </AdminButton>
-                  <AdminButton variant="secondary" icon={ArrowRight} onClick={() => onOpen(r.orderId)}>{t("action_open_detail")}</AdminButton>
-                </div>
-                {payingId === r.orderId && (
-                  <div className="mt-2 flex flex-wrap gap-2 text-xs" role="group" aria-label={t("action_mark_paid")}>
-                    {(r.canRemind ? PAY_METHODS : METHODS).map((m) => (
-                      <button key={m} type="button" disabled={busy} onClick={() => markPaid(r, m)}
-                        className="rounded-full border border-ink/20 bg-white px-2.5 py-1 hover:border-ink disabled:opacity-40">
-                        {to(METHOD_KEY[m])}
-                      </button>
-                    ))}
+    <section>
+      <Card className="space-y-1">
+        <SectionTitle title={t("receivables")} note={data.items.length}>
+          {data.totalCents > 0 && <span className="font-display text-[22px] text-ink">{money(data.totalCents)}</span>}
+        </SectionTitle>
+        {data.items.length === 0 ? <EmptyState>{t("receivables_none")}</EmptyState> : (
+          <ul className="divide-y divide-admin-line">
+            {shown.map((r) => {
+              const busy = busyId === r.orderId;
+              const msg = msgs[r.orderId];
+              return (
+                <li key={r.orderId} className="py-3 text-[15px] last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <button type="button" onClick={() => onOpen(r.orderId)} className="-my-2.5 min-h-11 min-w-0 text-left font-bold text-ink [overflow-wrap:anywhere] hover:underline">
+                      {r.buyerName}{r.orderNumber != null && <span className="font-normal text-mute-500"> · #{r.orderNumber}</span>}
+                    </button>
+                    <span className="font-bold text-admin-attention-ink">{money(r.balanceCents)}</span>
                   </div>
-                )}
-                {msg && <p className={`mt-2 text-xs ${msg.ok ? "text-success" : "text-error"}`}>{msg.text}</p>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {data.items.length > COLLAPSED && (
-        <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-2 text-sm text-rouge hover:underline">
-          {expanded ? t("receivables_show_less") : t("receivables_show_all", { count: data.items.length })}
-        </button>
-      )}
+                  <div className="text-[13px] text-mute-500">
+                    {dateFmt(r.dueDate)} · {t("receivables_days", { days: r.daysOverdue })}
+                    {r.lastReminderAt && <> · {t("receivables_reminded", { date: dateFmt(r.lastReminderAt) })}</>}
+                    {!r.canRemind && <> · {t("receivables_collect_by_hand")}</>}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {r.canRemind && (
+                      <AdminButton variant="secondary" icon={ChatCircleText} disabled={busy} onClick={() => remind(r.orderId)}>
+                        {t("receivables_remind")}
+                      </AdminButton>
+                    )}
+                    <AdminButton variant="secondary" icon={Check} disabled={busy} aria-expanded={payingId === r.orderId}
+                      onClick={() => setPayingId(payingId === r.orderId ? null : r.orderId)}>
+                      {t("action_mark_paid")}
+                    </AdminButton>
+                    <AdminButton variant="secondary" icon={ArrowRight} onClick={() => onOpen(r.orderId)}>{t("action_open_detail")}</AdminButton>
+                  </div>
+                  {payingId === r.orderId && (
+                    <div className="mt-2 flex flex-wrap gap-2 rounded-xl bg-admin-attention p-2" role="group" aria-label={t("action_mark_paid")}>
+                      {(r.canRemind ? PAY_METHODS : METHODS).map((m) => (
+                        <AdminButton key={m} variant="secondary" disabled={busy} onClick={() => markPaid(r, m)}>{to(METHOD_KEY[m])}</AdminButton>
+                      ))}
+                    </div>
+                  )}
+                  {msg && <p role="status" className={`mt-2 text-[13px] ${msg.ok ? "text-admin-good-ink" : "text-admin-urgent-ink"}`}>{msg.text}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {data.items.length > COLLAPSED && (
+          <AdminButton variant="ghost" className="-ml-4" onClick={() => setExpanded((v) => !v)}>
+            {expanded ? t("receivables_show_less") : t("receivables_show_all", { count: data.items.length })}
+          </AdminButton>
+        )}
+      </Card>
     </section>
   );
 }

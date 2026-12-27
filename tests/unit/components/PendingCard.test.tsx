@@ -18,9 +18,9 @@ const baseOrder = {
   createdAt: "2026-05-25T08:00:00Z", updatedAt: "2026-05-25T08:00:00Z",
 };
 
-it("renders WEB badge + customer + total", () => {
+it("renders the channel + customer + total", () => {
   render(<PendingCard order={{ ...baseOrder, source: "web" } as never} reason="web_unacknowledged" onAction={() => {}} onOpen={() => {}} />);
-  expect(screen.getByText("WEB")).toBeInTheDocument();
+  expect(screen.getByText(/source_web/)).toBeInTheDocument();
   expect(screen.getByText("Maria Lopez")).toBeInTheDocument();
   expect(screen.getByText("$221.40")).toBeInTheDocument();
 });
@@ -51,4 +51,31 @@ it("calls onAction with the action id when clicking a button", () => {
   render(<PendingCard order={baseOrder as never} reason="intake_unpaid_stale" onAction={onAction} onOpen={() => {}} />);
   fireEvent.click(screen.getByRole("button", { name: /action_mark_paid/i }));
   expect(onAction).toHaveBeenCalledWith("do_xyz", "mark_paid");
+});
+
+it.each([
+  ["delivery_today_unpaid", "urgent", "action_mark_paid"],
+  ["pickup_today_unpaid", "urgent", "action_mark_paid"],
+  ["intake_unpaid_stale", "attention", "action_mark_paid"],
+  ["delivery_today_undispatched", "attention", "action_delivered"],
+  ["web_unacknowledged", "brand", "action_open_detail"],
+] as const)("%s says why in words and has one main button", (reason, tone, main) => {
+  const { container } = render(<PendingCard order={baseOrder as never} reason={reason} onAction={() => {}} onOpen={() => {}} />);
+  expect(screen.getByText(`reason_${reason}`).closest("[data-tone]")).toHaveAttribute("data-tone", tone);
+  expect([...container.querySelectorAll("[data-variant=primary]")].map((b) => b.textContent)).toEqual([main]);
+});
+
+it("an order with no photo and no phone shows the neutral flower and no call link", () => {
+  const bare = { ...baseOrder, lines: [{ kind: "custom", title: "A medida", priceCents: 100, qty: 1 }],
+    fulfillment: { ...baseOrder.fulfillment, recipient: { name: "Maria Lopez", phone: "" } } };
+  const { container } = render(<PendingCard order={bare as never} reason="web_unacknowledged" onAction={() => {}} onOpen={() => {}} />);
+  expect(screen.getByTestId("no-photo")).toBeInTheDocument();
+  expect(container.querySelector("a[href^='tel:']")).toBeNull();
+});
+
+it("opens once from the recipient's name, which the keyboard can reach", () => {
+  const onOpen = vi.fn();
+  render(<PendingCard order={baseOrder as never} reason="web_unacknowledged" onAction={() => {}} onOpen={onOpen} />);
+  fireEvent.click(screen.getByRole("button", { name: "Maria Lopez" }));
+  expect(onOpen).toHaveBeenCalledTimes(1);
 });

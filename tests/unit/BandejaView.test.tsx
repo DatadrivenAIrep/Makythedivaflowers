@@ -1,9 +1,10 @@
-import { it, expect, vi, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import BandejaView from "@/components/admin/dashboard/BandejaView";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (k: string, v?: Record<string, unknown>) => (v ? `${k}:${JSON.stringify(v)}` : k),
+  useLocale: () => "es",
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/es/admin/dashboard",
@@ -12,37 +13,95 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/nav/LocaleSwitcher", () => ({ LocaleSwitcher: () => null }));
 
-/** `queue` answers the queue route; every other route answers empty. */
-function mockRoutes(queue: () => Response) {
-  vi.spyOn(global, "fetch").mockImplementation(async (input) => {
-    const url = String(input);
-    if (url.includes("/orders/queue")) return queue();
-    if (url.includes("/orders/feed")) return Response.json({ events: [] });
-    if (url.includes("/orders/receivables")) return Response.json({ items: [], totalCents: 0 });
-    return Response.json({ items: [], generatedAt: "x" });
+const order = {
+  id: "do_abc123", source: "phone", locale: "es", lines: [],
+  fulfillment: { method: "pickup", recipient: { name: "Maria Lopez", phone: "5165550100" }, window: { date: "2026-05-25", slot: "afternoon" } },
+  contact: { phone: "5165550100" },
+  totals: { subtotalCents: 1000, deliveryCents: 0, discountCents: 0, tipCents: 0, taxCents: 0, totalCents: 1000 },
+  status: "pending", paymentStatus: "pending",
+  createdAt: "2026-05-25T08:00:00Z", updatedAt: "2026-05-25T08:00:00Z",
+};
+const pending = { orderId: order.id, reason: "pickup_today_unpaid", order };
+const failed = () => new Response("", { status: 500 });
+
+/** Everything loaded: 1 pending, 5 deliveries, $412.50 owed, 2 unread SMS, 1 activity row. */
+const ROUTES: Record<string, () => Response> = {
+  "/orders/queue": () => Response.json({ items: [pending], deliveriesToday: 5, generatedAt: "x" }),
+  "/orders/feed": () => Response.json({ events: [{ kind: "created", orderId: "do_feed", at: "2026-05-25T08:00:00Z", label: "Orden de Ana" }] }),
+  "/orders/receivables": () => Response.json({ items: [], totalCents: 41250 }),
+  "/attention": () => Response.json({ items: [{ kind: "sms", id: "s1", createdAt: "2026-05-25T08:00:00Z", label: "SMS · Ana", preview: "hola", count: 2, conversationKey: "k" }], generatedAt: "x" }),
+};
+function mockRoutes(over: Record<string, () => Response> = {}) {
+  const routes = { ...ROUTES, ...over };
+  return vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+    const hit = Object.keys(routes).find((r) => String(input).includes(r));
+    return hit ? routes[hit]() : Response.json({ order, customer: null, messages: [] });
   });
 }
-const queueWith = (deliveriesToday: number) => () => Response.json({ items: [], deliveriesToday, generatedAt: "x" });
+const stat = (id: string) => screen.getByTestId(`stat-${id}`);
 
+beforeEach(() => { localStorage.clear(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-it("shows how many deliveries there are today, under the same name as their screen", async () => {
-  mockRoutes(queueWith(5));
+it("shows the four figures", async () => {
+  mockRoutes();
   render(<BandejaView locale="es" />);
-  const value = screen.getByTestId("stat-deliveries");
-  await waitFor(() => expect(value).toHaveTextContent(/^5$/));
-  expect(screen.getByRole("term")).toHaveTextContent("nav_run_sheet");
+  await waitFor(() => expect(stat("pending")).toHaveTextContent(/^1$/));
+  expect(stat("deliveries")).toHaveTextContent(/^5$/);
+  await waitFor(() => expect(stat("receivables")).toHaveTextContent("$412.50"));
+  expect(stat("messages")).toHaveTextContent(/^2$/);
 });
 
 it("shows a real zero as 0", async () => {
-  mockRoutes(queueWith(0));
+  mockRoutes({
+    "/orders/queue": () => Response.json({ items: [], deliveriesToday: 0, generatedAt: "x" }),
+    "/attention": () => Response.json({ items: [], generatedAt: "x" }),
+  });
   render(<BandejaView locale="es" />);
-  await waitFor(() => expect(screen.getByTestId("stat-deliveries")).toHaveTextContent(/^0$/));
+  await waitFor(() => expect(stat("pending")).toHaveTextContent(/^0$/));
+  expect(stat("deliveries")).toHaveTextContent(/^0$/);
+  expect(stat("messages")).toHaveTextContent(/^0$/);
 });
 
-it("says — and not 0 when the count could not load", async () => {
-  mockRoutes(() => new Response("", { status: 500 }));
+it("says — and never 0 for what could not load, and offers to retry", async () => {
+  const fetchMock = mockRoutes({ "/orders/queue": failed, "/orders/receivables": failed });
   render(<BandejaView locale="es" />);
-  expect(await screen.findByText("offline_notice")).toBeInTheDocument();
-  expect(screen.getByTestId("stat-deliveries")).toHaveTextContent(/^—$/);
+  expect(await screen.findByRole("alert")).toHaveTextContent("offline_notice");
+  for (const id of ["pending", "deliveries", "receivables", "messages"]) expect(stat(id)).toHaveTextContent(/^—$/);
+  const before = fetchMock.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "retry" }));
+  await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
+});
+
+it("reads in the phone's order: pending, messages, requests, receivables, activity", async () => {
+  mockRoutes();
+  render(<BandejaView locale="es" />);
+  await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
+    .toEqual(["pending", "sms_widget_title", "new_requests", "receivables", "feed"]));
+});
+
+it("remembers that the sound is off", async () => {
+  mockRoutes();
+  render(<BandejaView locale="es" />);
+  fireEvent.click(screen.getByRole("button", { name: "mute" }));
+  expect(localStorage.getItem("diva_dashboard_muted")).toBe("1");
+  expect(screen.getByRole("button", { name: "unmute" })).toBeInTheDocument();
+});
+
+it("«Marcar pagado» still records cash", async () => {
+  const fetchMock = mockRoutes();
+  render(<BandejaView locale="es" />);
+  fireEvent.click(await screen.findByRole("button", { name: "action_mark_paid" }));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(true));
+  const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === "PATCH")!;
+  expect(url).toBe("/api/admin/orders/do_abc123/payment");
+  expect(init?.body).toBe(JSON.stringify({ method: "cash" }));
+});
+
+it("an activity row opens that order", async () => {
+  const fetchMock = mockRoutes();
+  render(<BandejaView locale="es" />);
+  fireEvent.click(await screen.findByRole("button", { name: /Orden de Ana/ }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/api/admin/orders/do_feed"))).toBe(true);
 });
