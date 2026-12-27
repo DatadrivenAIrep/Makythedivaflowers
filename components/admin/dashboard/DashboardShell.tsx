@@ -50,7 +50,7 @@ export default function DashboardShell({ locale, children, lastUpdated, onRefres
         <div className="mx-auto max-w-[1216px] px-4 sm:px-8">
           {/* Row 1: brand + global actions. They never scroll away, so "new order" is always one tap. */}
           <div className="flex items-center gap-2 pt-2.5">
-            <Link href={`/${locale}/admin/dashboard`} className="flex min-w-0 items-center gap-3 rounded-full" aria-label="Diva Admin">
+            <Link href={`/${locale}/admin/dashboard`} className="flex min-w-0 items-center gap-3 rounded-full" aria-label={`Maky the Diva ${t("brand_tagline")}`}>
               <span className="size-11 shrink-0 overflow-hidden rounded-full border border-admin-line">
                 <Image src="/brand/logo-mark.webp" alt="" width={88} height={88} priority className="size-full scale-[1.35] object-cover" />
               </span>

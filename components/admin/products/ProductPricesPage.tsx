@@ -310,7 +310,7 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
                     const activeCents = overrideCents ?? variant.priceCents;
 
                     return (
-                      <tr key={variant.id} className="border-t border-mute-50 first:border-0">
+                      <tr key={variant.id} className="border-t border-admin-line first:border-0">
                         <td className="px-5 py-3 text-mute-700">
                           {variant.label[locale]}
                           {variant.subtitle && (

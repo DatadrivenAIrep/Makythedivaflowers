@@ -164,7 +164,7 @@ function Cover({ token, className }: { token: string | null; className: string }
   return <img src={`/api/admin/event-files/${token}`} alt="" loading="lazy" className={`${className} bg-mute-100 object-cover`} />;
 }
 
-const LINK = "transition-[background-color,transform] hover:bg-white active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge";
+const LINK = "transition-[background-color,transform] hover:bg-admin-soft active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge";
 
 function Row({ event: e, locale, today }: { event: EventSummary; locale: string; today?: string }) {
   const t = useTranslations("admin_events");

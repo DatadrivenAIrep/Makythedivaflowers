@@ -29,7 +29,7 @@ export default function KpiCard({ label, value, delta, sub, href }: Props) {
   const cls = "block rounded-2xl border border-admin-line bg-white p-3.5";
   if (href) {
     return (
-      <Link href={href} className={`${cls} transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge`}>
+      <Link href={href} className={`${cls} transition-colors hover:bg-admin-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge`}>
         {body}
       </Link>
     );

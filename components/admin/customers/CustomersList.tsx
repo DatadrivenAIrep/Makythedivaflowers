@@ -122,13 +122,13 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
           placeholder={t("search_placeholder")}
           className="min-h-11 w-full max-w-xs rounded-lg border border-ink/20 bg-white px-3 text-sm"
         />
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {SEGMENTS.map((sg) => (
             <button
               key={sg.id}
               type="button"
               onClick={() => setSegment(sg.id)}
-              className={`flex min-h-11 items-center rounded-lg px-3 text-sm ${
+              className={`flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm ${
                 segment === sg.id ? "bg-rouge text-bone" : "border border-ink/20 hover:bg-ink/5"
               }`}
             >
