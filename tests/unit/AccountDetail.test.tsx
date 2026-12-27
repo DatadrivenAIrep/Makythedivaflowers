@@ -265,6 +265,17 @@ describe("AccountDetail", () => {
       expect(await statements().findByRole("alert")).toHaveTextContent("Revisa la cola de envíos antes de repetir");
     });
 
+    it("a send the server's front door cut off says to check too, but a refusal doesn't", async () => {
+      server();
+      wrap(<AccountDetail locale="es" initial={data} />);
+      vi.mocked(fetch).mockImplementationOnce(async () => new Response("<html>504</html>", { status: 504 }));
+      await userEvent.click(statements().getByRole("button", { name: "Enviar ST-1001" }));
+      expect(await statements().findByRole("alert")).toHaveTextContent("Revisa la cola de envíos antes de repetir");
+      vi.mocked(fetch).mockImplementationOnce(async () => new Response(JSON.stringify({ error: "send_failed", send: { error: "Twilio 21211" } }), { status: 502 }));
+      await userEvent.click(statements().getByRole("button", { name: "Enviar ST-1001" }));
+      await waitFor(() => expect(statements().getByRole("alert")).toHaveTextContent("El envío falló: Twilio 21211"));
+    });
+
     it("a payment recorded while the reload fails is not lost: says to reload", async () => {
       server(false);
       wrap(<AccountDetail locale="es" initial={data} />);

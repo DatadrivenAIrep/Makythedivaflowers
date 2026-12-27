@@ -75,7 +75,9 @@ export default function AccountsView({ locale, initialAccounts, initialUpcoming 
         body: JSON.stringify(action === "skip" ? { skip: true } : { sendNow: true }),
       });
       if (!res.ok) {
-        setOutcome({ ok: false, text: t("error_generic") });
+        // Cut off before our own server answered: it may have gone out.
+        const cut = action === "sendNow" && res.status >= 500 && !((await res.json().catch(() => ({}))) as { error?: string }).error;
+        setOutcome({ ok: false, text: t(cut ? "send_unknown" : "error_generic") });
       } else if (action === "skip") {
         setOutcome({ ok: true, text: t("send_status_skipped") });
       } else {

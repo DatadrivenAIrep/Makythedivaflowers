@@ -2446,7 +2446,7 @@
     "dirty": "You changed the message. Update the draft to send it.",
     "preview_first": "Save the draft to see how the message will arrive and to how many customers.",
     "save_failed": "It could not be saved. Try again.",
-    "save_locked": "This campaign was already sent or is being sent, and can't be changed.",
+    "save_locked": "This campaign was already sent or is being sent, and can't be changed. Your text is still here: if you save it, it is saved as a new campaign.",
     "saved_no_preview": "Saved, but the preview did not load.",
     "open_failed": "That draft could not be opened. Try again.",
     "send_unknown": "There was no answer. The messages may be going out: check the history before sending again.",

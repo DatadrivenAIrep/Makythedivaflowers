@@ -109,7 +109,13 @@ export default function CampaignsPage({ locale }: { locale: string }) {
       const res = await fetch(id ? `/api/admin/campaigns/${id}` : "/api/admin/campaigns", {
         method: id ? "PATCH" : "POST", headers: JSON_HEADERS, body: JSON.stringify({ bodyEs, bodyEn }),
       });
-      if (res.status === 409) { setProblem({ at: "save", text: t("save_locked"), action: "history" }); void loadHistory(); return; }
+      if (res.status === 409) {
+        // That campaign can't be changed any more: let go of it, so the text can be saved as another one.
+        setDraftId(null); setSaved(null); setPreview(null); setUnsure(false);
+        setProblem({ at: "save", text: t("save_locked"), action: "history" });
+        void loadHistory();
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const { campaign } = (await res.json()) as { campaign: Campaign };
       id = campaign.id;

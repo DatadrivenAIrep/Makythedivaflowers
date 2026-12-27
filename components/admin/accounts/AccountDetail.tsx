@@ -92,6 +92,8 @@ export default function AccountDetail({ locale, initial }: Props) {
     try {
       const res = await fetch(url, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
       const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      // Cut off before our own server answered: same as no answer.
+      if (sending && res.status >= 500 && !json.error) throw new Error(String(res.status));
       if (!res.ok) { if (!quiet) setFlash({ at, ok: false, text: errorText(json as { error?: string }) }); return null; }
       // The write already happened: a failed re-read must not look like a failed write (the user could resend).
       await refresh("saved");

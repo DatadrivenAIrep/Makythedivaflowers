@@ -80,6 +80,14 @@ describe("AccountsView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Enviar ya" }));
       expect(await screen.findByText(/Revisa la cola de envíos antes de repetir/)).toBeInTheDocument();
     });
+    it("cut off by the server's front door, says to check too", async () => {
+      vi.stubGlobal("fetch", vi.fn(async (_: string, init?: RequestInit) => init?.method === "PATCH"
+        ? new Response("<html>504</html>", { status: 504 })
+        : new Response(JSON.stringify({ accounts: [account], upcoming: [upcoming] }))));
+      wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Enviar ya" }));
+      expect(await screen.findByText(/Revisa la cola de envíos antes de repetir/)).toBeInTheDocument();
+    });
     it("two quick presses send once", async () => {
       stubFetch({ id: "hsd_1", status: "sent" });
       wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);

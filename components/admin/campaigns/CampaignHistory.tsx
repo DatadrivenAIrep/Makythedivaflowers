@@ -30,8 +30,9 @@ export default function CampaignHistory({ campaigns, locale, failed, busy, onRet
           <ul className="divide-y divide-admin-line">
             {campaigns.map((c) => {
               const draft = c.status === "draft";
+              const counted = c.status === "sent"; // the server only writes these once it finishes
               const counts = [
-                [t("col_recipients"), c.recipientCount], [t("col_sent"), c.sentCount], [t("col_failed"), c.failedCount],
+                [t("col_recipients"), !draft, c.recipientCount], [t("col_sent"), counted, c.sentCount], [t("col_failed"), counted, c.failedCount],
               ] as const;
               return (
                 <li key={c.id} className="grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_21rem_6rem] lg:items-center">
@@ -43,10 +44,10 @@ export default function CampaignHistory({ campaigns, locale, failed, busy, onRet
                     </div>
                   </div>
                   <dl className="grid grid-cols-3 gap-3">
-                    {counts.map(([label, n], i) => (
+                    {counts.map(([label, known, n], i) => (
                       <div key={label}>
                         <dt className="text-[13px] text-mute-600">{label}</dt>
-                        <dd className={`font-display text-lg ${i === 2 && n > 0 ? "text-admin-urgent-ink" : "text-ink"}`}>{draft ? "—" : n}</dd>
+                        <dd className={`font-display text-lg ${i === 2 && known && n > 0 ? "text-admin-urgent-ink" : "text-ink"}`}>{known ? n : "—"}</dd>
                       </div>
                     ))}
                   </dl>

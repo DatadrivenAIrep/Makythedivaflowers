@@ -141,6 +141,30 @@ it("a draft someone already sent can't be changed, and says why", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("ya se envió");
 });
 
+it("after a campaign is locked, what is written can still be saved, as a new one", async () => {
+  await openDraft();
+  await user.type(spanish(), "!");
+  next[`PATCH ${LIST}/c1`] = () => json({ error: "not_draft" }, 409);
+  await user.click(update());
+  expect(await screen.findByRole("alert")).toHaveTextContent("se guarda como una campaña nueva");
+  expect(spanish()).toHaveValue("Hola {nombre}!");
+  expect(screen.queryByRole("button", { name: /^Enviar a/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Guardar borrador" }));
+  await waitFor(() => expect(count(`POST ${LIST}`)).toBe(1));
+});
+
+it("a campaign still going out shows no counts, because nobody has them yet", async () => {
+  await screen.findByRole("button", { name: /^Abrir/ });
+  next[`GET ${LIST}`] = () => json({ campaigns: [{ ...stored, status: "sending", recipientCount: 42 }] });
+  await openDraft();
+  next[`POST ${LIST}/c1/send`] = offline;
+  await user.click(sendAll());
+  await screen.findByText("Enviando");
+  const figure = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling;
+  expect(figure("Enviados")).toHaveTextContent("—");
+  expect(figure("Fallidos")).toHaveTextContent("—");
+});
+
 it("two presses on the test send one text", async () => {
   await openDraft();
   let release = () => {};
