@@ -51,6 +51,7 @@ function LocaleSwitcherImpl({ current }: { current: Locale }) {
       aria-label={`Switch language to ${other.toUpperCase()}`}
       className={cn(
         "font-mono text-[11px] uppercase tracking-[0.2em] px-2.5 py-1.5 rounded-full",
+        "max-md:whitespace-nowrap max-[429px]:px-2 max-[429px]:tracking-[0.1em]",
         "text-ink/70 hover:text-ink border border-ink/10 hover:border-ink/30 transition-colors",
       )}
     >

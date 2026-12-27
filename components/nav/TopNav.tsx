@@ -41,21 +41,26 @@ export function TopNav({
     >
       <AnnouncementBar locale={locale} />
       <div className="max-w-[1400px] mx-auto px-6 flex items-center justify-between h-20">
-        <Link href={`/${locale}`} aria-label="Maky the Diva Flowers — Home">
+        <Link
+          href={`/${locale}`}
+          aria-label="Maky the Diva Flowers — Home"
+          className="max-md:shrink-0"
+        >
           <Image
             src="/logo-header.webp"
             alt="Maky the Diva Flowers"
             width={320}
             height={96}
-            className="h-16 w-auto mix-blend-multiply"
+            className="h-16 max-[359px]:h-14 w-auto mix-blend-multiply"
             priority
           />
         </Link>
         {navLinksSlot}
-        <div className="flex items-center gap-2">
+        {/* Below 430px the row runs out of room: tighten the controls, never the logo. */}
+        <div className="flex items-center gap-2 max-[429px]:gap-1 max-[429px]:-mr-2.5">
           {mobileMenuSlot}
           <LocaleSwitcher current={locale} />
-          <CartButton locale={locale} />
+          <CartButton locale={locale} compact />
         </div>
       </div>
     </motion.header>
