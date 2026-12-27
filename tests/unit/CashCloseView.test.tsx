@@ -6,8 +6,9 @@ vi.mock("next-intl", () => ({
   useLocale: () => "es",
 }));
 let searchDay = "2026-10-16";
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace }),
   useSearchParams: () => new URLSearchParams(`day=${searchDay}`),
   usePathname: () => "/es/admin/dashboard/cierre",
 }));
@@ -111,5 +112,40 @@ describe("CashCloseView", () => {
     release(new Response("{}", { status: 500 }));
     expect(await screen.findByText("load_error")).toBeDefined();
     expect(screen.queryByRole("button", { name: "save" })).toBeNull();
+  });
+
+  it.each([["453", "good"], ["448", "urgent"], ["460", "attention"]])("counting %s paints the difference %s", async (counted, tone) => {
+    render(<CashCloseView locale="es" />);
+    fireEvent.change(await screen.findByLabelText("cash_out"), { target: { value: "12" } });
+    expect(screen.getByTestId("difference-row").dataset.tone).toBe("neutral"); // nothing counted yet
+    fireEvent.change(screen.getByLabelText("counted"), { target: { value: counted } });
+    expect(screen.getByTestId("difference-row").dataset.tone).toBe(tone);
+  });
+
+  it("a day that fails to load can still be left", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 500 }));
+    render(<CashCloseView locale="es" />);
+    expect((await screen.findByRole("alert")).textContent).toContain("load_error");
+    fireEvent.click(screen.getByRole("button", { name: "prev_day" }));
+    expect(replace).toHaveBeenCalledWith("/es/admin/dashboard/cierre?day=2026-10-15");
+  });
+
+  it("a made-up day in the address says it could not load instead of breaking", async () => {
+    searchDay = "mañana";
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 400 }));
+    render(<CashCloseView locale="es" />);
+    expect((await screen.findByRole("alert")).textContent).toContain("load_error");
+  });
+
+  it("each method opens its payments, and only non-cash ones are reviewed", async () => {
+    render(<CashCloseView locale="es" />);
+    const cash = await screen.findByRole("button", { name: /method\.cash/ });
+    expect(cash.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("#1201")).toBeNull();
+    fireEvent.click(cash);
+    expect(cash.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("#1201")).toBeDefined();
+    expect(screen.queryByRole("checkbox", { name: /method\.cash/ })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: /method\.card-terminal/ })).toBeDefined();
   });
 });

@@ -1,14 +1,32 @@
+"use client";
+import { useId } from "react";
 import { cn } from "@/lib/cn";
 
 /** 16 px on phones: below that, iOS zooms the page in when the field is touched. */
 export const FIELD =
   "min-h-11 w-full min-w-0 rounded-xl border border-ink/15 bg-admin-soft px-3 text-base text-ink placeholder:text-mute-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rouge sm:text-[15px]";
 
-export default function Field({ label, className, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+const LABEL = "mb-1 block text-[13px] font-medium text-mute-600";
+
+export default function Field({ label, className, error, ...input }: { label: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const errorId = useId();
   return (
-    <label className={cn("block min-w-0", className)}>
-      <span className="mb-1 block text-[13px] font-medium text-mute-600">{label}</span>
-      <input {...input} className={FIELD} />
+    <div className={cn("min-w-0", className)}>
+      <label className="block">
+        <span className={LABEL}>{label}</span>
+        <input {...input} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
+          className={cn(FIELD, error && "border-admin-urgent-ink")} />
+      </label>
+      {error && <p id={errorId} className="mt-1 text-[13px] text-admin-urgent-ink">{error}</p>}
+    </div>
+  );
+}
+
+export function TextArea({ label, ...textarea }: { label: string } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className">) {
+  return (
+    <label className="block min-w-0">
+      <span className={LABEL}>{label}</span>
+      <textarea {...textarea} className={cn(FIELD, "block py-2.5")} />
     </label>
   );
 }

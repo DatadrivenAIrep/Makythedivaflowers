@@ -2,26 +2,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
-import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import Card from "@/components/admin/ui/Card";
+import DayNav from "@/components/admin/ui/DayNav";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
+import StatusTag from "@/components/admin/ui/StatusTag";
+import { money } from "@/components/admin/ui/money";
+import { TONE_FILL, differenceTone } from "@/components/admin/ui/status-tones";
 import DashboardShell from "./DashboardShell";
-import AdminButton from "./AdminButton";
+import AmountRow from "./AmountRow";
+import CashCollected, { type PaymentLine } from "./CashCollected";
+import CashCount, { type CashForm } from "./CashCount";
 import { addDaysStr, shopDateStr, SHOP_TZ } from "@/lib/tv-slots";
 import {
   MONEY_METHODS, expectedCash, closeDifference, parseMoneyCents,
-  type DaySummary, type MoneyMethod,
+  type DaySummary,
 } from "@/lib/cash-close";
 import type { CashClose } from "@/lib/cash-close-storage"; // type only: that module is server-only
-import type { PaymentKind, PaymentRowMethod } from "@/lib/payments-storage";
-
-type PaymentLine = {
-  id: string;
-  at: string;
-  kind: PaymentKind;
-  method: PaymentRowMethod;
-  amountCents: number;
-  orderNumber?: number;
-  customerName?: string;
-};
 
 type Sales = {
   orders: number; subtotalCents: number; taxCents: number; tipCents: number;
@@ -39,10 +38,6 @@ type Data = {
   sales: Sales;
   history: CashClose[];
 };
-
-function money(c: number) {
-  return `${c < 0 ? "-" : ""}$${(Math.abs(c) / 100).toFixed(2)}`;
-}
 
 /** Cents → what the field shows ("100" / "12.50"). */
 function centsText(c: number) {
@@ -62,18 +57,18 @@ const dayLabel = (day: string, locale: string) => {
   return s.charAt(0).toLocaleUpperCase(locale) + s.slice(1);
 };
 
-const diffClass = (d: number) => (d === 0 ? "text-emerald-700" : d < 0 ? "text-rouge" : "text-amber-700");
+/** A past close's day, short ("vie, 25 dic"); the year only when it isn't this one. */
+const shortDay = (day: string, locale: string, today: string) =>
+  new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC", weekday: "short", day: "numeric", month: "short",
+    ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
+  }).format(new Date(`${day}T12:00:00Z`));
 
-type Form = {
-  opening: string;
-  cashOut: string;
-  cashOutNote: string;
-  counted: string;
-  /** null = follows the opening float until Maky types something. */
-  floatLeft: string | null;
-  note: string;
-  reviewed: Set<string>;
-};
+/** The address can hold anything; only a real day can be written or stepped from. */
+const isDay = (s: string | null): s is string =>
+  s !== null && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`));
+
+type Form = CashForm & { reviewed: Set<string> };
 
 function formFrom(d: Data): Form {
   const c = d.close;
@@ -90,43 +85,6 @@ function formFrom(d: Data): Form {
 
 /** Empty means 0 for the optional amounts; anything else must parse. */
 const optionalCents = (text: string) => (text.trim() === "" ? 0 : parseMoneyCents(text));
-
-function MoneyField({ label, value, onChange, invalid, invalidText }: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  invalid: boolean;
-  invalidText: string;
-}) {
-  return (
-    <label className="block text-sm">
-      <span className="text-ink/70">{label}</span>
-      <input
-        type="text"
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={invalid}
-        className={`mt-1 block min-h-11 w-full rounded-lg border bg-white px-3 tabular-nums ${invalid ? "border-rouge" : "border-ink/20"}`}
-      />
-      {invalid && <span className="mt-1 block text-xs text-rouge">{invalidText}</span>}
-    </label>
-  );
-}
-
-function Row({ label, value, testId, valueClass = "", extra }: {
-  label: string; value: string; testId?: string; valueClass?: string; extra?: string;
-}) {
-  return (
-    <div data-testid={testId} className="flex items-baseline justify-between gap-3 py-1 text-sm">
-      <span className="text-ink/70">{label}</span>
-      <span className={`tabular-nums ${valueClass}`}>
-        {value}
-        {extra && <span className="ml-2 text-xs">{extra}</span>}
-      </span>
-    </div>
-  );
-}
 
 export default function CashCloseView({ locale }: { locale: string }) {
   const t = useTranslations("admin_cash_close");
@@ -167,17 +125,24 @@ export default function CashCloseView({ locale }: { locale: string }) {
   // The URL changes before the response arrives: until the data is for the day
   // being asked for, show loading/error, never the previous day's form.
   const stale = data !== null && dayParam !== null && data.day !== dayParam;
-  if (error || !data || !form || stale) {
-    return (
-      <DashboardShell locale={locale}>
-        <p role={error ? "alert" : undefined} className="rounded border border-ink/10 bg-white p-4 text-sm text-ink/60">
-          {error ? t("load_error") : t("loading")}
-        </p>
-      </DashboardShell>
-    );
-  }
-
   const today = shopDateStr(new Date());
+  const day = isDay(dayParam) ? dayParam : data?.day ?? today;
+  const screen = (children: React.ReactNode) => (
+    <DashboardShell locale={locale}>
+      <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+        <PageHeading title={t("title")} eyebrow={dayLabel(day, activeLocale)}
+          actions={
+            <DayNav prevLabel={t("prev_day")} nextLabel={t("next_day")} nextDisabled={day >= today}
+              onPrev={() => goToDay(addDaysStr(day, -1))} onNext={() => goToDay(addDaysStr(day, 1))} />
+          }
+        />
+        <div className="mt-6 space-y-5">{children}</div>
+      </div>
+    </DashboardShell>
+  );
+  if (error) return screen(<Notice>{t("load_error")}</Notice>);
+  if (!data || !form || stale) return screen(<p role="status" className="text-[15px] text-mute-500">{t("loading")}</p>);
+
   const { summary } = data;
   const beforeLaunch = data.firstDay === null || data.day < data.firstDay;
 
@@ -229,163 +194,76 @@ export default function CashCloseView({ locale }: { locale: string }) {
     }
   }
 
-  const visibleMethods = MONEY_METHODS.filter((m) => {
-    const hasRows = data.payments.some((p) => p.method === m);
-    return !((m === "unknown" || m === "check") && summary.byMethod[m] === 0 && !hasRows);
-  });
-  const invalidText = t("invalid_amount");
+  const history = (
+    <Card>
+      <SectionTitle large title={t("history_title")} />
+      {data.history.length === 0 ? (
+        <div className="mt-3"><EmptyState>{t("history_empty")}</EmptyState></div>
+      ) : (
+        <ul className="mt-2 divide-y divide-admin-line">
+          {data.history.map((h) => (
+            <li key={h.day} className="flex flex-wrap items-center gap-x-3 py-1">
+              <button type="button" onClick={() => goToDay(h.day)}
+                className="min-h-11 text-[15px] font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
+                {shortDay(h.day, activeLocale, today)}
+              </button>
+              <span className="min-w-0 flex-1 text-[13px] text-mute-500">{h.actor} · {dateTimeFmt(h.updatedAt, activeLocale)}</span>
+              <StatusTag tone={differenceTone(h.differenceCents)}>
+                {money(h.differenceCents)}{h.differenceCents !== 0 && ` ${h.differenceCents < 0 ? t("short") : t("over")}`}
+              </StatusTag>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
 
-  return (
-    <DashboardShell locale={locale}>
-      <div className="mx-auto max-w-2xl space-y-5">
-        <header className="flex items-center justify-between gap-2">
-          <AdminButton variant="secondary" icon={CaretLeft} aria-label={t("prev_day")} onClick={() => goToDay(addDaysStr(data.day, -1))} />
-          <h1 className="text-center text-base font-semibold text-ink">{dayLabel(data.day, activeLocale)}</h1>
-          <AdminButton variant="secondary" icon={CaretRight} aria-label={t("next_day")} disabled={data.day >= today} onClick={() => goToDay(addDaysStr(data.day, 1))} />
-        </header>
+  if (beforeLaunch) {
+    return screen(
+      <>
+        <Card><EmptyState>{data.firstDay === null ? t("empty_none") : t("empty_before", { day: data.firstDay })}</EmptyState></Card>
+        {history}
+      </>,
+    );
+  }
 
-        {beforeLaunch ? (
-          <p className="rounded border border-ink/10 bg-white p-4 text-sm text-ink/60">
-            {data.firstDay === null ? t("empty_none") : t("empty_before", { day: data.firstDay })}
-          </p>
-        ) : (
-          <>
-            {data.close && data.changeSinceCloseCents !== 0 && (
-              <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-                {t("changed_since_close", { amount: money(data.changeSinceCloseCents) })}
-              </p>
-            )}
-
-            <section className="space-y-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink/60">{t("collected_title")}</h2>
-              {visibleMethods.map((m: MoneyMethod) => {
-                const rows = data.payments.filter((p) => p.method === m);
-                return (
-                  <div key={m} className="rounded-lg border border-ink/10 bg-white p-3 text-sm">
-                    <details>
-                      <summary className="flex cursor-pointer items-center gap-3">
-                        <span className="font-medium">{t(`method.${m}`)}</span>
-                        <span className="text-xs text-ink/50">{t("payments_count", { count: rows.length })}</span>
-                        <span className="ml-auto font-semibold tabular-nums">{money(summary.byMethod[m])}</span>
-                      </summary>
-                      <ul className="mt-2 space-y-1 border-t border-ink/10 pt-2 text-xs text-ink/70">
-                        {rows.map((p) => (
-                          <li key={p.id} className="flex items-baseline gap-2">
-                            <span className="tabular-nums">{timeFmt(p.at)}</span>
-                            {p.orderNumber != null && <span>#{p.orderNumber}</span>}
-                            {p.customerName && <span className="truncate">{p.customerName}</span>}
-                            <span className="text-ink/50">{t(`kind.${p.kind}`)}</span>
-                            <span className={`ml-auto tabular-nums ${p.amountCents < 0 ? "text-rouge" : ""}`}>{money(p.amountCents)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                    {m !== "cash" && (
-                      <label className="mt-2 flex w-fit items-center gap-2 text-xs text-ink/70">
-                        <input
-                          type="checkbox"
-                          checked={form.reviewed.has(m)}
-                          onChange={() => toggleReviewed(m)}
-                          className="h-4 w-4 accent-ink"
-                        />
-                        {t("reviewed")}
-                      </label>
-                    )}
-                  </div>
-                );
-              })}
-              <div className="flex items-baseline justify-between px-3 pt-1 text-base">
-                <span className="font-semibold">{t("total_collected")}</span>
-                <span className="font-bold tabular-nums">{money(summary.totalCollectedCents)}</span>
+  return screen(
+    <>
+      {data.close && data.changeSinceCloseCents !== 0 && (
+        <p role="alert" className={`rounded-admin-card px-4 py-3 text-[15px] ${TONE_FILL.attention}`}>
+          {t("changed_since_close", { amount: money(data.changeSinceCloseCents) })}
+        </p>
+      )}
+      {/* Two columns on a computer. In one column the count comes right after the money it counts. */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
+          <div className="order-1">
+            <CashCollected key={data.day} payments={data.payments} summary={summary} reviewed={form.reviewed} onToggleReviewed={toggleReviewed} timeOf={timeFmt} />
+          </div>
+          <div className="order-3">
+            <Card>
+              <SectionTitle large title={t("sales_title")} />
+              <div className="mt-2">
+                <AmountRow label={t("sales_orders")} value={String(data.sales.orders)} />
+                <AmountRow label={t("sales_subtotal")} value={money(data.sales.subtotalCents)} />
+                <AmountRow label={t("sales_tax")} value={money(data.sales.taxCents)} />
+                <AmountRow label={t("sales_tips")} value={money(data.sales.tipCents)} />
+                <AmountRow label={t("sales_delivery")} value={money(data.sales.deliveryCents)} />
+                <AmountRow label={t("sales_discounts")} value={money(data.sales.discountCents)} />
+                <AmountRow label={t("sales_pending")} value={money(data.sales.pendingCents)} />
               </div>
-              {summary.giftCardRedeemedCents !== 0 && (
-                <p className="px-3 text-xs text-ink/50">
-                  {t("gift_card_used")}: {money(summary.giftCardRedeemedCents)}
-                </p>
-              )}
-            </section>
-
-            <section className="space-y-3 rounded-lg border border-ink/10 bg-white p-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink/60">{t("cuadre_title")}</h2>
-              <MoneyField label={t("opening_float")} value={form.opening} onChange={(v) => set({ opening: v })} invalid={opening === null} invalidText={invalidText} />
-              <Row label={t("cash_collected")} value={money(summary.cashInCents)} />
-              <Row label={t("cash_refunds")} value={money(-summary.cashRefundsCents)} />
-              <MoneyField label={t("cash_out")} value={form.cashOut} onChange={(v) => set({ cashOut: v })} invalid={cashOut === null} invalidText={invalidText} />
-              <label className="block text-sm">
-                <span className="text-ink/70">{t("cash_out_note")}</span>
-                <input
-                  type="text"
-                  value={form.cashOutNote}
-                  maxLength={200}
-                  onChange={(e) => set({ cashOutNote: e.target.value })}
-                  className="mt-1 block min-h-11 w-full rounded-lg border border-ink/20 bg-white px-3"
-                />
-              </label>
-              <div className="border-t border-ink/10 pt-2">
-                <Row testId="expected-row" label={t("expected")} value={expected === null ? "—" : money(expected)} valueClass="font-semibold" />
-              </div>
-              <MoneyField label={t("counted")} value={form.counted} onChange={(v) => set({ counted: v })} invalid={form.counted.trim() !== "" && counted === null} invalidText={invalidText} />
-              <Row
-                testId="difference-row"
-                label={t("difference")}
-                value={difference === null ? "—" : money(difference)}
-                valueClass={`font-bold ${difference === null ? "" : diffClass(difference)}`}
-                extra={difference === null || difference === 0 ? undefined : difference < 0 ? t("short") : t("over")}
-              />
-              <MoneyField label={t("float_left")} value={form.floatLeft ?? form.opening} onChange={(v) => set({ floatLeft: v })} invalid={floatLeft === null} invalidText={invalidText} />
-              <label className="block text-sm">
-                <span className="text-ink/70">{t("note")}</span>
-                <textarea
-                  value={form.note}
-                  maxLength={500}
-                  rows={2}
-                  onChange={(e) => set({ note: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm"
-                />
-              </label>
-              <div className="flex flex-wrap items-center gap-3">
-                <AdminButton variant="primary" onClick={() => void save()} disabled={!valid || saving}>
-                  {t("save")}
-                </AdminButton>
-                {savedAt?.day === data.day && <span className="text-sm text-emerald-700">{t("saved", { time: savedAt.time })}</span>}
-                {saveError && <span role="alert" className="text-sm text-rouge">{t("save_error")}</span>}
-              </div>
-            </section>
-
-            <section className="rounded-lg border border-ink/10 bg-white p-4">
-              <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink/60">{t("sales_title")}</h2>
-              <Row label={t("sales_orders")} value={String(data.sales.orders)} />
-              <Row label={t("sales_subtotal")} value={money(data.sales.subtotalCents)} />
-              <Row label={t("sales_tax")} value={money(data.sales.taxCents)} />
-              <Row label={t("sales_tips")} value={money(data.sales.tipCents)} />
-              <Row label={t("sales_delivery")} value={money(data.sales.deliveryCents)} />
-              <Row label={t("sales_discounts")} value={money(data.sales.discountCents)} />
-              <Row label={t("sales_pending")} value={money(data.sales.pendingCents)} />
-            </section>
-          </>
-        )}
-
-        <section className="rounded-lg border border-ink/10 bg-white p-4">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">{t("history_title")}</h2>
-          {data.history.length === 0 ? (
-            <p className="text-sm text-ink/60">{t("history_empty")}</p>
-          ) : (
-            <ul className="divide-y divide-ink/10 text-sm">
-              {data.history.map((h) => (
-                <li key={h.day} className="flex items-baseline gap-3 py-1.5">
-                  <button type="button" onClick={() => goToDay(h.day)} className="tabular-nums underline">{h.day}</button>
-                  <span className={`font-semibold tabular-nums ${diffClass(h.differenceCents)}`}>
-                    {money(h.differenceCents)}
-                    {h.differenceCents !== 0 && <span className="ml-1 text-xs font-normal">{h.differenceCents < 0 ? t("short") : t("over")}</span>}
-                  </span>
-                  <span className="text-xs text-ink/50">{h.actor}</span>
-                  <span className="ml-auto text-xs text-ink/50">{dateTimeFmt(h.updatedAt, activeLocale)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+            </Card>
+          </div>
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
+          <div className="order-2">
+            <CashCount form={form} onChange={set} summary={summary} canSave={valid && !saving} onSave={() => void save()}
+              amounts={{ opening, cashOut, counted, floatLeft, expected, difference }}
+              savedTime={savedAt?.day === data.day ? savedAt.time : undefined} saveError={saveError} />
+          </div>
+          <div className="order-4">{history}</div>
+        </div>
       </div>
-    </DashboardShell>
+    </>,
   );
 }

@@ -31,3 +31,8 @@ export const TONE_FILL: Record<StatusTone, string> = {
   brand: "bg-admin-brand text-admin-brand-ink", good: "bg-admin-good text-admin-good-ink",
   neutral: "bg-admin-neutral text-admin-neutral-ink",
 };
+
+/** Counted minus expected cash: short is the one that can't wait. */
+export function differenceTone(cents: number): StatusTone {
+  return cents === 0 ? "good" : cents < 0 ? "urgent" : "attention";
+}
