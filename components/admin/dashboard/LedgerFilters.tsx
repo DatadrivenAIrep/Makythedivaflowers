@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { X } from "@phosphor-icons/react/dist/ssr";
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
+import Choices from "@/components/admin/ui/Choices";
+import { FIELD } from "@/components/admin/ui/Field";
+import FilterMenu from "@/components/admin/ui/FilterMenu";
+import { cn } from "@/lib/cn";
+import { localYmd } from "@/lib/format-datetime";
+import AdminButton from "./AdminButton";
 
 export type LedgerFilterValue = {
   q?: string;
@@ -21,7 +27,6 @@ type Props = {
   onChange: (next: LedgerFilterValue) => void;
 };
 
-type Translator = (key: string) => string;
 type Option = { id: string; labelKey: string };
 
 const PAY_OPTIONS: Option[] = [
@@ -51,19 +56,34 @@ const METHOD_OPTIONS: Option[] = [
   { id: "pickup", labelKey: "method_pickup" },
 ];
 
-function toggle(list: string[] | undefined, id: string): string[] | undefined {
-  const set = new Set(list ?? []);
-  if (set.has(id)) set.delete(id); else set.add(id);
-  const next = Array.from(set);
-  return next.length === 0 ? undefined : next;
-}
-
 function daysAgoISO(days: number): string {
   return new Date(Date.now() - days * 24 * 3600_000).toISOString();
 }
 function todayEndISO(): string {
   const d = new Date(); d.setHours(23, 59, 59, 999); return d.toISOString();
 }
+
+type PeriodId = "today" | "7d" | "30d" | "90d";
+/** «Today» reaches 24 hours back. */
+const PERIOD_DAYS: Record<PeriodId, number> = { today: 1, "7d": 7, "30d": 30, "90d": 90 };
+
+/** Which period button a range comes from, or null when it isn't one of theirs. */
+export function activePeriod(v: Pick<LedgerFilterValue, "from" | "to">, now: Date = new Date()): PeriodId | null {
+  if (!v.from || !v.to) return null;
+  const from = new Date(v.from), to = new Date(v.to);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || localYmd(to) !== localYmd(now)) return null;
+  const days = Math.round((Date.parse(localYmd(to)) - Date.parse(localYmd(from))) / 86_400_000);
+  // One day of slack: the clock change can push the start over midnight.
+  const match = (Object.keys(PERIOD_DAYS) as PeriodId[]).find((id) => Math.abs(PERIOD_DAYS[id] - days) <= 1);
+  return match ?? null;
+}
+
+const MENUS = [
+  { key: "paymentStatus", label: "payment", options: PAY_OPTIONS },
+  { key: "fulfillmentStatus", label: "fulfillment", options: FUL_OPTIONS },
+  { key: "source", label: "source", options: SRC_OPTIONS },
+  { key: "fulfillmentMethod", label: "delivery", options: METHOD_OPTIONS },
+] as const;
 
 export default function LedgerFilters({ value, onChange }: Props) {
   const t = useTranslations("admin_ledger");
@@ -73,40 +93,29 @@ export default function LedgerFilters({ value, onChange }: Props) {
 
   function patch(p: Partial<LedgerFilterValue>) { onChange({ ...value, ...p }); }
 
+  const anyOn = !!(value.q || value.from || value.to || MENUS.some((m) => value[m.key]));
+
   return (
     <div className="space-y-3">
-      <DebouncedSearch
-        value={value.q ?? ""}
-        placeholder={t("search_placeholder")}
-        onDebouncedChange={(q) => patch({ q: q || undefined })}
-      />
-
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        <span className="self-center pr-1 text-ink/50">{t("date")}:</span>
-        {[
-          { id: "today", label: t("date_today"), days: 0 },
-          { id: "7d", label: "7d", days: 7 },
-          { id: "30d", label: "30d", days: 30 },
-          { id: "90d", label: "90d", days: 90 },
-        ].map((p) => (
-          <button
-            key={p.id}
-            onClick={() => patch({ from: daysAgoISO(p.days || 1), to: todayEndISO() })}
-            className="rounded border border-ink/15 px-2 py-1 hover:bg-ink/5"
-          >{p.label}</button>
-        ))}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <DebouncedSearch
+          value={value.q ?? ""}
+          placeholder={t("search_placeholder")}
+          onDebouncedChange={(q) => patch({ q: q || undefined })}
+        />
+        <Choices<PeriodId> look="segmented" label={t("date")} value={activePeriod(value)}
+          options={[{ id: "today", label: t("date_today") }, { id: "7d", label: "7d" }, { id: "30d", label: "30d" }, { id: "90d", label: "90d" }]}
+          onChange={(id) => patch({ from: daysAgoISO(PERIOD_DAYS[id]), to: todayEndISO() })} />
       </div>
-
-      <FilterGroup label={t("payment")} options={PAY_OPTIONS} optLabel={optLabel} selected={value.paymentStatus}
-        onToggle={(id) => patch({ paymentStatus: toggle(value.paymentStatus, id) })} />
-      <FilterGroup label={t("fulfillment")} options={FUL_OPTIONS} optLabel={optLabel} selected={value.fulfillmentStatus}
-        onToggle={(id) => patch({ fulfillmentStatus: toggle(value.fulfillmentStatus, id) })} />
-      <FilterGroup label={t("source")} options={SRC_OPTIONS} optLabel={optLabel} selected={value.source}
-        onToggle={(id) => patch({ source: toggle(value.source, id) })} />
-      <FilterGroup label={t("delivery")} options={METHOD_OPTIONS} optLabel={optLabel} selected={value.fulfillmentMethod}
-        onToggle={(id) => patch({ fulfillmentMethod: toggle(value.fulfillmentMethod, id) })} />
-
-      <ActiveChips value={value} onChange={onChange} t={t} optLabel={optLabel} />
+      <div className="relative flex flex-wrap items-center gap-2">
+        {MENUS.map((m) => (
+          <FilterMenu key={m.key} label={t(m.label)} selected={value[m.key]}
+            options={m.options.map((o) => ({ id: o.id, label: optLabel(o) }))}
+            onChange={(next) => patch({ [m.key]: next })}
+            clearLabel={t("remove_filter", { label: t(m.label) })} />
+        ))}
+        {anyOn && <AdminButton variant="ghost" onClick={() => onChange({})}>{t("clear_filters")}</AdminButton>}
+      </div>
     </div>
   );
 }
@@ -131,61 +140,16 @@ function DebouncedSearch({ value, placeholder, onDebouncedChange }: {
   }, [text, onDebouncedChange]);
 
   return (
-    <input
-      type="search"
-      value={text}
-      placeholder={placeholder}
-      onChange={(e) => setText(e.target.value)}
-      className="w-full rounded border border-ink/15 bg-white px-3 py-2 text-sm"
-    />
-  );
-}
-
-function FilterGroup({ label, options, optLabel, selected, onToggle }: {
-  label: string; options: Option[]; optLabel: (o: Option) => string; selected: string[] | undefined;
-  onToggle: (id: string) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1.5 text-xs">
-      <span className="self-center pr-1 text-ink/50">{label}:</span>
-      {options.map((o) => {
-        const on = selected?.includes(o.id);
-        return (
-          <button
-            key={o.id}
-            onClick={() => onToggle(o.id)}
-            className={`rounded border px-2 py-1 ${on ? "border-ink bg-ink text-bone" : "border-ink/15 hover:bg-ink/5"}`}
-          >{optLabel(o)}</button>
-        );
-      })}
-    </div>
-  );
-}
-
-function ActiveChips({ value, onChange, t, optLabel }: Props & {
-  t: Translator; optLabel: (o: Option) => string;
-}) {
-  const labelFor = (opts: Option[], ids: string[]) =>
-    ids.map((s) => { const o = opts.find((x) => x.id === s); return o ? optLabel(o) : s; }).join(", ");
-
-  const chips: { key: keyof Props["value"]; group: string; label: string }[] = [];
-  if (value.paymentStatus) chips.push({ key: "paymentStatus", group: t("payment"), label: labelFor(PAY_OPTIONS, value.paymentStatus) });
-  if (value.fulfillmentStatus) chips.push({ key: "fulfillmentStatus", group: t("fulfillment"), label: labelFor(FUL_OPTIONS, value.fulfillmentStatus) });
-  if (value.source) chips.push({ key: "source", group: t("source"), label: labelFor(SRC_OPTIONS, value.source) });
-  if (value.fulfillmentMethod) chips.push({ key: "fulfillmentMethod", group: t("delivery"), label: labelFor(METHOD_OPTIONS, value.fulfillmentMethod) });
-  if (chips.length === 0) return null;
-  return (
-    <div className="flex flex-wrap gap-2 pt-1 text-xs">
-      {chips.map((c) => (
-        <span key={String(c.key)} className="inline-flex items-center gap-1 rounded-full bg-ink/5 px-2 py-0.5">
-          {c.group}: {c.label}
-          <button
-            aria-label={t("remove_filter").replace("{label}", c.group)}
-            onClick={() => onChange({ ...value, [c.key]: undefined } as Props["value"])}
-            className="text-ink/40 hover:text-ink"
-          ><X size={12} weight="bold" /></button>
-        </span>
-      ))}
+    <div className="relative min-w-0 flex-1">
+      <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute-500" />
+      <input
+        type="search"
+        value={text}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        onChange={(e) => setText(e.target.value)}
+        className={cn(FIELD, "min-h-12 text-ellipsis rounded-full bg-white pl-11 pr-4")}
+      />
     </div>
   );
 }

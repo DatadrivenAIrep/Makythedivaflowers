@@ -9,7 +9,8 @@ const FACTORY =
 const REDESIGNED = [
   ...["AdminButton", "BandejaView", "PendingCard", "SmsInboxWidget", "ReceivablesSection", "NewRequests", "ActivityFeed",
     "OrderActions", "OrderDetailDrawer", "OrderEditForm", "OrderHistoryList", "DigitalCardSection", "InvoiceSendPanel", "DeliverSheet",
-    "RunSheetView", "RunSheetList", "CashCloseView", "CashCollected", "CashCount", "AmountRow"]
+    "RunSheetView", "RunSheetList", "CashCloseView", "CashCollected", "CashCount", "AmountRow",
+    "LedgerFilters", "MoreSections"]
     .map((f) => `components/admin/dashboard/${f}.tsx`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];

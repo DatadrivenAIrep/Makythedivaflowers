@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
-import LedgerFilters from "@/components/admin/dashboard/LedgerFilters";
+import LedgerFilters, { activePeriod } from "@/components/admin/dashboard/LedgerFilters";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (k: string) => k,
@@ -30,17 +30,44 @@ it("toggles a date-range chip", () => {
   expect(call.to).toBeTruthy();
 });
 
-it("toggles a paymentStatus chip", () => {
+it("ticks a paymentStatus in its list", () => {
   const onChange = vi.fn();
   render(<LedgerFilters value={{}} onChange={onChange} />);
-  fireEvent.click(screen.getByRole("button", { name: "payment_status.paid" }));
+  fireEvent.click(screen.getByRole("button", { name: "payment" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "payment_status.paid" }));
   expect(onChange).toHaveBeenCalledWith({ paymentStatus: ["paid"] });
 });
 
-it("renders active filter chips that are removable", () => {
+it("each filter says what it has chosen, and can be removed whole", () => {
   const onChange = vi.fn();
   render(<LedgerFilters value={{ paymentStatus: ["paid"], q: "Maria" }} onChange={onChange} />);
-  expect(screen.getByText(/payment: payment_status\.paid/)).toBeInTheDocument();
-  fireEvent.click(screen.getByLabelText("remove_filter"));
+  fireEvent.click(screen.getByRole("button", { name: "payment: payment_status.paid" }));
+  fireEvent.click(screen.getByRole("button", { name: "remove_filter" }));
   expect(onChange).toHaveBeenCalledWith({ q: "Maria", paymentStatus: undefined });
+});
+
+it.each([["date_today", "today"], ["7d", "7d"], ["30d", "30d"], ["90d", "90d"]])("%s stays marked once chosen", (name, id) => {
+  const onChange = vi.fn();
+  const { rerender } = render(<LedgerFilters value={{}} onChange={onChange} />);
+  expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(screen.getByRole("button", { name }));
+  const chosen = onChange.mock.calls[0][0];
+  expect(activePeriod(chosen)).toBe(id);
+  rerender(<LedgerFilters value={chosen} onChange={onChange} />);
+  expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+});
+
+it("no period is marked for a range that doesn't end today, or isn't a date", () => {
+  expect(activePeriod({ from: "2026-01-01T05:00:00.000Z", to: "2026-01-08T04:59:59.999Z" }, new Date("2026-02-01T12:00:00Z"))).toBeNull();
+  expect(activePeriod({ from: "ayer", to: "hoy" })).toBeNull();
+  expect(activePeriod({})).toBeNull();
+});
+
+it("«clear filters» shows with any filter on, and clears them all", () => {
+  const onChange = vi.fn();
+  const { rerender } = render(<LedgerFilters value={{ showHidden: true }} onChange={onChange} />);
+  expect(screen.queryByRole("button", { name: "clear_filters" })).toBeNull();
+  rerender(<LedgerFilters value={{ from: "2026-01-01T05:00:00.000Z" }} onChange={onChange} />);
+  fireEvent.click(screen.getByRole("button", { name: "clear_filters" }));
+  expect(onChange).toHaveBeenCalledWith({});
 });
