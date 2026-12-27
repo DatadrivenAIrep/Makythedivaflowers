@@ -26,7 +26,7 @@ type CommonProps = {
 };
 
 type ButtonProps = CommonProps &
-  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className"> & { href?: undefined };
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className"> & { href?: undefined; ref?: React.Ref<HTMLButtonElement> };
 
 type AnchorProps = CommonProps &
   Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "className"> & { href: string };
