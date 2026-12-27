@@ -7,7 +7,7 @@ import Card from "@/components/admin/ui/Card";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import type { UpcomingSend } from "@/lib/house-account-sends";
-import Result, { type Outcome } from "./Result";
+import Result, { type Outcome } from "@/components/admin/ui/Result";
 import { sendLabel, type Translate } from "./send-label";
 
 type Props = {

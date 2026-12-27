@@ -1,82 +1,107 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { WarningCircle, CheckCircle, PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
+import { PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Card from "@/components/admin/ui/Card";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Field, { Select } from "@/components/admin/ui/Field";
+import Notice from "@/components/admin/ui/Notice";
+import Result, { type Outcome } from "@/components/admin/ui/Result";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
+import StatusTag from "@/components/admin/ui/StatusTag";
+import Switch from "@/components/admin/ui/Switch";
 import SecretField, { type SecretFieldLabels } from "./SecretField";
-
-type Config = {
-  twilio_account_sid: string | null;
-  twilio_auth_token: string | null;
-  twilio_phone_number: string | null;
-  twilio_sms_enabled: string;
-  twilio_dry_run: string;
-  twilio_account_sid_is_setting: boolean;
-  twilio_auth_token_is_setting: boolean;
-};
+import { putSetting, readSettings, type SaveOutcome, type Settings } from "./settings-api";
 
 const PHONE_RE = /^\+\d{11,15}$/;
 
+const TEST_MESSAGES = [
+  "config", "order_received", "payment_link", "payment_confirmed", "out_for_delivery", "ready_for_pickup", "delivered", "review_request",
+] as const;
+
+/** Values this page can show at once, without asking the server for its masked version. */
+type Plain = "twilio_phone_number" | "twilio_sms_enabled" | "twilio_dry_run";
+
 export default function TwilioSettings() {
   const t = useTranslations("admin_settings");
-  const [cfg, setCfg] = useState<Config | null>(null);
-  const [phoneInput, setPhoneInput] = useState("");
-  const [phoneErr, setPhoneErr] = useState(false);
-  const [toggleErr, setToggleErr] = useState(false);
-  const [test, setTest] = useState<{ state: "idle" | "sending" | "ok" | "error"; msg?: string }>({
-    state: "idle",
-  });
+  const [cfg, setCfg] = useState<Settings | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [phoneInvalid, setPhoneInvalid] = useState(false);
+  const [phoneOutcome, setPhoneOutcome] = useState<Outcome | null>(null);
+  const [switchOutcome, setSwitchOutcome] = useState<{ key: Plain; outcome: Outcome } | null>(null);
+  const [test, setTest] = useState<Outcome | null>(null);
   const [testTo, setTestTo] = useState("");
-  const [testTemplate, setTestTemplate] = useState("config");
+  const [testTemplate, setTestTemplate] = useState<string>("config");
   const [testLocale, setTestLocale] = useState("es");
+  const [busy, setBusy] = useState<"phone" | "switch" | "test" | null>(null);
+  // `busy` reaches the buttons on the next render; a double press can beat it.
+  const working = useRef(new Set<string>());
+  // Two saves can overlap: only the answer to the last question asked is shown.
+  const asked = useRef(0);
 
+  /** False when the settings could not be read; what was on screen stays. */
   const reload = useCallback(async () => {
-    const d = (await fetch("/api/admin/settings").then((r) => r.json())) as Config;
-    setCfg(d);
+    const turn = ++asked.current;
+    try {
+      const next = await readSettings();
+      if (turn === asked.current) { setCfg(next); setFailed(false); }
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const firstLoad = useCallback(async () => { if (!(await reload())) setFailed(true); }, [reload]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void firstLoad(); }, [firstLoad]);
 
-  const saveKey = useCallback(
-    async (key: string, value: string) => {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, value }),
-      });
-      if (!res.ok) throw new Error("save_failed");
-      await reload();
-    },
-    [reload],
-  );
-
-  async function savePhone() {
-    if (!PHONE_RE.test(phoneInput.trim())) {
-      setPhoneErr(true);
-      return;
+  async function save(key: keyof Settings, value: string, done = t("twilio_saved")): Promise<SaveOutcome> {
+    const answer = await putSetting(key, value);
+    if (answer !== "saved") {
+      const why = answer === "invalid" && key === "twilio_account_sid" ? "twilio_err_invalid_sid" : "twilio_error";
+      return { ok: false, saved: false, text: t(why) };
     }
-    setPhoneErr(false);
-    try {
-      await saveKey("twilio_phone_number", phoneInput.trim());
-      setPhoneInput("");
-    } catch {
-      setToggleErr(true); // reuse the existing generic error line below the toggles
-    }
+    return (await reload()) ? { ok: true, saved: true, text: done } : { ok: false, saved: true, text: t("saved_stale") };
   }
 
-  async function onToggle(key: string, next: boolean) {
-    setToggleErr(false);
-    try {
-      await saveKey(key, next ? "true" : "false");
-    } catch {
-      setToggleErr(true);
-    }
+  /** Runs one of each kind at a time. */
+  async function once(kind: "phone" | "switch" | "test", action: () => Promise<void>) {
+    if (working.current.has(kind)) return;
+    working.current.add(kind);
+    setBusy(kind);
+    await action();
+    working.current.delete(kind);
+    setBusy(null);
   }
 
-  async function sendTest() {
-    setTest({ state: "sending" });
+  /** What was saved is shown even if the page could not be refreshed. */
+  const keep = (key: Plain, value: string) => setCfg((c) => (c ? { ...c, [key]: value } : c));
+
+  function savePhone() {
+    const value = phone.trim();
+    setPhoneOutcome(null);
+    if (!PHONE_RE.test(value)) { setPhoneInvalid(true); return; }
+    void once("phone", async () => {
+      const outcome = await save("twilio_phone_number", value);
+      if (outcome.saved) { keep("twilio_phone_number", value); setPhone(""); }
+      setPhoneOutcome(outcome);
+    });
+  }
+
+  const toggle = (key: "twilio_sms_enabled" | "twilio_dry_run", next: boolean) => once("switch", async () => {
+    setSwitchOutcome(null);
+    const value = next ? "true" : "false";
+    const outcome = await save(key, value);
+    if (outcome.saved) keep(key, value);
+    // A switch that moved says it by itself; only what went wrong needs words.
+    setSwitchOutcome(outcome.ok ? null : { key, outcome });
+  });
+
+  const sendTest = () => once("test", async () => {
+    setTest(null);
     try {
-      const d = await fetch("/api/admin/settings/twilio-test", {
+      const res = await fetch("/api/admin/settings/twilio-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -84,232 +109,123 @@ export default function TwilioSettings() {
           template: testTemplate === "config" ? "" : testTemplate,
           locale: testLocale,
         }),
-      }).then((r) => r.json());
-      if (d.ok) setTest({ state: "ok" });
-      else setTest({ state: "error", msg: d.error });
+      });
+      const d = (await res.json()) as { ok?: boolean; error?: string };
+      setTest(d.ok ? { ok: true, text: t("twilio_test_sent") } : { ok: false, text: testError(d.error) });
     } catch {
-      setTest({ state: "error", msg: "network" });
+      setTest({ ok: false, text: t("twilio_test_no_answer") });
     }
+  });
+
+  function testError(code: string | undefined): string {
+    if (code === "no_credentials" || code === "sms_disabled" || code === "invalid_number") return t(`twilio_test_err_${code}`);
+    return t("twilio_test_err_generic", { error: code ?? "" });
   }
 
-  if (!cfg) return null;
+  if (!cfg) {
+    return (
+      <Card className="flex flex-col gap-4">
+        <SectionTitle title={t("section_twilio")} />
+        {failed
+          ? <Notice action={<AdminButton type="button" onClick={() => void firstLoad()}>{t("retry")}</AdminButton>}>{t("load_error")}</Notice>
+          : <EmptyState loaded={false}>{null}</EmptyState>}
+      </Card>
+    );
+  }
 
   const smsLive = cfg.twilio_sms_enabled === "true";
   const dryRun = cfg.twilio_dry_run === "true";
   const credsComplete = !!cfg.twilio_account_sid && !!cfg.twilio_auth_token && !!cfg.twilio_phone_number;
-  const credsIncomplete = smsLive && !credsComplete;
+  const [tone, state] = !smsLive
+    ? (["neutral", "twilio_banner_off"] as const)
+    : !credsComplete
+      ? (["attention", "twilio_banner_incomplete"] as const)
+      : dryRun
+        ? (["attention", "twilio_banner_sim"] as const)
+        : (["good", "twilio_banner_live"] as const);
 
-  const secretLabels: SecretFieldLabels = {
+  const secretLabels = (name: string): SecretFieldLabels => ({
     current: t("twilio_current"),
     notSet: t("twilio_not_set"),
+    unknown: t("unknown"),
     save: t("twilio_save"),
     saving: t("twilio_saving"),
-    saved: t("twilio_saved"),
-    error: t("twilio_error"),
     delete: t("twilio_delete"),
+    show: t("show_value", { name }),
+    hide: t("hide_value", { name }),
+    confirmDelete: t("confirm_delete", { name }),
     envSource: t("twilio_env_source"),
-  };
+  });
 
-  const bannerClass = credsIncomplete
-    ? "bg-amber-50 text-amber-800"
-    : !smsLive
-    ? "bg-mute-100 text-mute-600"
-    : dryRun
-    ? "bg-amber-50 text-amber-800"
-    : "bg-green-50 text-green-800";
-  const bannerText = credsIncomplete
-    ? t("twilio_banner_incomplete")
-    : !smsLive
-    ? t("twilio_banner_off")
-    : dryRun
-    ? t("twilio_banner_sim")
-    : t("twilio_banner_live");
-
-  const testErrText =
-    test.state === "error"
-      ? test.msg === "no_credentials"
-        ? t("twilio_test_err_no_credentials")
-        : test.msg === "sms_disabled"
-        ? t("twilio_test_err_sms_disabled")
-        : test.msg === "invalid_number"
-        ? t("twilio_test_err_invalid_number")
-        : t("twilio_test_err_generic", { error: test.msg ?? "" })
-      : "";
+  const switchRow = (key: "twilio_sms_enabled" | "twilio_dry_run", label: string, description: string, on: boolean) => (
+    <div className="border-t border-admin-line py-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="text-[15px] font-bold text-ink">{label}</p>
+          <p className="text-sm text-mute-600">{description}</p>
+        </div>
+        <Switch label={label} checked={on} busy={busy === "switch"} onChange={(next) => void toggle(key, next)} onText={t("on")} offText={t("off")} />
+      </div>
+      {key === "twilio_sms_enabled" && smsLive && <p className="mt-2 text-sm text-admin-attention-ink">{t("twilio_live_warning")}</p>}
+      {switchOutcome?.key === key && <Result outcome={switchOutcome.outcome} />}
+    </div>
+  );
 
   return (
-    <section className="bg-white rounded-bento shadow-sm overflow-hidden mt-4">
-      <div className="px-6 py-4 border-b border-mute-100">
-        <h2 className="font-display text-base text-ink">{t("section_twilio")}</h2>
+    <Card>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SectionTitle title={t("section_twilio")} />
+        <div className="sm:ml-auto"><StatusTag tone={tone}>{t(state)}</StatusTag></div>
+      </div>
+      <p className="mb-4 mt-1 text-[15px] text-mute-600">{t("twilio_description")}</p>
+
+      {switchRow("twilio_sms_enabled", t("twilio_sms_label"), t("twilio_sms_desc"), smsLive)}
+      {switchRow("twilio_dry_run", t("twilio_dry_run_label"), t("twilio_dry_run_desc"), dryRun)}
+
+      <div className="flex flex-col gap-5 border-t border-admin-line py-5">
+        <SecretField label={t("twilio_sid_label")} placeholder={t("twilio_sid_placeholder")} currentMasked={cfg.twilio_account_sid}
+          labels={secretLabels(t("twilio_sid_label"))} canDelete={cfg.twilio_account_sid_is_setting}
+          onSave={(v) => save("twilio_account_sid", v)} onDelete={() => save("twilio_account_sid", "", t("removed"))} />
+        <SecretField label={t("twilio_token_label")} placeholder={t("twilio_token_placeholder")} currentMasked={cfg.twilio_auth_token}
+          labels={secretLabels(t("twilio_token_label"))} canDelete={cfg.twilio_auth_token_is_setting}
+          onSave={(v) => save("twilio_auth_token", v)} onDelete={() => save("twilio_auth_token", "", t("removed"))} />
+
+        {/* Not a secret: shown in full. */}
+        <div>
+          <p className="mb-2 text-[15px] text-mute-600">
+            {cfg.twilio_phone_number
+              ? <>{t("twilio_current")} <span className="tabular-nums text-ink">{cfg.twilio_phone_number}</span></>
+              : t("twilio_not_set")}
+          </p>
+          <div className="flex flex-wrap items-start gap-2">
+            <Field label={t("twilio_phone_label")} type="tel" autoComplete="off" className="flex-1 basis-56"
+              value={phone} readOnly={busy === "phone"} placeholder={t("twilio_phone_placeholder")}
+              error={phoneInvalid ? t("twilio_err_invalid_phone") : undefined}
+              onChange={(e) => { setPhone(e.target.value); setPhoneInvalid(false); setPhoneOutcome(null); }} />
+            <AdminButton type="button" className="mt-6" disabled={!phone.trim() || busy === "phone"} onClick={savePhone}>{t("twilio_phone_save")}</AdminButton>
+          </div>
+          <Result outcome={phoneOutcome} />
+        </div>
       </div>
 
-      <div className="px-6 py-5 space-y-6">
-        <p className="text-sm text-mute-600">{t("twilio_description")}</p>
-
-        {/* Effective state banner — always visible */}
-        <div className={`flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-xl ${bannerClass}`}>
-          {credsIncomplete || (smsLive && !dryRun) ? (
-            <WarningCircle size={16} weight="fill" className="shrink-0" />
-          ) : (
-            <CheckCircle size={16} weight="fill" className="shrink-0" />
-          )}
-          <span>{bannerText}</span>
+      <div className="border-t border-admin-line pt-5">
+        <h3 className="text-[15px] font-bold text-ink">{t("twilio_test_title")}</h3>
+        <p className="mb-3 mt-0.5 text-sm text-mute-600">{t("twilio_test_hint")}</p>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)]">
+          <Select label={t("twilio_test_msg_label")} value={testTemplate} onChange={(e) => setTestTemplate(e.target.value)}>
+            {TEST_MESSAGES.map((m) => <option key={m} value={m}>{t(`twilio_test_msg_${m}`)}</option>)}
+          </Select>
+          <Select label={t("twilio_test_language")} value={testLocale} onChange={(e) => setTestLocale(e.target.value)}>
+            <option value="es">Español</option>
+            <option value="en">English</option>
+          </Select>
+          <Field label={t("twilio_test_to_label")} type="tel" inputMode="tel" autoComplete="off" value={testTo} onChange={(e) => setTestTo(e.target.value)} />
         </div>
-
-        {/* Account SID */}
-        <SecretField
-          label={t("twilio_sid_label")}
-          placeholder={t("twilio_sid_placeholder")}
-          currentMasked={cfg.twilio_account_sid}
-          labels={secretLabels}
-          canDelete={cfg.twilio_account_sid_is_setting}
-          onSave={(v) => saveKey("twilio_account_sid", v)}
-          onDelete={() => saveKey("twilio_account_sid", "")}
-        />
-
-        {/* Auth Token */}
-        <SecretField
-          label={t("twilio_token_label")}
-          placeholder={t("twilio_token_placeholder")}
-          currentMasked={cfg.twilio_auth_token}
-          labels={secretLabels}
-          canDelete={cfg.twilio_auth_token_is_setting}
-          onSave={(v) => saveKey("twilio_auth_token", v)}
-          onDelete={() => saveKey("twilio_auth_token", "")}
-        />
-
-        {/* Phone number (not a secret — shown in full) */}
-        <div>
-          <label className="font-medium text-sm text-ink block mb-2">{t("twilio_phone_label")}</label>
-          <div
-            className={`mb-3 flex items-center gap-2 text-sm px-3 py-2 rounded-xl ${
-              cfg.twilio_phone_number ? "bg-green-50 text-green-800" : "bg-mute-100 text-mute-500"
-            }`}
-          >
-            {cfg.twilio_phone_number ? (
-              <>
-                <CheckCircle size={16} weight="fill" className="text-green-600 shrink-0" />
-                <span>
-                  {t("twilio_current")} <code className="font-mono">{cfg.twilio_phone_number}</code>
-                </span>
-              </>
-            ) : (
-              <>
-                <WarningCircle size={16} weight="fill" className="text-mute-400 shrink-0" />
-                <span>{t("twilio_not_set")}</span>
-              </>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder={t("twilio_phone_placeholder")}
-              className="min-w-0 flex-1 p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
-            />
-            <button
-              type="button"
-              disabled={phoneInput.trim().length < 11}
-              onClick={savePhone}
-              className="px-5 py-3 rounded-xl bg-rouge text-bone text-sm font-display disabled:opacity-40 transition"
-            >
-              {t("twilio_phone_save")}
-            </button>
-          </div>
-          {phoneErr && <p className="mt-1 text-xs text-rouge">{t("twilio_err_invalid_phone")}</p>}
-        </div>
-
-        {/* SMS live toggle */}
-        <div>
-          <label className="flex items-center justify-between gap-3">
-            <span>
-              <span className="font-medium text-sm text-ink">{t("twilio_sms_label")}</span>
-              <span className="block text-sm text-mute-600">{t("twilio_sms_desc")}</span>
-            </span>
-            <input
-              type="checkbox"
-              checked={smsLive}
-              onChange={(e) => void onToggle("twilio_sms_enabled", e.target.checked)}
-              className="h-5 w-5 shrink-0 accent-rouge"
-            />
-          </label>
-          {smsLive && (
-            <p className="mt-2 flex items-start gap-2 text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
-              <WarningCircle size={14} weight="fill" className="shrink-0 mt-0.5" />
-              {t("twilio_live_warning")}
-            </p>
-          )}
-        </div>
-
-        {/* Dry-run toggle */}
-        <label className="flex items-center justify-between gap-3">
-          <span>
-            <span className="font-medium text-sm text-ink">{t("twilio_dry_run_label")}</span>
-            <span className="block text-sm text-mute-600">{t("twilio_dry_run_desc")}</span>
-          </span>
-          <input
-            type="checkbox"
-            checked={dryRun}
-            onChange={(e) => void onToggle("twilio_dry_run", e.target.checked)}
-            className="h-5 w-5 shrink-0 accent-rouge"
-          />
-        </label>
-
-        {toggleErr && <p className="text-xs text-rouge">{t("twilio_error")}</p>}
-
-        {/* Test send */}
-        <div className="border-t border-mute-100 pt-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={testTemplate}
-              onChange={(e) => setTestTemplate(e.target.value)}
-              aria-label={t("twilio_test_msg_label")}
-              className="min-h-11 rounded-xl border border-ink/20 bg-white px-3 text-sm"
-            >
-              <option value="config">{t("twilio_test_msg_config")}</option>
-              <option value="order_received">{t("twilio_test_msg_order_received")}</option>
-              <option value="payment_link">{t("twilio_test_msg_payment_link")}</option>
-              <option value="payment_confirmed">{t("twilio_test_msg_payment_confirmed")}</option>
-              <option value="out_for_delivery">{t("twilio_test_msg_out_for_delivery")}</option>
-              <option value="ready_for_pickup">{t("twilio_test_msg_ready_for_pickup")}</option>
-              <option value="delivered">{t("twilio_test_msg_delivered")}</option>
-              <option value="review_request">{t("twilio_test_msg_review_request")}</option>
-            </select>
-            <select
-              value={testLocale}
-              onChange={(e) => setTestLocale(e.target.value)}
-              aria-label="Language"
-              className="min-h-11 rounded-xl border border-ink/20 bg-white px-3 text-sm"
-            >
-              <option value="es">ES</option>
-              <option value="en">EN</option>
-            </select>
-            <input
-              type="tel"
-              inputMode="tel"
-              value={testTo}
-              onChange={(e) => setTestTo(e.target.value)}
-              placeholder={t("twilio_test_to_placeholder")}
-              aria-label={t("twilio_test_to_placeholder")}
-              className="min-h-11 w-48 rounded-xl border border-ink/20 bg-white px-3 text-sm"
-            />
-            <button
-              type="button"
-              onClick={sendTest}
-              disabled={test.state === "sending"}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-ink/20 text-sm font-display hover:bg-bone disabled:opacity-40 transition"
-            >
-              <PaperPlaneTilt size={16} weight="bold" />
-              {test.state === "sending" ? t("twilio_test_sending") : t("twilio_test_button")}
-            </button>
-          </div>
-          <p className="mt-2 text-xs text-mute-500">{t("twilio_test_hint")}</p>
-          {test.state === "ok" && (
-            <p className="mt-2 text-sm text-green-700">{t("twilio_test_sent")}</p>
-          )}
-          {test.state === "error" && <p className="mt-2 text-sm text-rouge">{testErrText}</p>}
-        </div>
+        <AdminButton type="button" icon={PaperPlaneTilt} className="mt-3" disabled={busy === "test"} onClick={() => void sendTest()}>
+          {busy === "test" ? t("twilio_test_sending") : t("twilio_test_button")}
+        </AdminButton>
+        <Result outcome={test} />
       </div>
-    </section>
+    </Card>
   );
 }

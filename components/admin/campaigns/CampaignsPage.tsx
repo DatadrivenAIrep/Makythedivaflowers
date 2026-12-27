@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import type { Outcome } from "@/components/admin/accounts/Result";
+import type { Outcome } from "@/components/admin/ui/Result";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Card from "@/components/admin/ui/Card";
 import Notice from "@/components/admin/ui/Notice";

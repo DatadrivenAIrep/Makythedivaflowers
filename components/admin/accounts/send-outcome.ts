@@ -1,5 +1,5 @@
 import type { ScheduledSend } from "@/types/house-account";
-import type { Outcome } from "./Result";
+import type { Outcome } from "@/components/admin/ui/Result";
 
 type T = (key: string, values?: Record<string, string>) => string;
 

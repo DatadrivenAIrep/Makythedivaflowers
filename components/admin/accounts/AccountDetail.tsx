@@ -14,7 +14,7 @@ import Notice from "@/components/admin/ui/Notice";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import AccountHeader from "./AccountHeader";
 import { sendOutcome } from "./send-outcome";
-import Result, { type Outcome } from "./Result";
+import Result, { type Outcome } from "@/components/admin/ui/Result";
 import PlanEditor, { type PlanPatch } from "./PlanEditor";
 import StatementsTable from "./StatementsTable";
 import LedgerTable from "./LedgerTable";

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import TwilioSettings from "@/components/admin/settings/TwilioSettings";
@@ -94,5 +95,77 @@ describe("TwilioSettings", () => {
     await screen.findByText("...2345");
     expect(screen.queryByText("Quitar")).toBeNull();
     expect(await screen.findByText("definido en el servidor")).toBeDefined();
+  });
+
+  const LIVE = { twilio_sms_enabled: "true", twilio_dry_run: "true", ...FULL_CREDS };
+  const calls = (method: string) => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === method);
+
+  /** The page loads; from then on, each method answers with the status given. */
+  async function page(after: { put?: number; get?: number; post?: () => Promise<Response> }) {
+    stubConfig(LIVE);
+    const first = vi.mocked(fetch).getMockImplementation()!;
+    wrap(<TwilioSettings />);
+    await screen.findByRole("switch", { name: "SMS en vivo" });
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const status = init?.method === "PUT" ? after.put : init?.method === "POST" ? undefined : after.get;
+      if (init?.method === "POST" && after.post) return after.post();
+      return status && status !== 200 ? new Response("{}", { status }) : first(url, init);
+    });
+  }
+  const live = () => screen.getByRole("switch", { name: "SMS en vivo" });
+
+  it("saved, but the reload failed: never says it was not saved", async () => {
+    await page({ put: 200, get: 500 });
+    await userEvent.click(live());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Se guardó, pero la pantalla no se pudo actualizar");
+    expect(screen.queryByText(esMessages.admin_settings.twilio_error)).toBeNull();
+    expect(live()).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("a switch that failed stays where it was, and says so", async () => {
+    await page({ put: 500 });
+    await userEvent.click(live());
+    expect(await screen.findByRole("alert")).toHaveTextContent(esMessages.admin_settings.twilio_error);
+    expect(live()).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("two quick presses on a switch save once", async () => {
+    await page({});
+    await act(async () => { fireEvent.click(live()); fireEvent.click(live()); });
+    expect(calls("PUT")).toHaveLength(1);
+  });
+
+  it("two quick presses on the test send one text", async () => {
+    let release = () => {};
+    await page({ post: () => new Promise((r) => { release = () => r(new Response(JSON.stringify({ ok: true }))); }) });
+    await userEvent.dblClick(screen.getByRole("button", { name: "Enviar SMS de prueba" }));
+    release();
+    await screen.findByText("Enviado");
+    expect(calls("POST")).toHaveLength(1);
+  });
+
+  it("a test with no answer doesn't say it was not sent", async () => {
+    await page({ post: async () => { throw new Error("offline"); } });
+    await userEvent.click(screen.getByRole("button", { name: "Enviar SMS de prueba" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("puede que el mensaje sí haya salido");
+  });
+
+  it("a number that is not valid says so in its own field", async () => {
+    await page({});
+    const box = screen.getByLabelText("Número de Twilio");
+    await userEvent.type(box, "516 555");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar número" }));
+    expect(box).toHaveAccessibleDescription("Usa formato +1XXXXXXXXXX.");
+    expect(calls("PUT")).toHaveLength(0);
+  });
+
+  it("settings that could not be read say so, and can be asked for again", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+    wrap(<TwilioSettings />);
+    const again = await screen.findByRole("button", { name: "Reintentar" });
+    expect(screen.queryByText(/SMS apagado/)).toBeNull();
+    stubConfig(LIVE);
+    await userEvent.click(again);
+    expect(await screen.findByText(/MODO PRUEBA/)).toBeInTheDocument();
   });
 });

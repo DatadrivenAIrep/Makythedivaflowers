@@ -16,7 +16,7 @@ import PageHeading from "@/components/admin/ui/PageHeading";
 import StatusTag from "@/components/admin/ui/StatusTag";
 import { money } from "@/components/admin/ui/money";
 import AccountStatusBadge from "./AccountStatusBadge";
-import type { Outcome } from "./Result";
+import type { Outcome } from "@/components/admin/ui/Result";
 import { sendOutcome } from "./send-outcome";
 import type { ScheduledSend } from "@/types/house-account";
 import UpcomingSends from "./UpcomingSends";

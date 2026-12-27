@@ -10,7 +10,7 @@ import { localYmd } from "@/lib/format-datetime";
 import { isExemptionValid } from "@/lib/tax-exempt";
 import type { AccountStatus, HouseAccount } from "@/types/house-account";
 import AccountStatusBadge from "./AccountStatusBadge";
-import Result, { type Outcome } from "./Result";
+import Result, { type Outcome } from "@/components/admin/ui/Result";
 
 type Props = {
   account: HouseAccount;

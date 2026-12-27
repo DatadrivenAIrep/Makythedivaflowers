@@ -1,15 +1,24 @@
 "use client";
-import { useState } from "react";
-import { CheckCircle, WarningCircle, Eye, EyeSlash } from "@phosphor-icons/react/dist/ssr";
+import { useId, useRef, useState } from "react";
+import { Eye, EyeSlash } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import { FIELD } from "@/components/admin/ui/Field";
+import Result, { type Outcome } from "@/components/admin/ui/Result";
+import type { SaveOutcome } from "./settings-api";
 
 export type SecretFieldLabels = {
   current: string;
   notSet: string;
+  /** The value in use could not be read. */
+  unknown: string;
   save: string;
   saving: string;
-  saved: string;
-  error: string;
   delete: string;
+  /** These name the credential: there is one of each per field. */
+  show: string;
+  hide: string;
+  confirmDelete: string;
   envSource?: string;
 };
 
@@ -19,127 +28,89 @@ type Props = {
   placeholder: string;
   /** undefined = loading, null = not set, string = masked current value */
   currentMasked: string | null | undefined;
+  /** The current value could not be read: it is not «not set». */
+  failed?: boolean;
   minLength?: number;
   labels: SecretFieldLabels;
-  /** Whether the "Quitar" (delete) action is available. Defaults to true. Set to
-   * false when the current value is resolved from server env, not a stored
-   * setting — there's nothing for this UI to delete. */
+  /** False when the value comes from the server's environment: there is nothing here to remove. */
   canDelete?: boolean;
-  onSave: (value: string) => Promise<void>;
-  onDelete: () => Promise<void>;
+  onSave: (value: string) => Promise<SaveOutcome>;
+  onDelete: () => Promise<SaveOutcome>;
 };
 
 export default function SecretField({
-  label,
-  description,
-  placeholder,
-  currentMasked,
-  minLength = 10,
-  labels,
-  canDelete = true,
-  onSave,
-  onDelete,
+  label, description, placeholder, currentMasked, failed = false, minLength = 10, labels, canDelete = true, onSave, onDelete,
 }: Props) {
+  const id = useId();
   const [input, setInput] = useState("");
   const [show, setShow] = useState(false);
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // `busy` reaches the button on the next render; a double press can beat it.
+  const working = useRef(false);
+
+  async function run(action: () => Promise<SaveOutcome>) {
+    if (working.current) return false;
+    working.current = true;
+    setBusy(true); setOutcome(null);
+    const result = await action();
+    working.current = false;
+    setBusy(false); setOutcome(result);
+    return result.saved;
+  }
 
   async function save() {
-    setStatus("saving");
-    try {
-      await onSave(input.trim());
-      setStatus("saved");
-      setInput("");
-      setTimeout(() => setStatus("idle"), 2500);
-    } catch {
-      setStatus("error");
-      setTimeout(() => setStatus("idle"), 3000);
-    }
+    if (await run(() => onSave(input.trim()))) setInput("");
   }
 
   async function remove() {
-    setStatus("saving");
-    try {
-      await onDelete();
-      setStatus("idle");
-    } catch {
-      setStatus("error");
-      setTimeout(() => setStatus("idle"), 3000);
-    }
+    if (working.current || !window.confirm(labels.confirmDelete)) return;
+    // Its button goes away with the value, so the keyboard moves on to the box.
+    if (await run(onDelete)) inputRef.current?.focus();
   }
 
   return (
     <div>
-      <label className="font-medium text-sm text-ink block mb-1">{label}</label>
-      {description && <p className="text-sm text-mute-600 mb-3">{description}</p>}
+      <label htmlFor={id} className="block text-[15px] font-bold text-ink">{label}</label>
+      {description && <p className="mt-0.5 text-sm text-mute-600">{description}</p>}
 
-      <div
-        className={`mb-3 flex items-center gap-2 text-sm px-3 py-2 rounded-xl ${
-          currentMasked ? "bg-green-50 text-green-800" : "bg-mute-100 text-mute-500"
-        }`}
-      >
-        {currentMasked === undefined ? (
-          <span className="animate-pulse">…</span>
+      <div className="flex min-h-11 flex-wrap items-center gap-x-3 text-[15px] text-mute-600">
+        {failed ? (
+          <p>{labels.unknown}</p>
+        ) : currentMasked === undefined ? (
+          <div className="flex-1"><EmptyState loaded={false}>{null}</EmptyState></div>
         ) : currentMasked ? (
           <>
-            <CheckCircle size={16} weight="fill" className="text-green-600 shrink-0" />
-            <span>
-              {labels.current} <code className="font-mono">{currentMasked}</code>
-            </span>
+            <p>{labels.current} <span className="tabular-nums text-ink">{currentMasked}</span></p>
             {canDelete ? (
-              <button
-                type="button"
-                onClick={remove}
-                className="ml-auto text-mute-500 hover:text-rouge text-xs underline"
-              >
+              <AdminButton type="button" variant="danger" className="ml-auto" aria-label={`${labels.delete} ${label}`} disabled={busy} onClick={() => void remove()}>
                 {labels.delete}
-              </button>
+              </AdminButton>
             ) : (
-              <span className="ml-auto text-xs text-mute-400">{labels.envSource ?? ""}</span>
+              <span className="ml-auto text-sm">{labels.envSource ?? ""}</span>
             )}
           </>
         ) : (
-          <>
-            <WarningCircle size={16} weight="fill" className="text-mute-400 shrink-0" />
-            <span>{labels.notSet}</span>
-          </>
+          <p>{labels.notSet}</p>
         )}
       </div>
 
-      <div className="flex gap-2">
-        <div className="relative min-w-0 flex-1">
-          <input
-            type={show ? "text" : "password"}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={placeholder}
-            autoComplete="off"
-            className="w-full p-3.5 pr-10 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
-          />
-          <button
-            type="button"
-            onClick={() => setShow((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-mute-400 hover:text-ink"
-            aria-label={show ? "Ocultar" : "Mostrar"}
-          >
-            {show ? <EyeSlash size={16} /> : <Eye size={16} />}
+      <div className="mt-1 flex flex-wrap gap-2">
+        <div className="relative min-w-0 flex-1 basis-56">
+          <input ref={inputRef} id={id} type={show ? "text" : "password"} value={input} readOnly={busy}
+            onChange={(e) => { setInput(e.target.value); setOutcome(null); }}
+            placeholder={placeholder} autoComplete="off" spellCheck={false} className={`${FIELD} pr-12`} />
+          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? labels.hide : labels.show}
+            className="absolute right-0 top-0 grid size-11 place-items-center rounded-xl text-mute-600 hover:text-ink focus-visible:outline-2 focus-visible:outline-rouge">
+            {show ? <EyeSlash size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
           </button>
         </div>
-        <button
-          type="button"
-          disabled={input.trim().length < minLength || status === "saving"}
-          onClick={save}
-          className="px-5 py-3 rounded-xl bg-rouge text-bone text-sm font-display disabled:opacity-40 transition"
-        >
-          {status === "saving"
-            ? labels.saving
-            : status === "saved"
-            ? labels.saved
-            : status === "error"
-            ? labels.error
-            : labels.save}
-        </button>
+        <AdminButton type="button" disabled={input.trim().length < minLength || busy} onClick={() => void save()}>
+          {busy ? labels.saving : labels.save}
+        </AdminButton>
       </div>
+      <Result outcome={outcome} />
     </div>
   );
 }

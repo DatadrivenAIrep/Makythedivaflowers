@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
-import Result, { type Outcome } from "@/components/admin/accounts/Result";
+import Result, { type Outcome } from "@/components/admin/ui/Result";
 import Card from "@/components/admin/ui/Card";
 import Choices from "@/components/admin/ui/Choices";
 import Field from "@/components/admin/ui/Field";
