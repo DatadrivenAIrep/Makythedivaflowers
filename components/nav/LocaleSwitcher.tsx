@@ -18,7 +18,7 @@ function scramble(target: string, frame: number, frames: number): string {
   return out.join("");
 }
 
-function LocaleSwitcherImpl({ current }: { current: Locale }) {
+function LocaleSwitcherImpl({ current, className }: { current: Locale; className?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
@@ -52,6 +52,7 @@ function LocaleSwitcherImpl({ current }: { current: Locale }) {
       className={cn(
         "font-mono text-[11px] uppercase tracking-[0.2em] px-2.5 py-1.5 rounded-full",
         "text-ink/70 hover:text-ink border border-ink/10 hover:border-ink/30 transition-colors",
+        className,
       )}
     >
       <motion.span layout={reduceMotion ? false : true}>{display}</motion.span>
