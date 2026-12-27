@@ -33,7 +33,7 @@ describe("TaxExemptToggle", () => {
   });
   it("a one-off asks for the certificate", () => {
     const onChange = setup(null, { taxExempt: true });
-    fireEvent.change(screen.getByPlaceholderText("Nº de certificado"), { target: { value: "X1" } });
+    fireEvent.change(screen.getByLabelText("Nº de certificado"), { target: { value: "X1" } });
     expect(onChange).toHaveBeenLastCalledWith({ taxExempt: true, cert: "X1" });
   });
   it("shows the expired note when nothing applies", () => {

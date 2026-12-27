@@ -8,15 +8,18 @@ export const FIELD =
 
 export const LABEL = "mb-1 block text-[13px] font-medium text-mute-600";
 
-export default function Field({ label, className, error, ...input }: { label: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const errorId = useId();
+export default function Field({ label, className, error, sign, ...input }: { label: string; error?: string; /** A mark inside the field, before what is typed: «$». */ sign?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const ownId = useId();
+  const id = input.id ?? ownId;
+  const errorId = `${id}-error`;
   return (
     <div className={cn("min-w-0", className)}>
-      <label className="block">
-        <span className={LABEL}>{label}</span>
-        <input {...input} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
-          className={cn(FIELD, error && "border-admin-urgent-ink")} />
-      </label>
+      <label htmlFor={id} className={LABEL}>{label}</label>
+      <div className="relative">
+        {sign && <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute-600">{sign}</span>}
+        <input {...input} id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
+          className={cn(FIELD, sign && "pl-7", error && "border-admin-urgent-ink")} />
+      </div>
       {error && <p id={errorId} className="mt-1 text-[13px] text-admin-urgent-ink">{error}</p>}
     </div>
   );

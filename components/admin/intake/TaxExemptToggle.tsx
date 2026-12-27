@@ -1,5 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
+import Field from "@/components/admin/ui/Field";
 import { isRequestExempt } from "@/lib/tax-exempt";
 import type { DefaultExemption, TaxExemptRequest } from "@/types/tax-exempt";
 
@@ -23,9 +24,9 @@ export default function TaxExemptToggle({ fallback, expired, value, onChange }: 
   }
   const needsCert = on && !fallback;
   return (
-    <div className="mb-2 rounded-lg border border-ink/10 px-3 py-2 text-sm">
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} className="h-4 w-4" />
+    <div>
+      <label className="flex min-h-11 w-fit cursor-pointer select-none items-center gap-3 text-[15px] text-ink">
+        <input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} className="size-5 shrink-0 accent-rouge" />
         <span>
           {on && fallback && !value?.cert
             ? t("intake_on", { cert: fallback.cert, source: t(`source_${fallback.source}`) })
@@ -33,11 +34,10 @@ export default function TaxExemptToggle({ fallback, expired, value, onChange }: 
         </span>
       </label>
       {needsCert && (
-        <input value={value?.cert ?? ""} maxLength={60} placeholder={t("intake_cert_placeholder")}
-          onChange={(e) => onChange({ taxExempt: true, cert: e.target.value })}
-          className="mt-2 w-full rounded border border-ink/20 px-2 py-1 text-sm" />
+        <Field label={t("cert")} value={value?.cert ?? ""} maxLength={60} className="mt-1"
+          onChange={(e) => onChange({ taxExempt: true, cert: e.target.value })} />
       )}
-      {!on && expired && <p className="mt-1 text-[11.5px] text-rouge/80">{t("intake_expired_note")}</p>}
+      {!on && expired && <p className="pl-8 text-[13px] text-admin-attention-ink">{t("intake_expired_note")}</p>}
     </div>
   );
 }

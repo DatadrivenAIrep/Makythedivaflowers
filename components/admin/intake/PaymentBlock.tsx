@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PaymentMethod } from "@/types/order";
+import Choices from "@/components/admin/ui/Choices";
+import Field, { LABEL } from "@/components/admin/ui/Field";
+import { money } from "@/components/admin/ui/money";
 import AccountSearch from "@/components/admin/accounts/AccountSearch";
 
 export type DepositMethod = "cash" | "zelle" | "card-terminal" | "ach";
@@ -19,8 +22,6 @@ type Props = {
 };
 
 const DEPOSIT_METHODS: DepositMethod[] = ["cash", "zelle", "card-terminal", "ach"];
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 const METHOD_KEYS: { id: PaymentMethod; key: string }[] = [
   { id: "cash", key: "payment_cash" },
@@ -47,93 +48,46 @@ export default function PaymentBlock({ value, onChange, totalCents }: Props) {
 
   const depositCents = deposit?.amountCents ?? 0;
   const tooBig = totalCents !== undefined && depositCents > 0 && depositCents >= totalCents;
+  const option = (key: string, on: boolean, choose: () => void, chosen = "border-ink bg-ink text-white") => (
+    <button key={key} type="button" aria-pressed={on} onClick={choose}
+      className={`min-h-12 rounded-xl border px-1.5 text-[15px] font-medium leading-tight transition-colors ${on ? chosen : "border-ink/15 bg-white text-ink hover:border-ink"}`}>
+      {t(key)}
+    </button>
+  );
   return (
-    <div className="mt-5">
-      <label className="block text-[11px] uppercase tracking-widest text-mute-400 mb-2">{t("payment_label")}</label>
-      <div className="grid grid-cols-3 gap-2">
-        {METHOD_KEYS.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => onChange({ status: "paid", method: m.id })}
-            className={`py-3.5 rounded-xl text-sm font-medium border transition ${
-              selectedMethod === m.id
-                ? "bg-ink text-bone border-ink"
-                : "bg-white border-mute-200 text-mute-700 hover:border-ink"
-            }`}
-          >
-            {t(m.key)}
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => { setDepositText(""); onChange({ status: "pending" }); }}
-          className={`py-3.5 rounded-xl text-sm font-medium border border-dashed transition ${
-            value.status === "pending"
-              ? "bg-warn text-bone border-warn"
-              : "bg-warn/[0.05] border-warn text-warn"
-          }`}
-        >
-          {t("payment_pending")}
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange({ status: "account", accountId: "", accountName: "" })}
-          className={`py-3.5 rounded-xl text-sm font-medium border border-dashed transition ${
-            value.status === "account" ? "bg-ink text-bone border-ink" : "bg-ink/[0.03] border-ink/40 text-ink hover:border-ink"
-          }`}
-        >
-          {t("payment_account")}
-        </button>
+    <div>
+      <div className={LABEL}>{t("payment_label")}</div>
+      <div role="group" aria-label={t("payment_label")} className="grid grid-cols-3 gap-2">
+        {METHOD_KEYS.map((m) => option(m.key, selectedMethod === m.id, () => onChange({ status: "paid", method: m.id })))}
+        {option("payment_pending", value.status === "pending", () => { setDepositText(""); onChange({ status: "pending" }); },
+          "border-admin-attention-ink bg-admin-attention font-bold text-admin-attention-ink")}
+        {option("payment_account", value.status === "account", () => onChange({ status: "account", accountId: "", accountName: "" }))}
       </div>
       {value.status === "pending" && (
-        <div className="mt-3 rounded-xl border border-mute-200 bg-white p-3">
-          <label className="block text-[11px] uppercase tracking-widest text-mute-400 mb-2">{t("deposit_label")}</label>
-          <div className="flex items-center gap-2">
-            <div className="relative w-32 shrink-0">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute-400">$</span>
-              <input
-                inputMode="decimal"
-                value={depositText}
-                placeholder={t("deposit_amount_placeholder")}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/[^0-9.]/g, "");
-                  setDepositText(v);
-                  emitDeposit(v, depositMethod);
-                }}
-                aria-label={t("deposit_label")}
-                className="w-full rounded-lg border border-mute-200 py-2 pl-6 pr-2 tabular-nums"
-              />
-            </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("deposit_method")}>
-              {DEPOSIT_METHODS.map((m) => {
-                const key = METHOD_KEYS.find((k) => k.id === m)!.key;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={depositMethod === m}
-                    onClick={() => { setDepositMethod(m); emitDeposit(depositText, m); }}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                      depositMethod === m ? "bg-ink text-bone border-ink" : "border-mute-200 text-mute-700 hover:border-ink"
-                    }`}
-                  >
-                    {t(key)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          {depositCents > 0 && totalCents !== undefined && (
-            <p className={`mt-2 text-xs ${tooBig ? "text-error" : "text-mute-600"}`}>
-              {tooBig ? t("deposit_too_big") : t("deposit_hint", { amount: money(totalCents - depositCents) })}
-            </p>
+        <div className="mt-3 space-y-3 rounded-xl border border-admin-line bg-admin-soft p-3">
+          <Field
+            label={t("deposit_label")}
+            sign="$"
+            inputMode="decimal"
+            value={depositText}
+            placeholder={t("deposit_amount_placeholder")}
+            error={tooBig ? t("deposit_too_big") : undefined}
+            onChange={(e) => {
+              const v = e.target.value.replace(/[^0-9.]/g, "");
+              setDepositText(v);
+              emitDeposit(v, depositMethod);
+            }}
+          />
+          <Choices label={t("deposit_method")} value={depositMethod} onChange={(m) => { setDepositMethod(m); emitDeposit(depositText, m); }}
+            options={DEPOSIT_METHODS.map((m) => ({ id: m, label: t(METHOD_KEYS.find((k) => k.id === m)!.key) }))} />
+          {depositCents > 0 && totalCents !== undefined && !tooBig && (
+            <p className="text-[15px] text-ink">{t("deposit_hint", { amount: money(totalCents - depositCents) })}</p>
           )}
         </div>
       )}
       {value.status === "account" && (
-        <div className="mt-3 rounded-xl border border-mute-200 bg-white p-3">
-          <label className="block text-[11px] uppercase tracking-widest text-mute-400 mb-2">{t("account_pick")}</label>
+        <div className="mt-3 rounded-xl border border-admin-line bg-admin-soft p-3">
+          <div className={LABEL}>{t("account_pick")}</div>
           <AccountSearch
             autoFocus
             value={value.accountId ? { id: value.accountId, name: value.accountName } : null}

@@ -4,6 +4,7 @@ import { useTranslations, useLocale } from "next-intl";
 import type { Product } from "@/types/product";
 import type { CartLine, OrderTotals } from "@/types/order";
 import type { KnownRecipient } from "@/lib/recipient-history";
+import Field from "@/components/admin/ui/Field";
 import CustomerBlock, { type CustomerSnapshot } from "./CustomerBlock";
 import FulfillmentBlock, { type FulfillmentState } from "./FulfillmentBlock";
 import ProductPicker from "./ProductPicker";
@@ -603,10 +604,7 @@ export default function IntakeForm({
               <div className="mt-4"><PaymentBlock key={paymentKey} value={payment} onChange={setPayment} totalCents={liveTotalCents} /></div>
               {linkedAccount && <p className="mt-2 text-xs text-mute-600">{t("account_chip", { name: linkedAccount.name })}</p>}
               {payment.status !== "account" && (
-                <label className="block mt-4">
-                  <span className="mb-1 block text-xs font-semibold">{t("gift_card_label")}</span>
-                  <input value={giftCardCode} onChange={(e) => setGiftCardCode(e.target.value)} placeholder="DIVA-XXXX-XXXX" className="w-full rounded-lg border border-ink/20 px-3 py-2 font-mono" />
-                </label>
+                <Field label={t("gift_card_label")} value={giftCardCode} onChange={(e) => setGiftCardCode(e.target.value)} placeholder="DIVA-XXXX-XXXX" className="mt-4" />
               )}
             </SectionCard>
           </div>

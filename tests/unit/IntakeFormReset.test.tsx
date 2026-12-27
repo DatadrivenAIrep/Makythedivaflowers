@@ -56,8 +56,8 @@ describe("IntakeForm reset", () => {
 
     // add one custom line
     fireEvent.click(screen.getByRole("button", { name: "products_add_custom" }));
-    fireEvent.change(screen.getByPlaceholderText("products_custom_title_placeholder"), { target: { value: "Rosas" } });
-    fireEvent.change(screen.getByPlaceholderText("products_custom_price_placeholder"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("products_custom_title_placeholder"), { target: { value: "Rosas" } });
+    fireEvent.change(screen.getByLabelText("products_custom_price_placeholder"), { target: { value: "50" } });
     fireEvent.click(screen.getByRole("button", { name: "products_custom_add" }));
 
     const save = screen.getByRole("button", { name: "action_save" }) as HTMLButtonElement;

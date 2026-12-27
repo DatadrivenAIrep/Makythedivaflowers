@@ -2,6 +2,11 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
+import { MagnifyingGlass, Plus } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Field, { FIELD } from "@/components/admin/ui/Field";
+import { cn } from "@/lib/cn";
+import { formatMoneyCents } from "@/lib/format";
 import type { Product, ProductVariant } from "@/types/product";
 import type { CartLine, CustomCartLine } from "@/types/order";
 
@@ -45,71 +50,42 @@ export default function ProductPicker({ products, onAdd }: Props) {
   }
 
   return (
-    <div className="mb-4">
-      <label className="block text-[11px] uppercase tracking-widest text-mute-400 mb-2">{t("products_label")}</label>
-      <div className="flex gap-2 mb-3">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("products_search_placeholder")}
-          className="flex-1 p-3.5 rounded-xl bg-white border border-mute-200 outline-none focus:border-ink"
-        />
-        <button
-          type="button"
-          onClick={() => setShowCustom((v) => !v)}
-          className="px-4 py-3.5 rounded-xl border border-dashed border-mute-300 text-mute-600 hover:border-rouge hover:text-rouge transition whitespace-nowrap"
-        >
+    <div className="@container space-y-3">
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute-500" />
+          <input type="search" aria-label={t("products_search_placeholder")} placeholder={t("products_search_placeholder")}
+            value={query} onChange={(e) => setQuery(e.target.value)} className={cn(FIELD, "pl-10")} />
+        </div>
+        <AdminButton type="button" icon={Plus} aria-expanded={showCustom} onClick={() => setShowCustom((v) => !v)} className="shrink-0">
           {t("products_add_custom")}
-        </button>
+        </AdminButton>
       </div>
 
       {showCustom && (
-        <div className="grid gap-2 p-3 mb-3 rounded-xl bg-white border border-mute-200">
-          <input
-            value={custom.title}
-            onChange={(e) => setCustom({ ...custom, title: e.target.value })}
-            placeholder={t("products_custom_title_placeholder")}
-            className="p-3 rounded-lg bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="number"
-              min={0}
-              step={0.01}
+        <div className="space-y-3 rounded-xl border border-admin-line bg-admin-soft p-3">
+          <div className="grid grid-cols-[2fr_1fr] gap-3">
+            <Field label={t("products_custom_title_placeholder")} value={custom.title} onChange={(e) => setCustom({ ...custom, title: e.target.value })} />
+            <Field label={t("products_custom_price_placeholder")} type="number" min={0} step={0.01}
               value={custom.priceCents > 0 ? (custom.priceCents / 100).toString() : ""}
-              onChange={(e) => setCustom({ ...custom, priceCents: Math.round(parseFloat(e.target.value || "0") * 100) })}
-              placeholder={t("products_custom_price_placeholder")}
-              className="p-3 rounded-lg bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
-            />
-            <button type="button" onClick={addCustom} className="rounded-lg bg-ink text-bone py-3">
-              {t("products_custom_add")}
-            </button>
+              onChange={(e) => setCustom({ ...custom, priceCents: Math.round(parseFloat(e.target.value || "0") * 100) })} />
           </div>
-          <input
-            value={custom.designerNotes ?? ""}
-            onChange={(e) => setCustom({ ...custom, designerNotes: e.target.value })}
-            placeholder={t("products_custom_notes_placeholder")}
-            className="p-3 rounded-lg bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
-          />
+          <Field label={t("products_custom_notes_placeholder")} value={custom.designerNotes ?? ""}
+            onChange={(e) => setCustom({ ...custom, designerNotes: e.target.value })} />
+          <AdminButton type="button" onClick={addCustom}>{t("products_custom_add")}</AdminButton>
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-2.5 mb-4 max-h-[400px] overflow-y-auto pr-1">
+      {filtered.length === 0 && <p className="py-2 text-[15px] text-mute-600">{t("products_no_match")}</p>}
+      <div className="grid max-h-[420px] grid-cols-2 gap-2.5 overflow-y-auto overscroll-contain pr-1 @min-[480px]:grid-cols-3">
         {filtered.map((p) => {
           const img = p.images[0];
           const cover = (
-            <div className="aspect-[4/5] rounded-xl bg-mute-100 overflow-hidden relative">
-              {img && (
-                <Image
-                  src={img.src}
-                  alt={img.alt[locale]}
-                  fill
-                  sizes="(max-width: 1180px) 18vw, 220px"
-                  className="object-cover"
-                />
-              )}
+            <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-admin-neutral">
+              {img && <Image src={img.src} alt={img.alt[locale]} fill sizes="(max-width: 1180px) 30vw, 180px" className="object-cover" />}
             </div>
           );
+          const name = <div className="font-display text-[15px] leading-tight text-ink [overflow-wrap:anywhere]">{p.title[locale]}</div>;
 
           // One size: the whole card is the tap target, as before.
           if (p.variants.length === 1) {
@@ -119,12 +95,12 @@ export default function ProductPicker({ products, onAdd }: Props) {
                 key={p.id}
                 type="button"
                 onClick={() => addCatalog(p, variant)}
-                className="text-left bg-white border border-mute-100 hover:border-mute-300 rounded-2xl p-1.5 transition"
+                className="flex flex-col rounded-2xl border border-admin-line bg-white p-1.5 text-left transition-colors hover:border-ink"
               >
-                {cover}
-                <div className="px-1 pt-1.5 pb-1.5">
-                  <div className="font-display text-sm leading-tight">{p.title[locale]}</div>
-                  <div className="text-xs text-mute-500 tabular-nums">${(variant.priceCents / 100).toFixed(0)}</div>
+                <div className="w-full">{cover}</div>
+                <div className="px-1 py-1.5">
+                  {name}
+                  <div className="mt-0.5 text-[13px] text-mute-600">{formatMoneyCents(variant.priceCents, locale)}</div>
                 </div>
               </button>
             );
@@ -134,21 +110,19 @@ export default function ProductPicker({ products, onAdd }: Props) {
           // tap target, so a multi-size piece can never be added at the smallest
           // size by accident.
           return (
-            <div key={p.id} className="bg-white border border-mute-100 rounded-2xl p-1.5">
+            <div key={p.id} className="rounded-2xl border border-admin-line bg-white p-1.5">
               {cover}
-              <div className="px-1 pt-1.5">
-                <div className="font-display text-sm leading-tight">{p.title[locale]}</div>
-              </div>
-              <div className="grid gap-1 px-1 pt-1.5 pb-0.5">
+              <div className="px-1 pt-1.5">{name}</div>
+              <div className="grid gap-1.5 pt-1.5">
                 {p.variants.map((v) => (
                   <button
                     key={v.id}
                     type="button"
                     onClick={() => addCatalog(p, v)}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-mute-200 px-2 py-2 text-xs text-left hover:border-rouge hover:text-rouge transition"
+                    className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 rounded-xl border border-ink/15 px-2.5 py-1 text-left text-[13px] leading-tight text-ink transition-colors hover:border-ink"
                   >
-                    <span className="truncate">{v.label[locale]}</span>
-                    <span className="tabular-nums text-mute-500">${(v.priceCents / 100).toFixed(0)}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{v.label[locale]}</span>{" "}
+                    <span className="text-mute-600">{formatMoneyCents(v.priceCents, locale)}</span>
                   </button>
                 ))}
               </div>

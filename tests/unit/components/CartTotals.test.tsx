@@ -13,16 +13,16 @@ describe("CartTotals", () => {
     const { rerender } = render(
       <CartTotals lines={lines} fulfillmentMethod="in-store" deliveryZip="" deliveryCity="" override={{}} onOverride={onOverride} />,
     );
-    // open the subtotal editor (its button shows "$50.00 ✎"), type, commit with Enter
+    // open the subtotal editor (its button shows "$50.00"), type, commit with Enter
     fireEvent.click(screen.getByRole("button", { name: /\$50\.00/ }));
     const input = screen.getByDisplayValue("50.00");
     fireEvent.change(input, { target: { value: "60.00" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onOverride).toHaveBeenCalledWith({ subtotalCents: 6000 });
 
-    // with an override applied, a reset control (↺) appears
+    // with an override applied, a reset control appears
     rerender(<CartTotals lines={lines} fulfillmentMethod="in-store" deliveryZip="" deliveryCity="" override={{ subtotalCents: 6000 }} onOverride={onOverride} />);
-    expect(screen.getByText("↺")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "totals_restore" })).toBeInTheDocument();
   });
 
   it("warns instead of charging $0 when the delivery address can't be priced", () => {
@@ -40,5 +40,22 @@ describe("CartTotals", () => {
     // subtotal override 10000 → tax Math.round(10000*0.08625)=862 (float) → total 10862 = $108.62
     render(<CartTotals lines={lines} fulfillmentMethod="in-store" deliveryZip="" deliveryCity="" override={{ subtotalCents: 10000 }} onOverride={() => {}} />);
     expect(screen.getByRole("button", { name: /\$108\.62/ })).toBeInTheDocument();
+  });
+
+  it("each amount is edited and restored by name", () => {
+    const onOverride = vi.fn();
+    render(<CartTotals lines={lines} fulfillmentMethod="delivery" deliveryZip="11507" deliveryCity="" override={{ deliveryCents: 1500 }} onOverride={onOverride} />);
+    fireEvent.click(screen.getByRole("button", { name: "totals_restore" }));
+    expect(onOverride).toHaveBeenCalledWith({});
+    fireEvent.click(screen.getByRole("button", { name: /^totals_delivery/ }));
+    expect(screen.getByRole("textbox", { name: "totals_delivery" })).toHaveFocus();
+  });
+
+  it("opening an amount and leaving it as it was doesn't freeze it", () => {
+    const onOverride = vi.fn();
+    render(<CartTotals lines={lines} fulfillmentMethod="in-store" deliveryZip="" deliveryCity="" override={{}} onOverride={onOverride} />);
+    fireEvent.click(screen.getByRole("button", { name: /^totals_total/ }));
+    fireEvent.blur(screen.getByRole("textbox", { name: "totals_total" }));
+    expect(onOverride).not.toHaveBeenCalled();
   });
 });

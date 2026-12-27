@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
+import { FIELD } from "@/components/admin/ui/Field";
 
 export type AccountHit = { id: string; name: string };
 type Props = { value: AccountHit | null; onSelect: (a: AccountHit | null) => void; autoFocus?: boolean };
@@ -25,22 +26,22 @@ export default function AccountSearch({ value, onSelect, autoFocus }: Props) {
 
   if (value) {
     return (
-      <div className="inline-flex items-center gap-2 rounded-full border border-ink bg-ink px-3 py-1.5 text-sm text-bone">
-        {value.name}
-        <button type="button" aria-label={t("remove")} onClick={() => onSelect(null)} className="rounded-full hover:bg-bone/20"><X size={14} weight="bold" /></button>
+      <div className="inline-flex max-w-full items-center gap-1 rounded-full bg-ink pl-4 text-[15px] font-medium text-white">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{value.name}</span>
+        <button type="button" aria-label={t("remove")} onClick={() => onSelect(null)} className="grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/15"><X size={16} weight="bold" aria-hidden /></button>
       </div>
     );
   }
   return (
     <div>
       <input autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("account_search_placeholder")}
-        aria-label={t("account_search_placeholder")} className="min-h-11 w-full rounded-lg border border-mute-200 bg-white px-3 text-base sm:text-sm" />
+        aria-label={t("account_search_placeholder")} className={FIELD} />
       {q.trim().length >= 2 && (
-        <ul className="mt-1 divide-y divide-ink/10 rounded-lg border border-ink/10 bg-white text-sm">
-          {hits.length === 0 && <li className="px-3 py-2 text-ink/50">{t("account_no_results")}</li>}
+        <ul className="mt-1 divide-y divide-admin-line overflow-hidden rounded-xl border border-ink/15 bg-white text-[15px]">
+          {hits.length === 0 && <li className="px-3 py-2 text-mute-600">{t("account_no_results")}</li>}
           {hits.map((h) => (
             <li key={h.id}>
-              <button type="button" onClick={() => { onSelect(h); setQ(""); }} className="min-h-11 w-full px-3 text-left hover:bg-ink/5">{h.name}</button>
+              <button type="button" onClick={() => { onSelect(h); setQ(""); }} className="min-h-11 w-full px-3 text-left hover:bg-admin-neutral">{h.name}</button>
             </li>
           ))}
         </ul>

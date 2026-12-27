@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Field from "@/components/admin/ui/Field";
+import { money } from "@/components/admin/ui/money";
 import { formatMoneyCents } from "@/lib/format";
 import type { Locale } from "@/types/locale";
 
@@ -131,27 +134,18 @@ export default function PromoField({
 
   if (applied) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-ink/10 bg-bone/60 px-3 py-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink/80">
-          {applied.code}
-          <span className="ml-2 text-rouge">−{formatMoneyCents(applied.discountCents, locale)}</span>
-        </p>
-        <button
-          type="button"
-          onClick={clear}
-          className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink/60 underline-offset-4 hover:text-ink hover:underline"
-        >
-          {t("promo.remove")}
-        </button>
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-admin-good py-0.5 pl-3 pr-1 text-[15px] text-admin-good-ink">
+        <p className="min-w-0 font-bold [overflow-wrap:anywhere]">{applied.code} · −{money(applied.discountCents)}</p>
+        <AdminButton type="button" variant="ghost" onClick={clear}>{t("promo.remove")}</AdminButton>
       </div>
     );
   }
 
   return (
-    <div className="space-y-2">
-      <span className="block text-xs font-semibold">{t("promo.label")}</span>
-      <div className="flex gap-2">
-        <input
+    <div>
+      <div className="flex items-end gap-2">
+        <Field
+          label={t("promo.label")}
           value={code}
           onChange={(e) => setCode(e.target.value)}
           onKeyDown={(e) => {
@@ -164,22 +158,11 @@ export default function PromoField({
           autoCapitalize="characters"
           spellCheck={false}
           placeholder={t("promo.placeholder")}
-          className="min-w-0 flex-1 rounded-lg border border-ink/20 px-3 py-2 font-mono uppercase tracking-widest placeholder:normal-case placeholder:tracking-normal placeholder:text-ink/35"
+          className="flex-1 [&_input:not(:placeholder-shown)]:uppercase"
         />
-        <button
-          type="button"
-          onClick={() => void apply()}
-          disabled={busy}
-          className="shrink-0 rounded-lg border border-ink/15 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink transition hover:bg-ink/[0.04] disabled:opacity-50"
-        >
-          {t("promo.apply")}
-        </button>
+        <AdminButton type="button" onClick={() => void apply()} disabled={busy} className="shrink-0">{t("promo.apply")}</AdminButton>
       </div>
-      {error && (
-        <p role="alert" className="font-mono text-[11px] text-error">
-          {error}
-        </p>
-      )}
+      {error && <p role="alert" className="mt-1 text-[13px] text-admin-urgent-ink">{error}</p>}
     </div>
   );
 }

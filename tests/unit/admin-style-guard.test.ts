@@ -13,7 +13,9 @@ const REDESIGNED = [
     "LedgerFilters", "MoreSections", "LedgerView", "LedgerRow", "LedgerBulkBar"]
     .map((f) => `components/admin/dashboard/${f}.tsx`),
   ...["CustomerBlock", "ChannelPicker", "LanguagePicker", "AddressAutocomplete",
-    "FulfillmentBlock", "FuneralHomePicker", "CardMessageField"].map((f) => `components/admin/intake/${f}.tsx`),
+    "FulfillmentBlock", "FuneralHomePicker", "CardMessageField", "ProductPicker", "CartLines",
+    "CartTotals", "TaxExemptToggle", "PromoField", "PaymentBlock"].map((f) => `components/admin/intake/${f}.tsx`),
+  "components/admin/accounts/AccountSearch.tsx",
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];
 

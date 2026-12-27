@@ -82,3 +82,17 @@ describe("ProductPicker size selection", () => {
     });
   });
 });
+
+describe("ProductPicker prices and search", () => {
+  it.each([[12500, "$125"], [34999, "$349.99"], [125000, "$1,250"]])("%d reads %s", (priceCents, text) => {
+    render(<ProductPicker products={[{ ...single, variants: [{ ...single.variants[0], priceCents }] }]} onAdd={vi.fn()} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("a search with no match says so", () => {
+    render(<ProductPicker products={[single]} onAdd={vi.fn()} />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "products_search_placeholder" }), { target: { value: "zzz" } });
+    expect(screen.queryByText("Único")).toBeNull();
+    expect(screen.getByText("products_no_match")).toBeInTheDocument();
+  });
+});
