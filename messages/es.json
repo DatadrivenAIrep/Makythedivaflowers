@@ -1619,6 +1619,11 @@
     "avoid_warning": "Evitar: {items}"
   },
   "admin_ledger": {
+    "load_error": "No se pudieron cargar las órdenes.",
+    "retry": "Reintentar",
+    "col_items": "Productos",
+    "col_status": "Estado",
+    "col_total": "Total",
     "date": "Fecha",
     "date_today": "Hoy",
     "payment": "Pago",

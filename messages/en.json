@@ -1619,6 +1619,11 @@
     "avoid_warning": "Avoid: {items}"
   },
   "admin_ledger": {
+    "load_error": "Orders could not be loaded.",
+    "retry": "Try again",
+    "col_items": "Items",
+    "col_status": "Status",
+    "col_total": "Total",
     "date": "Date",
     "date_today": "Today",
     "payment": "Payment",

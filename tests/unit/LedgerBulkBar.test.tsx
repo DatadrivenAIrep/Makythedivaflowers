@@ -69,4 +69,11 @@ describe("LedgerBulkBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "bulk_print" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/bulk_failed .*#1001 \(on_account\)/));
   });
+
+  it("the lists stay readable where <option> inherits the bar's white text (Windows)", () => {
+    render(<LedgerBulkBar selected={[order("o1")]} locale="es" onDone={() => {}} onClear={() => {}} />);
+    for (const name of ["bulk_status", "bulk_paid"]) {
+      for (const o of screen.getByLabelText(name).querySelectorAll("option")) expect(o).toHaveClass("bg-white", "text-ink");
+    }
+  });
 });

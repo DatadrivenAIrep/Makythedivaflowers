@@ -1,25 +1,18 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
 import DashboardShell from "./DashboardShell";
 import LedgerFilters, { type LedgerFilterValue } from "./LedgerFilters";
 import OrderDetailDrawer from "./OrderDetailDrawer";
-import { resolveLine } from "./product-lookup";
 import AdminButton from "./AdminButton";
 import LedgerBulkBar from "./LedgerBulkBar";
-import { formatDate } from "@/lib/format-datetime";
+import LedgerRow, { LEDGER_COLUMNS } from "./LedgerRow";
 import type { Order } from "@/types/order";
-
-type Translator = (key: string) => string;
-
-function ledgerItemSummary(order: Order, t: Translator): string {
-  if (order.lines.length === 0) return "—";
-  const first = resolveLine(order.lines[0]);
-  const variantLabel = first.variantLabel ? ` · ${first.variantLabel}` : "";
-  const suffix = order.lines.length > 1 ? ` + ${order.lines.length - 1} ${t("more")}` : "";
-  return first.name + variantLabel + suffix;
-}
 
 type ListResp = { orders: Order[]; nextCursor: string | null; approxTotal: number; hiddenCount: number };
 
@@ -52,73 +45,43 @@ function valueToParams(v: LedgerFilterValue): URLSearchParams {
   return sp;
 }
 
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
-
-const PAY_BADGE: Record<string, string> = {
-  paid: "bg-emerald-100 text-emerald-700",
-  pending: "bg-amber-100 text-amber-700",
-  refunded: "bg-stone-200 text-stone-700",
-};
-
-function LedgerRow({ order, onOpen, t, to, locale, selected, onToggle }: {
-  order: Order;
-  onOpen: (id: string) => void;
-  t: (key: string, values?: Record<string, string | number>) => string;
-  to: Translator;
-  locale: string;
-  selected: boolean;
-  onToggle: (id: string) => void;
-}) {
-  return (
-    <li
-      onClick={() => onOpen(order.id)}
-      className={`cursor-pointer rounded-lg border bg-white p-3 text-sm shadow-sm transition-shadow hover:shadow-md ${selected ? "border-ink/40 ring-1 ring-ink/20" : "border-ink/10"}`}
-    >
-      <div className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={selected}
-          // Ticking the box selects; it must not also open the order.
-          onClick={(e) => e.stopPropagation()}
-          onChange={() => onToggle(order.id)}
-          aria-label={t("bulk_select_one", { order: `#${order.orderNumber ?? order.id.slice(-6)}` })}
-          className="h-4 w-4 accent-ink"
-        />
-        <span className="text-xs text-ink/50 uppercase">{order.source}</span>
-        <span className="font-semibold">{order.fulfillment.recipient.name}</span>
-        <span className="text-xs text-ink/40">#{order.id.slice(-6)}</span>
-        <span className="ml-auto font-semibold">{money(order.totals.totalCents)}</span>
-      </div>
-      <div className="mt-0.5 text-xs text-ink/60">{ledgerItemSummary(order, t)}</div>
-      <div className="mt-1 flex items-center gap-2 text-xs text-ink/60">
-        <span className={`rounded px-1.5 py-0.5 text-[10px] ${PAY_BADGE[order.paymentStatus] ?? ""}`}>
-          {order.paymentStatus === "pending" && (order.amountPaidCents ?? 0) > 0
-            ? to("payment_status_deposit")
-            : to(`payment_status.${order.paymentStatus}`)}
-        </span>
-        <span>· {to(`fulfillment_status.${order.status}`)}</span>
-        <span>· {formatDate(order.createdAt, locale)}</span>
-      </div>
-    </li>
-  );
-}
+const LINK = "min-h-11 px-1 underline decoration-ink/30 underline-offset-2 hover:decoration-ink";
 
 export default function LedgerView({ locale }: { locale: string }) {
   const t = useTranslations("admin_ledger");
-  const to = useTranslations("admin_orders");
+  const td = useTranslations("admin_dashboard");
   const activeLocale = useLocale();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const value = useMemo(() => paramsToValue(searchParams), [searchParams]);
+  const urlKey = useSearchParams().toString();
+  // The filters live here and are copied to the address, which takes a moment to change:
+  // reading them back from it would lose the first of two quick ticks.
+  const [value, setValue] = useState(() => paramsToValue(new URLSearchParams(urlKey)));
+  const lastUrl = useRef(urlKey);
+  const onTheWay = useRef<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  /** The search `orders` answers; null until the first answer. */
+  const [ordersKey, setOrdersKey] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [approxTotal, setApproxTotal] = useState(0);
   const [hiddenCount, setHiddenCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  /** The page that could not be loaded, to ask for that same one again. */
+  const [failed, setFailed] = useState<{ cursor: string | null } | null>(null);
+  const latest = useRef(0);
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
-  const queryKey = searchParams.toString();
+  useEffect(() => {
+    if (urlKey === lastUrl.current) return;
+    lastUrl.current = urlKey;
+    const mine = onTheWay.current.indexOf(urlKey);
+    if (mine >= 0) { onTheWay.current = onTheWay.current.slice(mine + 1); return; }
+    // Changed from outside (back, a link): the address is right.
+    onTheWay.current = [];
+    setValue(paramsToValue(new URLSearchParams(urlKey)));
+  }, [urlKey]);
+
+  const queryKey = valueToParams(value).toString();
   // A new search is a new list: start the selection over.
   useEffect(() => { setSelectedIds(new Set()); }, [queryKey]);
 
@@ -137,6 +100,7 @@ export default function LedgerView({ locale }: { locale: string }) {
   }
 
   const fetchPage = useCallback(async (cursor: string | null) => {
+    const mine = ++latest.current;
     setLoading(true);
     try {
       const sp = new URLSearchParams(queryKey);
@@ -148,82 +112,108 @@ export default function LedgerView({ locale }: { locale: string }) {
       sp.set("limit", "50");
       if (cursor) sp.set("cursor", cursor);
       const res = await fetch(`/api/admin/orders?${sp.toString()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`orders ${res.status}`);
       const body = (await res.json()) as ListResp;
+      if (mine !== latest.current) return;
       setOrders((prev) => cursor ? [...prev, ...body.orders] : body.orders);
+      setOrdersKey(queryKey);
       setNextCursor(body.nextCursor);
       setApproxTotal(body.approxTotal);
       setHiddenCount(body.hiddenCount ?? 0);
-    } finally { setLoading(false); }
+      setFailed(null);
+    } catch {
+      if (mine === latest.current) setFailed({ cursor });
+    } finally {
+      if (mine === latest.current) setLoading(false);
+    }
   }, [queryKey]);
 
-  useEffect(() => { void fetchPage(null); }, [fetchPage]);
+  useEffect(() => { setFailed(null); void fetchPage(null); }, [fetchPage]);
 
   function onChange(next: LedgerFilterValue) {
-    const sp = valueToParams(next);
-    router.replace(`/${locale}/admin/dashboard/ledger?${sp.toString()}`);
+    const key = valueToParams(next).toString();
+    if (key !== (onTheWay.current.at(-1) ?? lastUrl.current)) onTheWay.current.push(key);
+    setValue(next);
+    router.replace(`/${locale}/admin/dashboard/ledger?${key}`);
   }
+
+  const answered = ordersKey === queryKey;
+  // While a new search loads the previous list stays; if it fails, that list would pass for its answer.
+  const listed = answered || !failed ? orders : [];
 
   return (
     <DashboardShell locale={locale}>
-      <section className="mb-4">
-        <LedgerFilters value={value} onChange={onChange} />
-      </section>
-      <section>
-        {orders.length === 0 && !loading ? (
-          <p className="rounded border border-ink/10 bg-white p-4 text-sm text-ink/60">
-            {t("empty")}{" "}
-            <button onClick={() => onChange({})} className="underline">{t("clear_filters")}</button>
-          </p>
-        ) : (
-          <>
-            <label className="mb-2 flex w-fit items-center gap-2 px-3 text-xs text-ink/60">
-              <input type="checkbox" checked={allShownSelected} onChange={toggleAllShown} className="h-4 w-4 accent-ink" />
-              {t("bulk_select_all", { count: orders.length })}
-            </label>
-            <ul className={`space-y-2 ${selectedOrders.length > 0 ? "pb-28" : ""}`}>
-              {orders.map((o) => (
-                <LedgerRow
-                  key={o.id}
-                  order={o}
-                  onOpen={setDrawerOrderId}
-                  t={t}
-                  to={to}
-                  locale={activeLocale}
-                  selected={selectedIds.has(o.id)}
-                  onToggle={toggle}
-                />
-              ))}
-            </ul>
-          </>
-        )}
-        <footer className="mt-4 flex items-center justify-center gap-3 text-xs text-ink/60">
-          <span>{t("showing", { shown: orders.length, total: approxTotal })}</span>
-          {!value.showHidden && hiddenCount > 0 && (
-            <button onClick={() => onChange({ ...value, showHidden: true })} className="underline">
-              {t("hidden_count", { count: hiddenCount })}
-            </button>
-          )}
-          {value.showHidden && (
-            <button onClick={() => onChange({ ...value, showHidden: undefined })} className="underline">
-              {t("hide_inactive")}
-            </button>
-          )}
-          {nextCursor && (
-            <AdminButton variant="secondary" onClick={() => fetchPage(nextCursor)} disabled={loading}>
-              {t("load_more")}
-            </AdminButton>
-          )}
-        </footer>
-      </section>
+      <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+        <PageHeading title={td("nav_ledger")} />
+        <div className="mt-5"><LedgerFilters value={value} onChange={onChange} /></div>
 
-      {selectedOrders.length > 0 && (
-        <LedgerBulkBar
-          selected={selectedOrders}
-          locale={activeLocale === "es" ? "es" : "en"}
-          onDone={() => { void fetchPage(null); }}
-          onClear={() => setSelectedIds(new Set())}
-        />
-      )}
+        <section className="mt-5 space-y-4">
+          {failed && (
+            <Notice action={<AdminButton variant="secondary" disabled={loading} onClick={() => void fetchPage(failed.cursor)}>{t("retry")}</AdminButton>}>
+              {t("load_error")}
+            </Notice>
+          )}
+          {listed.length === 0 && !failed && (
+            <Card>
+              <EmptyState loaded={answered}>
+                {t("empty")}{" "}
+                <button type="button" onClick={() => onChange({})} className={LINK}>{t("clear_filters")}</button>
+              </EmptyState>
+            </Card>
+          )}
+          {listed.length > 0 && (
+            <Card className="p-0 sm:p-0">
+              <div className={`grid items-center gap-x-3 border-b border-admin-line bg-admin-soft py-0.5 pl-1 pr-4 text-[13px] font-medium text-mute-600 ${LEDGER_COLUMNS}`}>
+                <label className="flex min-h-11 w-fit cursor-pointer items-center lg:col-span-3">
+                  <span className="grid w-11 shrink-0 place-items-center">
+                    <input type="checkbox" checked={allShownSelected} onChange={toggleAllShown} className="size-[18px] accent-rouge" />
+                  </span>
+                  {t("bulk_select_all", { count: listed.length })}
+                </label>
+                <span className="hidden lg:block">{t("col_items")}</span>
+                <span className="hidden lg:block">{t("payment")}</span>
+                <span className="hidden lg:block">{t("col_status")}</span>
+                <span className="hidden lg:block">{t("date")}</span>
+                <span className="hidden text-right lg:block">{t("col_total")}</span>
+              </div>
+              <ul className="divide-y divide-admin-line">
+                {listed.map((o) => (
+                  <LedgerRow key={o.id} order={o} selected={selectedIds.has(o.id)} onOpen={setDrawerOrderId} onToggle={toggle} />
+                ))}
+              </ul>
+            </Card>
+          )}
+          {(answered || listed.length > 0) && (
+            <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-mute-600">
+              <span>{t("showing", { shown: listed.length, total: approxTotal })}</span>
+              {!value.showHidden && hiddenCount > 0 && (
+                <button type="button" onClick={() => onChange({ ...value, showHidden: true })} className={LINK}>
+                  {t("hidden_count", { count: hiddenCount })}
+                </button>
+              )}
+              {value.showHidden && (
+                <button type="button" onClick={() => onChange({ ...value, showHidden: undefined })} className={LINK}>
+                  {t("hide_inactive")}
+                </button>
+              )}
+              {nextCursor && (
+                <AdminButton variant="secondary" onClick={() => void fetchPage(nextCursor)} disabled={loading}>
+                  {t("load_more")}
+                </AdminButton>
+              )}
+            </footer>
+          )}
+        </section>
+
+        {selectedOrders.length > 0 && (
+          <LedgerBulkBar
+            selected={selectedOrders}
+            locale={activeLocale === "es" ? "es" : "en"}
+            onDone={() => { void fetchPage(null); }}
+            onClear={() => setSelectedIds(new Set())}
+          />
+        )}
+      </div>
 
       {drawerOrderId && (
         <OrderDetailDrawer

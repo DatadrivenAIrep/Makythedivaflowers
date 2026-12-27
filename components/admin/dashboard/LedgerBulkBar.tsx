@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import AdminButton from "./AdminButton";
 import { resolveLine } from "./product-lookup";
 import {
   bulkRequest,
@@ -21,7 +20,7 @@ const TEXTS_CUSTOMER: BulkStatus[] = ["out-for-delivery", "delivered"];
 
 const label = (o: Order) => `#${o.orderNumber ?? o.id.slice(-6)}`;
 
-/** Sticky bar over the Libro de órdenes while orders are selected. */
+/** Black bar that stays in sight over the Libro de órdenes while orders are selected. */
 export default function LedgerBulkBar({
   selected,
   locale,
@@ -102,51 +101,49 @@ export default function LedgerBulkBar({
     URL.revokeObjectURL(url);
   }
 
-  const select = "rounded-lg border border-ink/20 bg-white px-2 py-1.5 text-sm disabled:opacity-50";
+  // White outline on black. Phones get 16 px, or iOS zooms in when a list is touched.
+  const control =
+    "min-h-11 shrink-0 whitespace-nowrap rounded-full border border-white/40 bg-ink px-4 text-base font-medium text-white transition-colors hover:border-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm";
+  // Windows paints the open list with the control's own colors unless each choice has its own.
+  const option = "bg-white text-ink";
 
   return (
-    <div
-      role="region"
-      aria-label={t("bulk_region")}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-bone/95 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur"
-    >
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 text-sm">
-        <span className="font-semibold">{t("bulk_selected", { count: selected.length })}</span>
+    <div role="region" aria-label={t("bulk_region")}
+      className="sticky bottom-3 z-[4] mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-admin-card bg-ink px-3 py-2.5 text-white shadow-[0_16px_44px_-12px_rgb(14_13_12/0.45)] sm:px-4">
+      <span className="text-[15px] font-bold">{t("bulk_selected", { count: selected.length })}</span>
+      <div className="order-1 flex w-full gap-2 overflow-x-auto p-0.5 [scrollbar-width:none] lg:order-none lg:w-auto [&::-webkit-scrollbar]:hidden">
         <select
           aria-label={t("bulk_status")}
-          className={select}
+          className={control}
           disabled={busy}
           value=""
           onChange={(e) => void run({ kind: "status", status: e.target.value as BulkStatus })}
         >
-          <option value="" disabled>{t("bulk_status")}</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{to(`fulfillment_status.${s}`)}</option>)}
+          <option value="" disabled className={option}>{t("bulk_status")}</option>
+          {STATUSES.map((s) => <option key={s} value={s} className={option}>{to(`fulfillment_status.${s}`)}</option>)}
         </select>
         <select
           aria-label={t("bulk_paid")}
-          className={select}
+          className={control}
           disabled={busy}
           value=""
           onChange={(e) => void run({ kind: "paid", method: e.target.value as BulkPayMethod })}
         >
-          <option value="" disabled>{t("bulk_paid")}</option>
-          {METHODS.map((m) => <option key={m} value={m}>{t(`bulk_method.${m}`)}</option>)}
+          <option value="" disabled className={option}>{t("bulk_paid")}</option>
+          {METHODS.map((m) => <option key={m} value={m} className={option}>{t(`bulk_method.${m}`)}</option>)}
         </select>
-        <AdminButton variant="secondary" disabled={busy} onClick={() => void run({ kind: "print" })}>
-          {t("bulk_print")}
-        </AdminButton>
-        <AdminButton variant="secondary" disabled={busy} onClick={exportCsv}>
-          {t("bulk_export")}
-        </AdminButton>
-        <button type="button" onClick={onClear} disabled={busy} className="ml-auto text-ink/60 underline disabled:opacity-50">
-          {t("bulk_clear")}
-        </button>
-        {(busy || result) && (
-          <p role="status" className="w-full text-xs text-ink/70">
-            {busy ? t("bulk_working") : result}
-          </p>
-        )}
+        <button type="button" className={control} disabled={busy} onClick={() => void run({ kind: "print" })}>{t("bulk_print")}</button>
+        <button type="button" className={control} disabled={busy} onClick={exportCsv}>{t("bulk_export")}</button>
       </div>
+      <button type="button" onClick={onClear} disabled={busy}
+        className="ml-auto min-h-11 px-1 text-sm underline underline-offset-2 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-white">
+        {t("bulk_clear")}
+      </button>
+      {(busy || result) && (
+        <p role="status" className="order-2 w-full text-[13px] text-white/90 [overflow-wrap:anywhere]">
+          {busy ? t("bulk_working") : result}
+        </p>
+      )}
     </div>
   );
 }
