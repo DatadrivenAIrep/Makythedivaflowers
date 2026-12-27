@@ -87,6 +87,10 @@ describe("GiftCardsView", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
+  it.each(["void", "expired"] as const)("a card that is %s does not look like money left to spend", (display) => {
+    const { container } = view({ display });
+    expect(container.querySelector(".bg-rouge[style]")).toBeNull();
+  });
   it("a card earned by a referral shows its reason", () => {
     view({ reason: "referral" });
     expect(screen.getByText("Referido")).toBeInTheDocument();

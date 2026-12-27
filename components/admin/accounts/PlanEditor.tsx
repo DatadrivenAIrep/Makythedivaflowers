@@ -103,10 +103,10 @@ export default function PlanEditor({ account, busy, onSave, onCancel }: Props) {
                     const when = e.target.value as ReminderWhen;
                     setRow(i, { when, days: clampDays(when, r.days) });
                   }}
-                  className={`${FIELD} max-w-60`}>
+                  className={`${FIELD} max-w-60 flex-[1_1_160px]`}>
                   {WHENS.map((w) => <option key={w} value={w}>{t(`reminder_when_${w}`)}</option>)}
                 </select>
-                <select value={r.channel} aria-label={t("send_channel_pick")} onChange={(e) => setRow(i, { channel: e.target.value as SendChannel })} className={`${FIELD} max-w-40`}>
+                <select value={r.channel} aria-label={t("send_channel_pick")} onChange={(e) => setRow(i, { channel: e.target.value as SendChannel })} className={`${FIELD} max-w-40 flex-[1_1_128px]`}>
                   {CHANNELS.map((c) => <option key={c} value={c}>{t(`channel_${c}`)}</option>)}
                 </select>
                 <button type="button" aria-label={t("remove_reminder", { n: i + 1 })} onClick={() => { setSaved(false); setRows((rs) => rs.filter((_, j) => j !== i)); }}

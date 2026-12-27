@@ -78,7 +78,7 @@ export default function ContactsList({ locale, accountId, contacts, busy, onChan
             <li key={c.id} className="flex items-center gap-3 py-2">
               <Avatar name={c.name} />
               <div className="min-w-0 flex-1">
-                <Link href={`/${locale}/admin/customers/${c.id}`} className="inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">{c.name}</Link>
+                <Link href={`/${locale}/admin/customers/${c.id}`} className="-mb-2.5 inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">{c.name}</Link>
                 <span className="block text-[13px] text-mute-600">{c.phone}</span>
               </div>
               <AdminButton variant="ghost" disabled={busy} aria-label={`${t("remove")} ${c.name}`} onClick={() => void unlink(c.id)}>{t("remove")}</AdminButton>

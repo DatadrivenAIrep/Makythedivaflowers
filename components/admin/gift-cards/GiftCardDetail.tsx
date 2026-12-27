@@ -14,7 +14,7 @@ import BalanceBar from "./BalanceBar";
 /** What went out and what didn't: the email and the text can end differently. */
 type Result = { done: string[]; failed: string[] };
 
-export default function GiftCardDetail({ id, onVoided }: { id: string; onVoided: () => void }) {
+export default function GiftCardDetail({ id, usable, onVoided }: { id: string; usable?: boolean; onVoided: () => void }) {
   const t = useTranslations("admin_gift_cards");
   const locale = useLocale();
   const [data, setData] = useState<{ card: GiftCard; redemptions: GiftCardRedemption[] } | null>(null);
@@ -94,7 +94,7 @@ export default function GiftCardDetail({ id, onVoided }: { id: string; onVoided:
     <div className="space-y-6">
       <div>
         <p className="font-display text-[28px] leading-tight text-ink">{money(card.balanceCents)} <span className="font-sans text-[15px] text-mute-600">/ {money(card.initialCents)}</span></p>
-        <BalanceBar balanceCents={card.balanceCents} initialCents={card.initialCents} className="mt-2" />
+        <BalanceBar balanceCents={card.balanceCents} initialCents={card.initialCents} usable={usable} className="mt-2" />
         <div className="mt-4 text-[15px] text-ink [overflow-wrap:anywhere]">
           {card.recipientName && <p className="font-bold">{card.recipientName}</p>}
           <p>{card.recipientEmail}</p>

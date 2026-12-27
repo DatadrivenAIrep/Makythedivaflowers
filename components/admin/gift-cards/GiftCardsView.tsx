@@ -106,16 +106,16 @@ export default function GiftCardsView({ initialCards, initialStats, locale }: Pr
                       </td>
                       <td className="hidden @3xl:table-cell">
                         <div className="flex items-center gap-3">
-                          <Avatar name={c.recipientName?.trim() || c.recipientEmail} />
+                          <span className="hidden @5xl:block"><Avatar name={c.recipientName?.trim() || c.recipientEmail} /></span>
                           <div className="min-w-0">
                             {c.recipientName && <div className="font-bold text-ink [overflow-wrap:anywhere]">{c.recipientName}</div>}
                             <div className="text-[13px] text-mute-600 [overflow-wrap:anywhere]">{c.recipientEmail}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="w-[132px] @3xl:w-[180px]">
+                      <td className="w-[152px] @3xl:w-[180px]">
                         <div className="pt-2.5 @3xl:pt-0"><b>{money(c.balanceCents)}</b> <span className="whitespace-nowrap text-mute-600">/ {money(c.initialCents)}</span></div>
-                        <BalanceBar balanceCents={c.balanceCents} initialCents={c.initialCents} className="mt-1.5" />
+                        <BalanceBar balanceCents={c.balanceCents} initialCents={c.initialCents} usable={c.display !== "void" && c.display !== "expired"} className="mt-1.5" />
                         <div className="mt-2 @3xl:hidden">{tag}</div>
                       </td>
                       <td className="hidden whitespace-nowrap @3xl:table-cell">{tag}</td>
@@ -145,7 +145,7 @@ export default function GiftCardsView({ initialCards, initialStats, locale }: Pr
               {open.expiresAt && <span>{t("col_expires")}: {formatDate(open.expiresAt, locale)}</span>}
             </div>
           }>
-          <GiftCardDetail id={open.id} onVoided={() => {
+          <GiftCardDetail id={open.id} usable={open.display !== "void" && open.display !== "expired"} onVoided={() => {
             setOpenId(null);
             setCards((all) => all.map((c) => (c.id === open.id ? { ...c, status: "void", display: "void" } : c)));
             void refresh();

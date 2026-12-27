@@ -799,3 +799,219 @@ test("what is saved on a profile is still there after reloading", async ({ page 
   await expect(notes.getByRole("textbox")).toHaveValue("Llamar por la tarde");
   await expect(page.getByText("· su mamá")).toBeVisible();
 });
+
+// ─── Metrics, accounts, gift cards and promos ────────────────────────────────
+
+const FULL_ACCOUNT = "Hotel Etcheverry-Villavicencio Grand Ballroom de Long Island";
+
+async function created(page: Page, url: string, data: unknown = {}) {
+  const res = await page.request.post(url, { data });
+  expect(res.ok(), `${url} → ${res.status()}`).toBe(true);
+  return res.json();
+}
+
+/** One account with over $10,000, an open statement and twelve movements; one with nothing. Gift cards and promos of each kind. */
+let moneySeeded: Promise<{ full: string; empty: string }> | undefined;
+function seedMoney(page: Page) {
+  moneySeeded ??= (async () => {
+    await seedCustomers(page);
+    const { account: full } = await created(page, "/api/admin/accounts", {
+      name: FULL_ACCOUNT, billingName: "Guadalupe Montenegro de la Torre", billingPhone: "5165550701", billingEmail: "cuentas-por-pagar@hotel-etcheverry.example.com",
+      statementChannel: "sms", termsDays: 3, reminderPlan: [{ offsetDays: -1, channel: "sms" }, { offsetDays: 7, channel: "both" }],
+    });
+    const { account: empty } = await created(page, "/api/admin/accounts", { name: "Cafetería Luz" });
+    const entry = (i: number) => created(page, `/api/admin/accounts/${full.id}/entries`, { kind: i % 4 ? "adjustment" : "credit", amountCents: 128550, note: `Arreglos del salón principal, semana ${i}` });
+    for (let i = 1; i <= 9; i++) await entry(i);
+    await created(page, `/api/admin/accounts/${full.id}/statements`);
+    await created(page, `/api/admin/accounts/${full.id}/payments`, { amountCents: 50000, method: "card-terminal", note: "primer abono" });
+    for (let i = 10; i <= 14; i++) await entry(i === 12 ? 11 : i);
+    const card = (recipientName: string, amountCents: number, over = {}) => created(page, "/api/admin/gift-cards",
+      { amountCents, recipientName, recipientEmail: "alejandra.montenegro.de.la.torre@example.com", reason: "loyalty", ...over });
+    await card(LONG_NAME, 100000, { recipientPhone: "5165550702" });
+    const { card: gone } = await card("Anulada", 15000);
+    await created(page, `/api/admin/gift-cards/${gone.id}/void`);
+    await created(page, "/api/admin/promos", { code: "TODASLASREGLAS2027DELPANEL", kind: "fixed", value: 150050, minSubtotalCents: 1000000, maxRedemptions: 500, firstOrderOnly: true, note: "Para clientes del Hotel Etcheverry que vienen por primera vez" });
+    const { promo } = await created(page, "/api/admin/promos", { code: "APAGADO10", kind: "percent", value: 10 });
+    expect((await page.request.patch(`/api/admin/promos/${promo.id}`, { data: { active: false } })).ok()).toBe(true);
+    return { full: full.id as string, empty: empty.id as string };
+  })();
+  return moneySeeded;
+}
+
+/** The numbers of a chart, as big as they end up on screen. */
+async function expectChartTextReadable(page: Page) {
+  const small = await page.evaluate(() => [...document.querySelectorAll<SVGTextElement>("main svg text")].flatMap((x) => {
+    const size = parseFloat(getComputedStyle(x).fontSize) * (x.getScreenCTM()?.a ?? 1);
+    return size < 12.9 ? [`${x.textContent}: ${size.toFixed(1)}px`] : [];
+  }));
+  expect(small, "chart text too small to read").toEqual([]);
+}
+
+async function expectDialogWell(page: Page) {
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectTouchSize(page, "[role=dialog]");
+  const spill = await page.getByRole("dialog").evaluate((d) => d.scrollWidth - d.clientWidth);
+  expect(spill, "side scroll inside the dialog").toBeLessThanOrEqual(1);
+  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+for (const locale of ["es", "en"]) {
+  for (const width of [390, 820, 1280]) {
+    const say = (es: string, en: string) => (locale === "es" ? es : en);
+    test(`${locale} at ${width}px: metrics, gift cards and promos read well and fit`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/promos`);
+      await seedMoney(page);
+      await page.reload();
+      await expectWell(page);
+
+      await page.goto(`/${locale}/admin/metrics`);
+      for (const tab of await page.getByRole("tab").all()) {
+        await tab.click();
+        await expectWell(page);
+        await expectChartTextReadable(page);
+      }
+
+      await page.goto(`/${locale}/admin/gift-cards`);
+      await expectWell(page);
+      await page.getByRole("button", { name: say("Emitir gift card", "Issue gift card") }).click();
+      await expectDialogWell(page);
+      await page.getByRole("row").filter({ hasText: LONG_NAME }).getByRole("button").click();
+      await expect(page.getByRole("dialog").getByText("5165550702")).toBeVisible();
+      await expectDialogWell(page);
+    });
+
+    test(`${locale} at ${width}px: accounts and an account read well and fit`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/accounts`);
+      const { full, empty } = await seedMoney(page);
+      await page.reload();
+      await expectWell(page);
+      await page.getByRole("button", { name: say("Nueva cuenta", "New account") }).click();
+      await expectDialogWell(page);
+      for (const id of [empty, full]) {
+        await page.goto(`/${locale}/admin/accounts/${id}`);
+        await expectWell(page);
+      }
+      for (const name of [say("Registrar pago", "Record payment"), say("Crédito / ajuste", "Credit / adjustment")]) {
+        await page.getByRole("button", { name }).click();
+        await expectDialogWell(page);
+      }
+      await page.getByRole("button", { name: say("Editar", "Edit"), exact: true }).click();
+      await page.getByRole("button", { name: say("Reprogramar", "Reschedule") }).first().click();
+      await page.getByRole("button", { name: say("Agregar contacto", "Add contact") }).click();
+      await page.getByRole("searchbox").fill("5165550611");
+      await expect(page.getByRole("button", { name: FULL_CUSTOMER })).toBeVisible();
+      await expectWell(page);
+    });
+  }
+}
+
+test("without a connection, metrics, promos, accounts and gift cards say so and recover", async ({ page, context }) => {
+  await login(page, "/es/admin/promos");
+  const { empty } = await seedMoney(page);
+  await page.reload();
+  const alert = page.locator("main, [role=dialog]").getByRole("alert");
+
+  const code = page.getByRole("switch", { name: "TODASLASREGLAS2027DELPANEL" });
+  await context.setOffline(true);
+  await code.click();
+  await expect(alert).toContainText("Sigue activo");
+  await expect(code).toBeChecked();
+  await context.setOffline(false);
+  await code.click();
+  await expect(code).not.toBeChecked();
+  await expect(alert).toHaveCount(0);
+  await code.click();
+  await expect(code).toBeChecked();
+
+  await page.goto("/es/admin/metrics");
+  const period = page.getByRole("button", { name: "7 días", exact: true });
+  await context.setOffline(true);
+  await period.click();
+  await expect(alert).toContainText("No se pudo actualizar");
+  await expect(period).toHaveAttribute("aria-pressed", "false");
+  await context.setOffline(false);
+  await alert.getByRole("button", { name: "Reintentar" }).click();
+  await expect(period).toHaveAttribute("aria-pressed", "true");
+  await expect(alert).toHaveCount(0);
+
+  await page.goto(`/es/admin/accounts/${empty}`);
+  await page.getByRole("button", { name: "Registrar pago" }).click();
+  await page.getByLabel("Monto").fill("3.25");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Registrar $3.25" }).click();
+  await expect(alert).toContainText("Revisa los movimientos antes de repetirlo");
+  await expect(page.getByLabel("Monto")).toHaveValue("3.25");
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Registrar $3.25" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Movimientos" }).getByText("-$3.25").first()).toBeVisible();
+
+  await page.goto("/es/admin/gift-cards");
+  await page.getByRole("row").filter({ hasText: LONG_NAME }).getByRole("button").click();
+  await expect(page.getByRole("dialog").getByText("5165550702")).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Reenviar email y SMS" }).click();
+  await expect(alert).toContainText("No se pudo confirmar el envío");
+  await context.setOffline(false);
+});
+
+test("a payment typed with a comma, the terms, a code and a voided card are still there after reloading", async ({ page }) => {
+  await login(page, "/es/admin/accounts");
+  const name = `Florería ${Date.now().toString(36)}`;
+  await page.getByRole("button", { name: "Nueva cuenta" }).click();
+  await page.keyboard.type(name); // the window opens ready for it
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  await page.getByRole("button", { name: "Registrar pago" }).click();
+  await page.keyboard.type("12,50");
+  await expect(page.getByRole("button", { name: "Registrar $12.50" })).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  await page.getByLabel(/Plazo/).fill("21");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("status")).toHaveText("Guardado");
+  await page.reload();
+  await expect(page.getByText(/21 días de plazo/)).toBeVisible();
+  const ledger = page.getByRole("region", { name: "Movimientos" });
+  await expect(ledger.locator("tbody tr")).toHaveCount(1); // Enter twice, one payment
+  await expect(ledger).toContainText("-$12.50");
+
+  const unique = `HOY${Date.now().toString(36)}`.toUpperCase();
+  await page.goto("/es/admin/promos");
+  await page.getByLabel("Código", { exact: true }).fill(unique);
+  await page.getByRole("button", { name: "Crear código" }).click();
+  const code = page.getByRole("switch", { name: unique });
+  await code.focus();
+  await page.keyboard.press("Space");
+  await expect(code).not.toBeChecked();
+  await page.reload();
+  await expect(code).not.toBeChecked();
+
+  await created(page, "/api/admin/gift-cards", { amountCents: 5000, recipientName: unique, recipientEmail: "ana@example.com", reason: "loyalty" });
+  await page.goto("/es/admin/gift-cards");
+  const row = page.getByRole("row").filter({ hasText: unique });
+  await row.getByRole("button").focus();
+  await page.keyboard.press("Enter");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("dialog").getByRole("button", { name: "Anular" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(row).toContainText("Anulada");
+
+  await page.goto("/es/admin/metrics");
+  await page.getByRole("tab", { name: "Ventas" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Operación" })).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "Operación" })).toBeVisible();
+});

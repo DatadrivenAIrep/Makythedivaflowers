@@ -28,7 +28,7 @@ export default function UpcomingSends({ locale, rows, busy, outcome, onAction }:
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
               <div id={`send-${r.id}`} className="min-w-0 flex-[1_1_260px]">
-                <Link href={`/${locale}/admin/accounts/${r.accountId}`} className="inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">
+                <Link href={`/${locale}/admin/accounts/${r.accountId}`} className="-mb-2.5 inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">
                   {r.accountName}
                 </Link>
                 <p className="text-[13px] text-mute-600"><b className="font-medium text-ink">{formatDateOnly(r.scheduledFor, locale)}</b> · <span>{sendLabel(r.kind, r.scheduledFor, r.dueDate, t as unknown as Translate)} · {r.statementNumber} · {t(`channel_${r.channel}`)}</span></p>

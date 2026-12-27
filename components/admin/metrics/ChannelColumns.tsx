@@ -31,59 +31,63 @@ export default function ChannelColumns({ buckets, shares, granularity, locale }:
   return (
     <div>
       <SectionTitle title={t("channels_title")} />
-      <div ref={box} className="relative mt-3">
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="group" aria-label={t("channels_title")} className="block">
-          {[0, 0.5, 1].map((f) => (
-            <g key={f}>
-              <line x1={L} x2={W - R} y1={T + PH * (1 - f)} y2={T + PH * (1 - f)} stroke={CHART.grid} />
-              <text x={L - 6} y={T + PH * (1 - f) + 4} textAnchor="end" fontSize={CHART.text} fill={CHART.axis}>{money(max * f, true)}</text>
-            </g>
-          ))}
-          {buckets.map((b, i) => {
-            const cx = L + band * (i + 0.5);
-            const segs = CHANNEL_ORDER.filter((c) => b[c] > 0);
-            let top = T + PH;
-            return (
-              <g
-                key={b.key}
-                tabIndex={0}
-                role="img"
-                aria-label={`${bucketLabel(b.key, granularity, locale)} · ${money(totals[i])}`}
-                onPointerEnter={() => setActive(i)}
-                onPointerLeave={() => setActive(null)}
-                onFocus={() => setActive(i)}
-                onBlur={() => setActive(null)}
-              >
-                <rect x={cx - band / 2} y={T} width={band} height={PH} fill="transparent" />
-                {segs.map((c, k) => {
-                  const segH = h(b[c]);
-                  const isTop = k === segs.length - 1;
-                  top -= segH;
-                  return (
-                    <rect
-                      key={c}
-                      x={cx - bw / 2}
-                      y={top}
-                      width={bw}
-                      height={Math.max(0.5, segH - (isTop ? 0 : GAP))}
-                      rx={isTop ? 4 : 0}
-                      fill={CHANNEL_COLOR[c]}
-                      opacity={active === null || active === i ? 1 : 0.55}
-                    />
-                  );
-                })}
-                {showAxisLabel(i, buckets.length - 1, labelEvery) && (
-                  <text x={cx} y={H - 8} textAnchor="middle" fontSize={CHART.text} fill={CHART.axis}>{bucketLabel(b.key, granularity, locale)}</text>
-                )}
+      {totals.every((v) => v === 0) ? (
+        <div className="flex h-40 items-center justify-center text-[15px] text-mute-600">{t("chart_empty")}</div>
+      ) : (
+        <div ref={box} className="relative mt-3">
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="group" aria-label={t("channels_title")} className="block">
+            {[0, 0.5, 1].map((f) => (
+              <g key={f}>
+                <line x1={L} x2={W - R} y1={T + PH * (1 - f)} y2={T + PH * (1 - f)} stroke={CHART.grid} />
+                <text x={L - 6} y={T + PH * (1 - f) + 4} textAnchor="end" fontSize={CHART.text} fill={CHART.axis}>{money(max * f, true)}</text>
               </g>
-            );
-          })}
-        </svg>
-        {active !== null && (
-          <ChartTip x={L + band * (active + 0.5)} title={`${bucketLabel(buckets[active].key, granularity, locale)} · ${money(totals[active])}`}
-            rows={CHANNEL_ORDER.filter((c) => buckets[active][c] > 0).map((c) => ({ color: CHANNEL_COLOR[c], value: money(buckets[active][c]), label: t(`channel_${c}`) }))} />
-        )}
-      </div>
+            ))}
+            {buckets.map((b, i) => {
+              const cx = L + band * (i + 0.5);
+              const segs = CHANNEL_ORDER.filter((c) => b[c] > 0);
+              let top = T + PH;
+              return (
+                <g
+                  key={b.key}
+                  tabIndex={0}
+                  role="img"
+                  aria-label={`${bucketLabel(b.key, granularity, locale)} · ${money(totals[i])}`}
+                  onPointerEnter={() => setActive(i)}
+                  onPointerLeave={() => setActive(null)}
+                  onFocus={() => setActive(i)}
+                  onBlur={() => setActive(null)}
+                >
+                  <rect x={cx - band / 2} y={T} width={band} height={PH} fill="transparent" />
+                  {segs.map((c, k) => {
+                    const segH = h(b[c]);
+                    const isTop = k === segs.length - 1;
+                    top -= segH;
+                    return (
+                      <rect
+                        key={c}
+                        x={cx - bw / 2}
+                        y={top}
+                        width={bw}
+                        height={Math.max(0.5, segH - (isTop ? 0 : GAP))}
+                        rx={isTop ? 4 : 0}
+                        fill={CHANNEL_COLOR[c]}
+                        opacity={active === null || active === i ? 1 : 0.55}
+                      />
+                    );
+                  })}
+                  {showAxisLabel(i, buckets.length - 1, labelEvery) && (
+                    <text x={cx} y={H - 8} textAnchor="middle" fontSize={CHART.text} fill={CHART.axis}>{bucketLabel(b.key, granularity, locale)}</text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+          {active !== null && (
+            <ChartTip x={L + band * (active + 0.5)} title={`${bucketLabel(buckets[active].key, granularity, locale)} · ${money(totals[active])}`}
+              rows={CHANNEL_ORDER.filter((c) => buckets[active][c] > 0).map((c) => ({ color: CHANNEL_COLOR[c], value: money(buckets[active][c]), label: t(`channel_${c}`) }))} />
+          )}
+        </div>
+      )}
       <ul className="mt-3 grid gap-x-8 text-[15px] sm:grid-cols-2">
         {listed.map((s) => (
           <li key={s.channel} className="flex items-center gap-2.5 border-b border-admin-line py-2">
