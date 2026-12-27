@@ -44,7 +44,7 @@ export function TopNav({
         <Link
           href={`/${locale}`}
           aria-label="Maky the Diva Flowers — Home"
-          className="max-md:shrink-0"
+          className="shrink-0"
         >
           <Image
             src="/logo-header.webp"

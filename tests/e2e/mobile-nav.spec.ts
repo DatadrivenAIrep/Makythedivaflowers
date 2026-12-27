@@ -12,7 +12,7 @@ test.describe("mobile navigation drawer", () => {
   test("nav links are hidden on mobile (desktop-only ul)", async ({ page }) => {
     await page.goto("/en");
     // The desktop NavLinks ul is hidden — it shouldn't be visible
-    const shopLink = page.locator("ul.hidden.md\\:flex");
+    const shopLink = page.locator("ul.hidden.lg\\:flex");
     await expect(shopLink).toBeHidden();
   });
 
@@ -83,6 +83,13 @@ test.describe("mobile navigation drawer", () => {
     const drawer = page.getByRole("dialog");
     await expect(drawer.getByRole("link", { name: /arreglos/i })).toBeVisible();
     await expect(drawer.getByRole("link", { name: /ramos/i })).toBeVisible();
+  });
+
+  test("portrait tablet uses the hamburger, not the full row", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("/en");
+    await expect(page.getByRole("button", { name: /open menu/i })).toBeVisible();
+    await expect(page.locator("ul.hidden.lg\\:flex")).toBeHidden();
   });
 
   test("hamburger button is NOT visible on desktop", async ({ page }) => {
