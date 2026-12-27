@@ -50,10 +50,19 @@ export default function ConversationThread({ thread, loading, failed, onRetry, l
   const t = useTranslations("admin_messages");
   const boxRef = useRef<HTMLDivElement>(null);
   const atEndRef = useRef(true);
+  const lastTopRef = useRef(0);
 
   function toEnd() {
     const box = boxRef.current;
     if (box && atEndRef.current) box.scrollTop = box.scrollHeight;
+  }
+
+  // Only moving up means someone is reading back: a photo that loads also leaves the end further away.
+  function onScroll(e: React.UIEvent<HTMLDivElement>) {
+    const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+    if (scrollHeight - scrollTop - clientHeight < 40) atEndRef.current = true;
+    else if (scrollTop < lastTopRef.current) atEndRef.current = false;
+    lastTopRef.current = scrollTop;
   }
 
   useEffect(() => {
@@ -71,7 +80,7 @@ export default function ConversationThread({ thread, loading, failed, onRetry, l
 
   return (
     <div ref={boxRef} role="region" aria-label={label} aria-busy={loading} tabIndex={0}
-      onScroll={(e) => { const b = e.currentTarget; atEndRef.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }}
+      onScroll={onScroll}
       className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto bg-admin-soft p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rouge sm:p-5">
       {failed && <Notice action={<AdminButton onClick={onRetry}>{t("retry")}</AdminButton>}>{t("thread_error")}</Notice>}
       {!loading && thread.map((msg) => <Bubble key={msg.id} msg={msg} locale={locale} t={t} onImage={toEnd} />)}
