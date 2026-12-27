@@ -24,7 +24,7 @@ export async function BehindTheScenes({ locale }: { locale: Locale }) {
             {t("eyebrow")}
           </p>
           <h2
-            className="font-display text-4xl md:text-6xl tracking-tighter leading-[1.02]"
+            className="font-display text-4xl md:text-5xl lg:text-6xl tracking-tighter leading-[1.02]"
             style={{ fontVariationSettings: "'WONK' 1, 'SOFT' 70" }}
           >
             {t("title")}

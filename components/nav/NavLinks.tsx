@@ -14,8 +14,9 @@ export async function NavLinks({ locale }: { locale: Locale }) {
     { href: `/${locale}/story`, label: t("story") },
     { href: `/${locale}/blog`, label: t("blog") },
   ];
+  // The full row needs ~960px; below `lg` the hamburger (MobileMenuButton) takes over.
   return (
-    <ul className="hidden md:flex items-center gap-7">
+    <ul className="hidden lg:flex items-center gap-7">
       <li>
         <MegaMenu locale={locale} label={t("shop")} />
       </li>
