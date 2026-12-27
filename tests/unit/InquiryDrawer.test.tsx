@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import InquiryDrawer from "@/components/admin/pipeline/InquiryDrawer";
@@ -92,5 +94,75 @@ describe("InquiryDrawer event sheet", () => {
     expect(screen.getByRole("alert").textContent).toBe("No se pudo crear la hoja. Intenta de nuevo.");
     expect(createButton().disabled).toBe(false);
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("InquiryDrawer changes", () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  let status = 200;
+  const bodies: unknown[] = [];
+  function open() {
+    status = 200; bodies.length = 0; onClose.mockReset();
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      bodies.push(body);
+      const { lost, ...changed } = body;
+      return new Response(JSON.stringify({ ...detail, inquiry: { ...detail.inquiry, ...changed, ...(lost ? { stage: "perdido" } : {}) } }), { status });
+    }));
+    function Host() {
+      const [d, setD] = useState(detail);
+      return <InquiryDrawer detail={d} locale="es" onClose={onClose} onChanged={setD} />;
+    }
+    wrap(<Host />);
+  }
+  const notes = () => screen.getByLabelText("Notas");
+  const lostWindow = () => within(screen.getByRole("dialog", { name: /perdido/ }));
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("backing out of «Marcar perdido» changes nothing", async () => {
+    open();
+    await user.click(screen.getByRole("button", { name: "Marcar perdido" }));
+    await user.click(lostWindow().getByRole("button", { name: "Cancelar" }));
+    expect(bodies).toEqual([]);
+    expect(screen.getByLabelText("Etapa")).toHaveValue("contactado");
+  });
+
+  it.each(["Se fue con otro", ""])("marks it lost with the reason «%s»", async (reason) => {
+    open();
+    await user.click(screen.getByRole("button", { name: "Marcar perdido" }));
+    if (reason) await user.type(lostWindow().getByLabelText(/Motivo/), reason);
+    await user.click(lostWindow().getByRole("button", { name: "Marcar perdido" }));
+    expect(bodies).toEqual([{ lost: { reason } }]);
+    await waitFor(() => expect(screen.getByLabelText("Etapa")).toHaveValue("perdido"));
+  });
+
+  it("changing the stage keeps the notes being typed", async () => {
+    open();
+    await user.type(notes(), " temprano");
+    await user.selectOptions(screen.getByLabelText("Etapa"), "propuesta");
+    await waitFor(() => expect(screen.getByLabelText("Etapa")).toHaveValue("propuesta"));
+    expect(notes()).toHaveValue("llamar el viernes temprano");
+  });
+
+  it("closing with notes not saved asks first; once saved, it just closes", async () => {
+    open();
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.type(notes(), "!");
+    await user.keyboard("{Escape}");
+    expect(ask).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Guardado")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(ask).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("a change that failed says it was not saved, not that it did not load", async () => {
+    open(); status = 500;
+    await user.selectOptions(screen.getByLabelText("Etapa"), "propuesta");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se guardó");
+    expect(screen.getByLabelText("Etapa")).toHaveValue("contactado");
   });
 });

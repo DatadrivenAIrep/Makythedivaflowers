@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   ACTIVE_STAGES, OPEN_STAGES, ALL_STAGES,
   isValidStage, budgetBandFloorCents,
-  groupByStage, stageCounts, openPipelineValueCents,
+  groupByStage, stageCounts, openPipelineValueCents, activeLeads, followUpsDue,
   type PipelineInquiry,
 } from "@/lib/pipeline";
 
@@ -65,4 +65,14 @@ describe("stageCounts + openPipelineValueCents", () => {
     });
     expect(openPipelineValueCents(list)).toBe(3500000);
   });
+});
+
+it("counts open leads, and those to follow up today or late", () => {
+  const list = [
+    inq({ stage: "nuevo", followUpDate: "2026-12-26" }), inq({ stage: "propuesta", followUpDate: "2026-12-27" }),
+    inq({ stage: "reservado", followUpDate: "2026-12-28" }), inq({ stage: "contactado" }),
+    inq({ stage: "completado", followUpDate: "2026-12-01" }), inq({ stage: "perdido", followUpDate: "2026-12-01" }),
+  ];
+  expect(activeLeads(list)).toBe(4);
+  expect(followUpsDue(list, "2026-12-27")).toBe(2);
 });

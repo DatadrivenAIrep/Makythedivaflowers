@@ -57,4 +57,40 @@ describe("PipelineBoard", () => {
     await act(async () => { fireEvent.click(screen.getByText("Lead a")); });
     expect(screen.getByRole("link", { name: "Abrir hoja de evento" }).getAttribute("href")).toBe("/es/admin/events/ev7");
   });
+
+  /** Answers each lead's detail; `hold` keeps one waiting. */
+  function server({ ackFails = false, hold = "" } = {}) {
+    let release = () => {};
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/ack")) { if (ackFails) throw new Error("offline"); return new Response("{}"); }
+      const id = url.split("/").pop()!;
+      if (id === hold) await new Promise<void>((r) => { release = r; });
+      return new Response(JSON.stringify({ inquiry: inq(id, "nuevo"), changes: [] }));
+    }));
+    return () => release();
+  }
+
+  it("a lead opens even if marking it as seen fails", async () => {
+    server({ ackFails: true });
+    wrap(<PipelineBoard locale="es" initial={initial} />);
+    fireEvent.click(screen.getByText("Lead a"));
+    expect(await screen.findByRole("dialog", { name: /Lead a/ })).toBeInTheDocument();
+  });
+
+  it("two leads pressed in a row open the last one", async () => {
+    const release = server({ hold: "a" });
+    wrap(<PipelineBoard locale="es" initial={initial} />);
+    const [a, b] = [screen.getByText("Lead a"), screen.getByText("Lead b")];
+    await act(async () => { fireEvent.click(a); });
+    await act(async () => { fireEvent.click(b); });
+    await act(async () => { release(); });
+    expect(screen.getByRole("dialog", { name: /Lead b/ })).toBeInTheDocument();
+  });
+
+  it("shows how many leads are active and how many to follow up today", () => {
+    const late = { ...inq("c", "propuesta"), followUpDate: "2020-01-01" };
+    wrap(<PipelineBoard locale="es" initial={{ ...initial, inquiries: [...initial.inquiries, late, inq("d", "completado")] }} />);
+    expect(screen.getByTestId("stat-active")).toHaveTextContent("3");
+    expect(screen.getByTestId("stat-follow-ups")).toHaveTextContent("1");
+  });
 });

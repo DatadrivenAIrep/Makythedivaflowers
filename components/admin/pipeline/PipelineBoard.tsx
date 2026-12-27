@@ -2,7 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
-import { ACTIVE_STAGES, groupByStage, type Stage } from "@/lib/pipeline";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import StatBand from "@/components/admin/ui/StatBand";
+import { money } from "@/components/admin/ui/money";
+import { ACTIVE_STAGES, activeLeads, followUpsDue, groupByStage, type Stage } from "@/lib/pipeline";
+import { shopDateStr } from "@/lib/tv-slots";
 import type { Inquiry, InquiryDetail } from "@/lib/inquiry-storage-db";
 import InquiryCard from "./InquiryCard";
 import InquiryDrawer from "./InquiryDrawer";
@@ -15,10 +21,6 @@ type Payload = {
   eventIds?: Record<string, string>;
 };
 type Props = { locale: string; initial: Payload };
-
-function money(c: number) {
-  return `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 export default function PipelineBoard({ locale, initial }: Props) {
   const t = useTranslations("admin_pipeline");
@@ -53,50 +55,53 @@ export default function PipelineBoard({ locale, initial }: Props) {
     return () => { stop(); document.removeEventListener("visibilitychange", onVis); };
   }, []);
 
+  /** The last lead pressed: a slower answer for an earlier one must not take its place. */
+  const wanted = useRef<string | null>(null);
   async function open(id: string) {
+    wanted.current = id;
     try {
-      await fetch(`/api/admin/inquiries/${id}/ack`, { method: "POST" });
+      // Only marks it as seen; the lead opens either way.
+      await fetch(`/api/admin/inquiries/${id}/ack`, { method: "POST" }).catch(() => {});
       const res = await fetch(`/api/admin/inquiries/${id}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      setOpenDetail((await res.json()) as InquiryDetail);
+      const detail = (await res.json()) as InquiryDetail;
+      if (wanted.current !== id) return;
+      setOpenDetail(detail);
       setError(false);
     } catch {
-      setError(true);
+      if (wanted.current === id) setError(true);
     }
   }
 
   const groups = groupByStage(data.inquiries);
+  const due = followUpsDue(data.inquiries, shopDateStr(new Date()));
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold">{t("title")}</h1>
-        <span className="text-sm text-ink/60">{t("open_value")}: <span>{money(data.stats.openValueCents)}</span></span>
-        <button type="button" onClick={() => setAdding(true)}
-          className="ml-auto flex min-h-11 items-center gap-1 rounded-lg bg-rouge px-3 text-sm text-bone">
-          <Plus size={16} weight="bold" /> {t("new_lead")}
-        </button>
-      </div>
+    <div className="mx-auto max-w-[1216px] space-y-6">
+      <PageHeading title={t("title")} description={t("description")}
+        actions={<AdminButton variant="outline" icon={Plus} onClick={() => setAdding(true)}>{t("new_lead")}</AdminButton>} />
 
-      {error && <div className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>}
+      {error && <Notice action={<AdminButton onClick={() => void refresh()}>{t("retry")}</AdminButton>}>{t("error_load")}</Notice>}
 
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <StatBand items={[
+        { id: "open-value", label: t("open_value"), value: money(data.stats.openValueCents) },
+        { id: "active", label: t("active_leads"), value: String(activeLeads(data.inquiries)) },
+        { id: "follow-ups", label: t("follow_ups_due"), value: String(due), highlight: due > 0 },
+      ]} />
+
+      {/* Below 1024 px the five stages slide sideways inside this block; the keyboard can slide it too. */}
+      <div role="region" aria-label={t("title")} tabIndex={0}
+        className="-mx-4 flex snap-x scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-2 focus-visible:outline-2 focus-visible:outline-rouge lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
         {ACTIVE_STAGES.map((stage) => (
-          <div key={stage} className="w-64 shrink-0">
-            <div className="mb-2 flex items-center justify-between text-sm font-semibold">
-              <span>{t(`stage_${stage}`)}</span>
-              <span className="rounded-full bg-ink/5 px-2 text-xs text-ink/60">{data.stats.counts[stage]}</span>
+          <section key={stage} aria-labelledby={`stage-${stage}`} className="w-[272px] shrink-0 snap-start space-y-2.5 rounded-[20px] bg-admin-neutral p-3 lg:w-auto lg:min-w-0">
+            <div className="flex items-baseline gap-2 px-1">
+              <h2 id={`stage-${stage}`} className="text-[15px] font-bold text-ink">{t(`stage_${stage}`)}</h2>
+              <span className="text-sm text-mute-600">{data.stats.counts[stage]}</span>
             </div>
-            <div className="flex flex-col gap-2">
-              {groups[stage].length === 0 ? (
-                <div className="rounded border border-dashed border-ink/15 p-3 text-center text-xs text-ink/40">{t("empty_stage")}</div>
-              ) : (
-                groups[stage].map((i) => (
-                  <InquiryCard key={i.id} inquiry={i} locale={locale} onOpen={() => void open(i.id)} />
-                ))
-              )}
-            </div>
-          </div>
+            {groups[stage].length === 0
+              ? <p className="px-1 pb-1 text-[15px] text-mute-600">{t("empty_stage")}</p>
+              : groups[stage].map((i) => <InquiryCard key={i.id} inquiry={i} locale={locale} onOpen={() => void open(i.id)} />)}
+          </section>
         ))}
       </div>
 
@@ -110,7 +115,7 @@ export default function PipelineBoard({ locale, initial }: Props) {
         />
       )}
       {adding && (
-        <NewLeadForm onClose={() => setAdding(false)} onCreated={() => { setAdding(false); void refresh(); }} />
+        <NewLeadForm onClose={() => { setAdding(false); void refresh(); }} onCreated={() => { setAdding(false); void refresh(); }} />
       )}
     </div>
   );

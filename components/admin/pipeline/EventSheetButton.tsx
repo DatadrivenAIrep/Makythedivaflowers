@@ -3,13 +3,13 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import AdminButton, { buttonClass } from "@/components/admin/dashboard/AdminButton";
+import Notice from "@/components/admin/ui/Notice";
 
-type Props = { inquiryId: string; eventId?: string; locale: string };
-
-const STYLE = "inline-flex min-h-11 items-center rounded-lg border border-ink/20 px-3 text-sm hover:bg-ink/5";
+type Props = { inquiryId: string; eventId?: string; locale: string; /** Asks before leaving with something unsaved. */ canLeave?: () => boolean };
 
 /** An inquiry has at most one event sheet: open it, or create it from the inquiry. */
-export default function EventSheetButton({ inquiryId, eventId, locale }: Props) {
+export default function EventSheetButton({ inquiryId, eventId, locale, canLeave = () => true }: Props) {
   const t = useTranslations("admin_pipeline");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -18,10 +18,10 @@ export default function EventSheetButton({ inquiryId, eventId, locale }: Props) 
   const sending = useRef(false);
   const sheet = (id: string) => `/${locale}/admin/events/${id}`;
 
-  if (eventId) return <Link href={sheet(eventId)} className={STYLE}>{t("open_event_sheet")}</Link>;
+  if (eventId) return <Link href={sheet(eventId)} className={buttonClass("secondary")} onClick={(e) => { if (!canLeave()) e.preventDefault(); }}>{t("open_event_sheet")}</Link>;
 
   async function create() {
-    if (sending.current) return;
+    if (sending.current || !canLeave()) return;
     sending.current = true;
     setBusy(true);
     setError(false);
@@ -42,11 +42,9 @@ export default function EventSheetButton({ inquiryId, eventId, locale }: Props) 
   }
 
   return (
-    <>
-      <button type="button" onClick={() => void create()} disabled={busy} className={`${STYLE} disabled:opacity-50`}>
-        {t("create_event_sheet")}
-      </button>
-      {error && <div role="alert" className="mt-2 rounded bg-rose-50 p-2 text-sm text-rose-800">{t("error_event_sheet")}</div>}
-    </>
+    <div>
+      <AdminButton type="button" onClick={() => void create()} disabled={busy}>{t("create_event_sheet")}</AdminButton>
+      {error && <div className="mt-2"><Notice>{t("error_event_sheet")}</Notice></div>}
+    </div>
   );
 }

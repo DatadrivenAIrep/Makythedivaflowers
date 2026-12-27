@@ -1,7 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { X } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Field, { Select } from "@/components/admin/ui/Field";
+import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
+import Notice from "@/components/admin/ui/Notice";
 import type { InquiryType } from "@/lib/pipeline";
 import type { Inquiry } from "@/lib/inquiry-storage-db";
 
@@ -15,10 +18,26 @@ export default function NewLeadForm({ onClose, onCreated }: Props) {
   const [phone, setPhone] = useState("");
   const [budgetBand, setBudgetBand] = useState("open");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  // State arrives a beat late: Enter twice in the same instant would create two leads.
+  const inFlight = useRef(false);
+
+  // What the server asks for.
+  const digits = phone.replace(/\D/g, "").length;
+  const wrong = {
+    name: name.trim().length < 2 ? t("error_name") : undefined,
+    email: /^\S+@\S+\.\S+$/.test(email.trim()) ? undefined : t("error_email"),
+    phone: digits < 10 || digits > 15 ? t("error_phone") : undefined,
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (inFlight.current) return;
+    setError(null);
+    if (wrong.name || wrong.email || wrong.phone) { setChecked(true); return; }
+    inFlight.current = true;
     setBusy(true);
     try {
       const res = await fetch("/api/admin/inquiries", {
@@ -26,47 +45,38 @@ export default function NewLeadForm({ onClose, onCreated }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type, contact: { name, email, phone }, budgetBand }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) { setError(t("create_failed")); return; }
       onCreated(((await res.json()) as { inquiry: Inquiry }).inquiry);
     } catch {
-      setError(true);
+      setError(t("create_unknown"));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-ink/30 p-4" onClick={onClose}>
-      <form onSubmit={(e) => void submit(e)} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-lg bg-white p-4 shadow-xl">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold">{t("new_lead")}</h2>
-          <button type="button" onClick={onClose} aria-label={t("cancel")} className="rounded border border-ink/20 px-2 py-1"><X size={16} weight="bold" /></button>
-        </div>
-        {error && <div className="mb-2 rounded bg-rose-50 p-2 text-sm text-rose-800">{t("error_load")}</div>}
-        <div className="flex flex-col gap-2 text-sm">
-          <select value={type} onChange={(e) => setType(e.target.value as InquiryType)} aria-label={t("form_type")}
-            className="min-h-11 rounded border border-ink/20 bg-white px-2">
+    <Modal title={t("new_lead")} closeLabel={t("close")} onClose={onClose} dismissible={!busy} initialFocus={nameRef} footer={
+      <div className="flex justify-end gap-2">
+        <AdminButton disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
+        <AdminButton type="submit" form="new-lead" variant="primary" disabled={busy}>{busy ? t("saving") : t("create")}</AdminButton>
+      </div>
+    }>
+      <form id="new-lead" noValidate onKeyDown={ignoreHeldEnter} onSubmit={(e) => void submit(e)} className="space-y-4">
+        <Field ref={nameRef} label={t("form_name")} autoComplete="off" maxLength={80} value={name} readOnly={busy} error={checked ? wrong.name : undefined} onChange={(e) => setName(e.target.value)} />
+        <Field label={t("form_email")} type="email" autoComplete="off" value={email} readOnly={busy} error={checked ? wrong.email : undefined} onChange={(e) => setEmail(e.target.value)} />
+        <Field label={t("form_phone")} type="tel" autoComplete="off" value={phone} readOnly={busy} error={checked ? wrong.phone : undefined} onChange={(e) => setPhone(e.target.value)} />
+        <div className="grid grid-cols-2 gap-3">
+          <Select label={t("form_type")} value={type} disabled={busy} onChange={(e) => setType(e.target.value as InquiryType)}>
             <option value="wedding">{t("type_wedding")}</option>
             <option value="event">{t("type_event")}</option>
-          </select>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("form_name")} required
-            className="min-h-11 rounded border border-ink/20 bg-white px-2" />
-          <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder={t("form_email")} required
-            className="min-h-11 rounded border border-ink/20 bg-white px-2" />
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("form_phone")} required
-            className="min-h-11 rounded border border-ink/20 bg-white px-2" />
-          <select value={budgetBand} onChange={(e) => setBudgetBand(e.target.value)} aria-label={t("form_budget")}
-            className="min-h-11 rounded border border-ink/20 bg-white px-2">
-            <option value="open">{t("band_open")}</option>
-            <option value="5-10k">{t("band_5-10k")}</option>
-            <option value="10-25k">{t("band_10-25k")}</option>
-            <option value="25k+">{t("band_25k+")}</option>
-          </select>
-          <button type="submit" disabled={busy || !name || !email || !phone}
-            className="min-h-11 rounded-lg bg-rouge px-4 text-bone disabled:opacity-50">{t("create")}</button>
+          </Select>
+          <Select label={t("form_budget")} value={budgetBand} disabled={busy} onChange={(e) => setBudgetBand(e.target.value)}>
+            {["open", "5-10k", "10-25k", "25k+"].map((b) => <option key={b} value={b}>{t(`band_${b}`)}</option>)}
+          </Select>
         </div>
+        {error && <Notice>{error}</Notice>}
       </form>
-    </div>
+    </Modal>
   );
 }

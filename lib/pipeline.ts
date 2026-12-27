@@ -63,3 +63,14 @@ export function openPipelineValueCents(inquiries: PipelineInquiry[]): number {
     .filter((i) => (OPEN_STAGES as readonly string[]).includes(i.stage))
     .reduce((sum, i) => sum + budgetBandFloorCents(i.budgetBand), 0);
 }
+
+const isOpen = (i: PipelineInquiry) => (OPEN_STAGES as readonly string[]).includes(i.stage);
+
+export function activeLeads(inquiries: PipelineInquiry[]): number {
+  return inquiries.filter(isOpen).length;
+}
+
+/** Open leads whose follow-up is today or already late. `today` is the shop's day, YYYY-MM-DD. */
+export function followUpsDue(inquiries: PipelineInquiry[], today: string): number {
+  return inquiries.filter((i) => isOpen(i) && !!i.followUpDate && i.followUpDate <= today).length;
+}

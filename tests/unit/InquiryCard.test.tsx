@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
@@ -35,4 +35,18 @@ describe("InquiryCard", () => {
     );
     expect(container.querySelector('[data-testid="unseen-dot"]')).toBeNull();
   });
+
+  it("says in words that it was not seen", () => {
+    wrap(<InquiryCard inquiry={inquiry} locale="es" onOpen={() => {}} />);
+    expect(screen.getByRole("button")).toHaveAccessibleName(/Sin ver/);
+  });
+
+  it.each([["2026-12-26", "urgent", /atrasado/], ["2026-12-27", "attention", /Seguimiento hoy/], ["2026-12-30", "neutral", /30/]])(
+    "follow-up on %s", (followUpDate, tone, text) => {
+      vi.useFakeTimers({ now: new Date("2026-12-27T17:00:00Z") });
+      const { container } = wrap(<InquiryCard inquiry={{ ...inquiry, followUpDate }} locale="es" onOpen={() => {}} />);
+      expect(container.querySelector("[data-tone]")).toHaveAttribute("data-tone", tone);
+      expect(screen.getByRole("button")).toHaveAccessibleName(text);
+      vi.useRealTimers();
+    });
 });
