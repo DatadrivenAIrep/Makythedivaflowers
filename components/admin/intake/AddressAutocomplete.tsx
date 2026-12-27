@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { MagnifyingGlass, MapPin, User } from "@phosphor-icons/react/dist/ssr";
+import Field from "@/components/admin/ui/Field";
 import type { Address } from "@/types/address";
 import type { PlacesSuggestion } from "@/app/api/admin/places/autocomplete/route";
 
@@ -24,8 +25,7 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   onSelect: (address: Address) => void;
-  placeholder?: string;
-  className?: string;
+  label: string;
 };
 
 function useDebounce<T>(value: T, delay: number): T {
@@ -37,7 +37,7 @@ function useDebounce<T>(value: T, delay: number): T {
   return debounced;
 }
 
-export default function AddressAutocomplete({ value, onChange, onSelect, placeholder, className }: Props) {
+export default function AddressAutocomplete({ value, onChange, onSelect, label }: Props) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -132,18 +132,17 @@ export default function AddressAutocomplete({ value, onChange, onSelect, placeho
 
   return (
     <div ref={containerRef} className="relative">
-      <input
+      <Field
+        label={label}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => suggestions.length > 0 && setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder={placeholder}
         autoComplete="off"
-        className={className}
       />
       {loading && (
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-mute-400 animate-spin">
+        <span aria-hidden className="absolute bottom-[15px] right-3 animate-spin text-mute-500 motion-reduce:animate-none">
           <MagnifyingGlass size={14} />
         </span>
       )}
@@ -155,18 +154,18 @@ export default function AddressAutocomplete({ value, onChange, onSelect, placeho
               <button
                 type="button"
                 onMouseDown={(e) => { e.preventDefault(); selectSuggestion(s); }}
-                className={`w-full flex items-start gap-2.5 px-3.5 py-2.5 text-sm text-left hover:bg-bone transition ${i === activeIdx ? "bg-bone" : ""}`}
+                className={`flex min-h-11 w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-[15px] transition-colors hover:bg-admin-neutral ${i === activeIdx ? "bg-admin-neutral" : ""}`}
               >
                 {s.kind === "customer" ? (
-                  <User size={15} className="text-rouge shrink-0 mt-0.5" />
+                  <User size={16} aria-hidden className="text-rouge shrink-0 mt-0.5" />
                 ) : (
-                  <MapPin size={15} className="text-mute-400 shrink-0 mt-0.5" />
+                  <MapPin size={16} aria-hidden className="text-mute-500 shrink-0 mt-0.5" />
                 )}
                 <span className="min-w-0">
                   <span className="block font-medium truncate">
                     {s.kind === "customer" ? s.label : s.mainText}
                   </span>
-                  <span className="block text-mute-500 text-xs truncate">
+                  <span className="block text-mute-600 text-[13px] truncate">
                     {s.kind === "customer" ? s.customerName : s.secondaryText}
                   </span>
                 </span>

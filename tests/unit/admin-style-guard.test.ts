@@ -12,6 +12,7 @@ const REDESIGNED = [
     "RunSheetView", "RunSheetList", "CashCloseView", "CashCollected", "CashCount", "AmountRow",
     "LedgerFilters", "MoreSections", "LedgerView", "LedgerRow", "LedgerBulkBar"]
     .map((f) => `components/admin/dashboard/${f}.tsx`),
+  ...["CustomerBlock", "ChannelPicker", "LanguagePicker", "AddressAutocomplete"].map((f) => `components/admin/intake/${f}.tsx`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];
 
@@ -25,7 +26,6 @@ const ALLOWED: Record<string, number> = {
   "components/admin/tv/TvBoard.tsx": 1, // the shop TV, not part of the panel
   "components/admin/dashboard/DashboardShell.tsx": 1, // the page itself
   "components/admin/intake/IntakeForm.tsx": 1, // sunken area inside a white card
-  "components/admin/intake/AddressAutocomplete.tsx": 1, // highlighted row of a white list
   "components/admin/messages/MessagesInbox.tsx": 1, // received bubble on white
   "components/admin/campaigns/CampaignsPage.tsx": 1, // message bubble in the preview
 };

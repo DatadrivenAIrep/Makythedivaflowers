@@ -155,8 +155,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                 value={value.address.street1}
                 onChange={(v) => onChange({ ...value, address: { ...value.address, street1: v } })}
                 onSelect={(addr) => onChange({ ...value, address: { ...value.address, ...addr } })}
-                placeholder={t("fulfillment_street1_placeholder")}
-                className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white w-full"
+                label={t("fulfillment_street1_placeholder")}
               />
               <input
                 value={value.address.street2 ?? ""}

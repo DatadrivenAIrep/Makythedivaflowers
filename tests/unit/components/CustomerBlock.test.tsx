@@ -107,3 +107,12 @@ describe("CustomerBlock message language", () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ locale: "en" }));
   });
 });
+
+describe("CustomerBlock field names", () => {
+  it("every field has a name that stays while typing", () => {
+    render(<CustomerBlock value={{ ...snap, name: "Ana" }} onChange={() => {}} onApplyAddress={() => {}} onPickRecipient={() => {}} />);
+    for (const name of ["customer_phone_placeholder", "customer_name_placeholder", "customer_email_placeholder", "buyer_address_label",
+      "fulfillment_city_placeholder", "fulfillment_state_placeholder", "fulfillment_zip_placeholder"])
+      expect(screen.getByLabelText(name)).toBeInTheDocument();
+  });
+});

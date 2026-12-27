@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 export const FIELD =
   "min-h-11 w-full min-w-0 rounded-xl border border-ink/15 bg-admin-soft px-3 text-base text-ink placeholder:text-mute-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rouge sm:text-[15px]";
 
-const LABEL = "mb-1 block text-[13px] font-medium text-mute-600";
+export const LABEL = "mb-1 block text-[13px] font-medium text-mute-600";
 
 export default function Field({ label, className, error, ...input }: { label: string; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   const errorId = useId();

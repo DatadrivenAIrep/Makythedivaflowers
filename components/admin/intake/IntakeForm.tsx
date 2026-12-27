@@ -31,10 +31,10 @@ import {
   type Channel,
 } from "./intake-initial-state";
 
-function SectionCard({ title, children }: { title: string; children: ReactNode }) {
+function SectionCard({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-mute-200 bg-white p-5 mb-4">
-      <h2 className="font-display text-lg text-ink mb-4">{title}</h2>
+      {title && <h2 className="font-display text-lg text-ink mb-4">{title}</h2>}
       {children}
     </section>
   );
@@ -555,7 +555,7 @@ export default function IntakeForm({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-5 bg-bone">
           <div>
-            <SectionCard title={t("section_customer")}>
+            <SectionCard>
               <CustomerBlock
                 value={customer}
                 onChange={setCustomer}
