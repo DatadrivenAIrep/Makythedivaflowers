@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import Card from "@/components/admin/ui/Card";
 import EmptyState from "@/components/admin/ui/EmptyState";
@@ -51,13 +51,10 @@ export default function LedgerView({ locale }: { locale: string }) {
   const t = useTranslations("admin_ledger");
   const td = useTranslations("admin_dashboard");
   const activeLocale = useLocale();
-  const router = useRouter();
   const urlKey = useSearchParams().toString();
-  // The filters live here and are copied to the address, which takes a moment to change:
-  // reading them back from it would lose the first of two quick ticks.
+  // The filters live here and are copied to the address. The router reports the address late,
+  // so reading them back from it would lose the first of two quick ticks.
   const [value, setValue] = useState(() => paramsToValue(new URLSearchParams(urlKey)));
-  const lastUrl = useRef(urlKey);
-  const onTheWay = useRef<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   /** The search `orders` answers; null until the first answer. */
   const [ordersKey, setOrdersKey] = useState<string | null>(null);
@@ -72,12 +69,8 @@ export default function LedgerView({ locale }: { locale: string }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    if (urlKey === lastUrl.current) return;
-    lastUrl.current = urlKey;
-    const mine = onTheWay.current.indexOf(urlKey);
-    if (mine >= 0) { onTheWay.current = onTheWay.current.slice(mine + 1); return; }
-    // Changed from outside (back, a link): the address is right.
-    onTheWay.current = [];
+    // Only when the router is up to date: an older step must not undo a newer tick.
+    if (urlKey !== new URLSearchParams(window.location.search).toString()) return;
     setValue(paramsToValue(new URLSearchParams(urlKey)));
   }, [urlKey]);
 
@@ -85,7 +78,6 @@ export default function LedgerView({ locale }: { locale: string }) {
   // A new search is a new list: start the selection over.
   useEffect(() => { setSelectedIds(new Set()); }, [queryKey]);
 
-  const selectedOrders = orders.filter((o) => selectedIds.has(o.id));
   const allShownSelected = orders.length > 0 && orders.every((o) => selectedIds.has(o.id));
   function toggle(id: string) {
     setSelectedIds((prev) => {
@@ -130,16 +122,21 @@ export default function LedgerView({ locale }: { locale: string }) {
 
   useEffect(() => { setFailed(null); void fetchPage(null); }, [fetchPage]);
 
+  // A bulk action can end after the filters changed: what gets reloaded is the search on screen by then.
+  const fetchRef = useRef(fetchPage);
+  fetchRef.current = fetchPage;
+  const reload = () => { void fetchRef.current(null); };
+
   function onChange(next: LedgerFilterValue) {
-    const key = valueToParams(next).toString();
-    if (key !== (onTheWay.current.at(-1) ?? lastUrl.current)) onTheWay.current.push(key);
     setValue(next);
-    router.replace(`/${locale}/admin/dashboard/ledger?${key}`);
+    // Not through the router: it would ask the server for the page, and offline that leaves the panel.
+    window.history.replaceState(null, "", `/${locale}/admin/dashboard/ledger?${valueToParams(next).toString()}`);
   }
 
   const answered = ordersKey === queryKey;
   // While a new search loads the previous list stays; if it fails, that list would pass for its answer.
   const listed = answered || !failed ? orders : [];
+  const selectedOrders = listed.filter((o) => selectedIds.has(o.id));
 
   return (
     <DashboardShell locale={locale}>
@@ -209,7 +206,7 @@ export default function LedgerView({ locale }: { locale: string }) {
           <LedgerBulkBar
             selected={selectedOrders}
             locale={activeLocale === "es" ? "es" : "en"}
-            onDone={() => { void fetchPage(null); }}
+            onDone={reload}
             onClear={() => setSelectedIds(new Set())}
           />
         )}
@@ -219,7 +216,7 @@ export default function LedgerView({ locale }: { locale: string }) {
         <OrderDetailDrawer
           orderId={drawerOrderId}
           onClose={() => setDrawerOrderId(null)}
-          onChanged={() => { void fetchPage(null); }}
+          onChanged={reload}
         />
       )}
     </DashboardShell>

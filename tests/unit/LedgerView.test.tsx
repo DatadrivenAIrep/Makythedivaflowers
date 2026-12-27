@@ -7,6 +7,8 @@ vi.mock("next-intl", () => ({
   useLocale: () => "es",
 }));
 const { replace, address } = vi.hoisted(() => ({ replace: vi.fn(), address: { search: "" } }));
+/** The address the browser really has; what the router reports (`address`) can lag behind. */
+const visit = (search: string) => { window.history.pushState(null, "", `/es/admin/dashboard/ledger?${search}`); address.search = search; };
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
   useSearchParams: () => new URLSearchParams(address.search),
@@ -36,7 +38,7 @@ let fetchMock: MockInstance<typeof fetch>;
 beforeEach(() => {
   vi.restoreAllMocks();
   replace.mockReset();
-  address.search = "";
+  visit("");
   fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => page([order("o1", "Ana")]));
 });
 const asked = () => fetchMock.mock.calls.map(([u]) => new URL(String(u), "http://x").searchParams);
@@ -81,11 +83,12 @@ describe("LedgerView", () => {
     fireEvent.click(screen.getByRole("button", { name: "payment" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "payment_status.paid" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "payment_status.pending" }));
-    const last = new URL(replace.mock.lastCall![0], "http://x").searchParams;
-    expect(last.getAll("paymentStatus")).toEqual(["paid", "pending"]);
-    // The address catches up one step at a time: the older step must not undo the newer.
-    for (const [url] of replace.mock.calls) {
-      address.search = String(url).split("?")[1];
+    // Written in the browser, not asked of the server: offline, that would leave the panel.
+    expect(replace).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).getAll("paymentStatus")).toEqual(["paid", "pending"]);
+    // The router catches up one step at a time: the older step must not undo the newer.
+    for (const step of ["paymentStatus=paid", "paymentStatus=paid&paymentStatus=pending"]) {
+      address.search = step;
       await act(async () => view.rerender(<LedgerView locale="es" />));
       expect(screen.getByRole("button", { name: "payment: 2" })).toBeInTheDocument();
     }
@@ -95,7 +98,7 @@ describe("LedgerView", () => {
   it("follows the address when it changes from outside", async () => {
     const view = render(<LedgerView locale="es" />);
     await screen.findByRole("button", { name: "Ana" });
-    address.search = "paymentStatus=paid&showHidden=1";
+    visit("paymentStatus=paid&showHidden=1");
     await act(async () => view.rerender(<LedgerView locale="es" />));
     expect(screen.getByRole("button", { name: "payment: payment_status.paid" })).toBeInTheDocument();
     expect(asked().at(-1)!.get("paymentStatus")).toBe("paid");
@@ -115,5 +118,35 @@ describe("LedgerView", () => {
     fetchMock.mockResolvedValueOnce(page([order("o1", "Ana", { houseAccountId: "ha_1" })]));
     render(<LedgerView locale="es" />);
     expect(await screen.findByText("on_account_short")).toBeInTheDocument();
+  });
+
+  it("a bulk action that ends after a filter change reloads the search on screen", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let finish!: (r: Response) => void;
+    fetchMock.mockImplementation((url, init) => {
+      if (init?.method === "PATCH") return new Promise<Response>((r) => { finish = r; });
+      return Promise.resolve(page([String(url).includes("paymentStatus=paid") ? order("o2", "Berta", { paymentStatus: "paid" }) : order("o1", "Ana")]));
+    });
+    render(<LedgerView locale="es" />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /bulk_select_one/ }));
+    fireEvent.change(screen.getByLabelText("bulk_status"), { target: { value: "delivered" } });
+    fireEvent.click(screen.getByRole("button", { name: "payment" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "payment_status.paid" }));
+    expect(await screen.findByRole("button", { name: "Berta" })).toBeInTheDocument();
+    await act(async () => finish(new Response("{}")));
+    expect(screen.getByRole("button", { name: "Berta" })).toBeInTheDocument();
+    expect(asked().at(-1)!.get("paymentStatus")).toBe("paid");
+  });
+
+  it("no bulk action is offered on orders that left the screen", async () => {
+    render(<LedgerView locale="es" />);
+    await screen.findByRole("button", { name: "Ana" });
+    let fail!: (e: Error) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((_, reject) => { fail = reject; }));
+    fireEvent.click(screen.getByRole("button", { name: "30d" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /bulk_select_one/ }));
+    await act(async () => fail(new TypeError("offline")));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "bulk_region" })).toBeNull();
   });
 });

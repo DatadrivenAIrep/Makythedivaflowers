@@ -169,4 +169,31 @@ describe("RunSheetView days and failures", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Entregas");
     await screen.findByTestId("deliveries-progress");
   });
+
+  it("an action that ends after changing days reloads the day on screen, not the one it left", async () => {
+    const patch = pending();
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) =>
+      init?.method === "PATCH" ? patch.promise : Promise.resolve(reply([deliveryOrder("x", `Día ${url.slice(-10)}`, "11576")]))));
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "En camino" }));
+    fireEvent.click(screen.getByRole("button", { name: "Día siguiente" }));
+    const next = (screen.getByLabelText("Fecha") as HTMLInputElement).value;
+    expect(await screen.findByText(`Día ${next}`)).toBeDefined();
+    await act(async () => patch.resolve(new Response("{}")));
+    expect(screen.getByText(`Día ${next}`)).toBeDefined();
+    expect(screen.queryByText("Cargando…")).toBeNull();
+  });
+
+  it("never says «no deliveries» next to «could not load»", async () => {
+    const f = vi.fn<() => Promise<Response>>(async () => reply([]));
+    vi.stubGlobal("fetch", f);
+    wrap();
+    await screen.findByText("Sin entregas para esta fecha.");
+    f.mockImplementation(() => Promise.reject(new TypeError("offline")));
+    fireEvent.click(screen.getByRole("button", { name: "Día siguiente" }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Día anterior" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByText("Sin entregas para esta fecha.")).toBeNull();
+  });
 });

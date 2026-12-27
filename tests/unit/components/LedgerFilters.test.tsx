@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import LedgerFilters, { activePeriod } from "@/components/admin/dashboard/LedgerFilters";
 
 vi.mock("next-intl", () => ({
@@ -70,4 +71,12 @@ it("«clear filters» shows with any filter on, and clears them all", () => {
   rerender(<LedgerFilters value={{ from: "2026-01-01T05:00:00.000Z" }} onChange={onChange} />);
   fireEvent.click(screen.getByRole("button", { name: "clear_filters" }));
   expect(onChange).toHaveBeenCalledWith({});
+});
+
+it("the server marks no period: its day may not be the shop's, and the browser would not fix it", () => {
+  const to = new Date(); to.setHours(23, 59, 59, 999);
+  const value = { from: new Date(Date.now() - 30 * 86_400_000).toISOString(), to: to.toISOString() };
+  expect(renderToString(<LedgerFilters value={value} onChange={() => {}} />)).not.toContain('aria-pressed="true"');
+  render(<LedgerFilters value={value} onChange={() => {}} />);
+  expect(screen.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
 });

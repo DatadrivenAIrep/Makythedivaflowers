@@ -91,6 +91,10 @@ export default function LedgerFilters({ value, onChange }: Props) {
   // Source and method labels live in admin_ledger; payment/fulfillment reuse admin_orders.
   const optLabel = (o: Option) => (o.labelKey.includes(".") ? to(o.labelKey) : t(o.labelKey));
 
+  // Which period it is depends on the day here, and the server may already be in tomorrow.
+  const [inBrowser, setInBrowser] = useState(false);
+  useEffect(() => { setInBrowser(true); }, []);
+
   function patch(p: Partial<LedgerFilterValue>) { onChange({ ...value, ...p }); }
 
   const anyOn = !!(value.q || value.from || value.to || MENUS.some((m) => value[m.key]));
@@ -103,7 +107,7 @@ export default function LedgerFilters({ value, onChange }: Props) {
           placeholder={t("search_placeholder")}
           onDebouncedChange={(q) => patch({ q: q || undefined })}
         />
-        <Choices<PeriodId> look="segmented" label={t("date")} value={activePeriod(value)}
+        <Choices<PeriodId> look="segmented" label={t("date")} value={inBrowser ? activePeriod(value) : null}
           options={[{ id: "today", label: t("date_today") }, { id: "7d", label: "7d" }, { id: "30d", label: "30d" }, { id: "90d", label: "90d" }]}
           onChange={(id) => patch({ from: daysAgoISO(PERIOD_DAYS[id]), to: todayEndISO() })} />
       </div>

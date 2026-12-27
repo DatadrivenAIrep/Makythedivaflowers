@@ -75,6 +75,11 @@ export default function RunSheetView({ locale }: { locale: string }) {
 
   useEffect(() => { setFailed(false); void fetchSheet(date); }, [date, fetchSheet]);
 
+  // An action can end after the day was changed: what gets reloaded is the day on screen by then.
+  const dateRef = useRef(date);
+  dateRef.current = date;
+  const reload = () => fetchSheet(dateRef.current);
+
   const shown = sheet?.date === date ? sheet : null;
   const orders = shown?.orders ?? [];
 
@@ -90,7 +95,7 @@ export default function RunSheetView({ locale }: { locale: string }) {
         body: JSON.stringify({ status }),
       });
     } catch { /* offline: the reload below says so */ }
-    await fetchSheet(date);
+    await reload();
   }
 
   const total = orders.length;
@@ -129,7 +134,7 @@ export default function RunSheetView({ locale }: { locale: string }) {
             </Notice>
           )}
           {!shown && !failed && <p role="status" className="text-[15px] text-mute-500">{t("loading")}</p>}
-          {shown && total === 0 && <Card><EmptyState>{t("no_deliveries")}</EmptyState></Card>}
+          {shown && !failed && total === 0 && <Card><EmptyState>{t("no_deliveries")}</EmptyState></Card>}
           {total > 0 && (
             <Card>
               <p data-testid="deliveries-progress" className="text-[15px] text-mute-600">
@@ -158,7 +163,7 @@ export default function RunSheetView({ locale }: { locale: string }) {
         <DeliverSheet
           order={delivering}
           onClose={() => setDelivering(null)}
-          onDelivered={() => { setDelivering(null); void fetchSheet(date); }}
+          onDelivered={() => { setDelivering(null); void reload(); }}
         />
       )}
 
@@ -166,7 +171,7 @@ export default function RunSheetView({ locale }: { locale: string }) {
         <OrderDetailDrawer
           orderId={drawerOrderId}
           onClose={() => setDrawerOrderId(null)}
-          onChanged={() => { void fetchSheet(date); }}
+          onChanged={() => { void reload(); }}
         />
       )}
     </DashboardShell>

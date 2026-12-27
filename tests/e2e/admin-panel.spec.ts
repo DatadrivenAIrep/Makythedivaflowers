@@ -383,3 +383,40 @@ test("on a phone, the delivery buttons take the whole card", async ({ page }) =>
     expect(own.width).toBeGreaterThan(row.width - 2);
   }
 });
+
+test("without a connection the panel stays, and says it could not load", async ({ page, context }) => {
+  await login(page, "/es/admin/dashboard");
+  await seedQueue(page);
+  const tries: [string, () => Promise<void>, string][] = [
+    ["dashboard/ledger", () => page.getByRole("button", { name: "30d" }).click(), "No se pudieron cargar las órdenes."],
+    ["dashboard/cierre", () => page.getByRole("button", { name: "Día anterior" }).click(), "No se pudo cargar el cierre."],
+    ["dashboard/run-sheet", () => page.getByRole("button", { name: "Día siguiente" }).click(), "No se pudieron cargar las entregas."],
+  ];
+  for (const [route, act, message] of tries) {
+    await page.goto(`/es/admin/${route}`);
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await act();
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await page.waitForTimeout(800); // time for a full-page jump, if there were one
+    await expect(page.locator("header").getByRole("navigation")).toBeVisible();
+    await context.setOffline(false);
+  }
+});
+
+test("filters and days stay in the address: reloading keeps them, the tab starts over", async ({ page }) => {
+  await login(page, "/es/admin/dashboard");
+  await seedQueue(page);
+  await page.goto("/es/admin/dashboard/ledger");
+  await page.getByRole("button", { name: "30d" }).click();
+  await page.getByRole("button", { name: "Pago", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Pagado" }).check();
+  await page.getByRole("checkbox", { name: "Pendiente" }).check();
+  await expect(page.getByRole("button", { name: "Pago: 2" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Pago: 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator("header").getByRole("link", { name: "Libro de órdenes" }).click();
+  await expect(page.getByRole("button", { name: "Pago", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "false");
+});

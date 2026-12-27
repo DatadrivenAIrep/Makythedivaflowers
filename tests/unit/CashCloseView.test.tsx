@@ -127,7 +127,9 @@ describe("CashCloseView", () => {
     render(<CashCloseView locale="es" />);
     expect((await screen.findByRole("alert")).textContent).toContain("load_error");
     fireEvent.click(screen.getByRole("button", { name: "prev_day" }));
-    expect(replace).toHaveBeenCalledWith("/es/admin/dashboard/cierre?day=2026-10-15");
+    // Written in the browser, not asked of the server: offline, that would leave the panel.
+    expect(replace).not.toHaveBeenCalled();
+    expect(window.location.pathname + window.location.search).toBe("/es/admin/dashboard/cierre?day=2026-10-15");
   });
 
   it("a made-up day in the address says it could not load instead of breaking", async () => {

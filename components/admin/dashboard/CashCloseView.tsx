@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import Card from "@/components/admin/ui/Card";
 import DayNav from "@/components/admin/ui/DayNav";
@@ -89,7 +89,6 @@ const optionalCents = (text: string) => (text.trim() === "" ? 0 : parseMoneyCent
 export default function CashCloseView({ locale }: { locale: string }) {
   const t = useTranslations("admin_cash_close");
   const activeLocale = useLocale();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const dayParam = searchParams.get("day");
 
@@ -119,8 +118,9 @@ export default function CashCloseView({ locale }: { locale: string }) {
   const goToDay = useCallback((day: string) => {
     setSavedAt(null);
     setSaveError(false);
-    router.replace(`/${locale}/admin/dashboard/cierre?day=${day}`);
-  }, [router, locale]);
+    // Not through the router: it would ask the server for the page, and offline that leaves the panel.
+    window.history.replaceState(null, "", `/${locale}/admin/dashboard/cierre?day=${day}`);
+  }, [locale]);
 
   // The URL changes before the response arrives: until the data is for the day
   // being asked for, show loading/error, never the previous day's form.
