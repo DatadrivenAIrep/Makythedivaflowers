@@ -2145,7 +2145,8 @@
     "copy_error": "No se pudo copiar el link.",
     "search_error": "No se pudo buscar. Revisa la conexión.",
     "reminder_n": "Recordatorio {n}",
-    "remove_reminder": "Quitar recordatorio {n}"
+    "remove_reminder": "Quitar recordatorio {n}",
+    "not_refreshed": "No se pudo actualizar la pantalla. Lo que ves puede ser anterior."
   },
   "admin_metrics": {
     "title": "Métricas",

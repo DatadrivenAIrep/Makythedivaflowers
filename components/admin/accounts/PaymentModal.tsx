@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Choices from "@/components/admin/ui/Choices";
 import Field from "@/components/admin/ui/Field";
-import Modal from "@/components/admin/ui/Modal";
+import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
 import Notice from "@/components/admin/ui/Notice";
 import { money, readAmount } from "@/components/admin/ui/money";
 
@@ -55,7 +55,7 @@ export default function PaymentModal({ accountId, onClose, onDone }: Props) {
         </AdminButton>
       </div>
     }>
-      <form id="account-payment" onSubmit={(e) => void submit(e)} className="space-y-4">
+      <form id="account-payment" onKeyDown={ignoreHeldEnter} onSubmit={(e) => void submit(e)} className="space-y-4">
         <Field ref={amountRef} label={t("pay_amount")} sign="$" inputMode="decimal" autoComplete="off" placeholder="0.00" value={text} readOnly={busy} onChange={(e) => setText(e.target.value)} />
         <Choices showLabel label={t("pay_method")} value={method} onChange={setMethod} options={METHODS.map((m) => ({ id: m.id, label: t(m.key) }))} />
         <Field label={t("pay_note")} value={note} onChange={(e) => setNote(e.target.value)} />

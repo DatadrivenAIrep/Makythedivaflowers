@@ -9,3 +9,8 @@ export default function Modal(props: FrameProps) {
     />
   );
 }
+
+/** For a form that must not be sent twice: a held Enter would send it again before its error can be read. */
+export function ignoreHeldEnter(e: React.KeyboardEvent) {
+  if (e.key === "Enter" && e.repeat) e.preventDefault();
+}

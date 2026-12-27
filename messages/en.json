@@ -2145,7 +2145,8 @@
     "copy_error": "The link could not be copied.",
     "search_error": "The search failed. Check the connection.",
     "reminder_n": "Reminder {n}",
-    "remove_reminder": "Remove reminder {n}"
+    "remove_reminder": "Remove reminder {n}",
+    "not_refreshed": "The screen could not be updated. What you see may be out of date."
   },
   "admin_metrics": {
     "title": "Metrics",

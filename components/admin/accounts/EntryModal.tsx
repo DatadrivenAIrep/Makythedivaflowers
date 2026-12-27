@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Choices from "@/components/admin/ui/Choices";
 import Field from "@/components/admin/ui/Field";
-import Modal from "@/components/admin/ui/Modal";
+import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
 import Notice from "@/components/admin/ui/Notice";
 import { readAmount } from "@/components/admin/ui/money";
 
@@ -49,7 +49,7 @@ export default function EntryModal({ accountId, onClose, onDone }: Props) {
         <AdminButton type="submit" form="account-entry" variant="primary" disabled={busy || !valid}>{t("save")}</AdminButton>
       </div>
     }>
-      <form id="account-entry" onSubmit={(e) => void submit(e)} className="space-y-4">
+      <form id="account-entry" onKeyDown={ignoreHeldEnter} onSubmit={(e) => void submit(e)} className="space-y-4">
         <div>
           <Choices label={t("credit_or_adjustment")} value={kind} onChange={setKind}
             options={(["credit", "adjustment"] as const).map((k) => ({ id: k, label: t(`entry_${k}`) }))} />

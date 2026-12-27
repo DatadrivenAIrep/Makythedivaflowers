@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Field, { Select } from "@/components/admin/ui/Field";
-import Modal from "@/components/admin/ui/Modal";
+import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
 import Notice from "@/components/admin/ui/Notice";
 import TaxExemptFields from "@/components/admin/TaxExemptFields";
 import { localYmd } from "@/lib/format-datetime";
@@ -29,6 +29,8 @@ export default function NewAccountModal({ locale, onClose }: Props) {
   const inFlight = useRef(false);
   const valid = name.trim().length > 0 && !(taxExemption.exempt && !taxExemption.cert?.trim());
 
+  const release = () => { inFlight.current = false; setBusy(false); };
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (inFlight.current || !valid) return;
@@ -41,14 +43,13 @@ export default function NewAccountModal({ locale, onClose }: Props) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name, billingName: billingName || undefined, billingPhone: billingPhone || undefined, billingEmail, locale: lang, taxExemption }),
       });
-      if (!res.ok) { setError(t("error_generic")); return; }
+      if (!res.ok) { setError(t("error_generic")); release(); return; }
       const { account } = (await res.json()) as { account: { id: string } };
+      // Not released: until the new page is in, Enter would create the account again.
       router.push(`/${locale}/admin/accounts/${account.id}`);
     } catch {
       setError(t("create_no_answer"));
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
+      release();
     }
   }
 
@@ -59,7 +60,7 @@ export default function NewAccountModal({ locale, onClose }: Props) {
         <AdminButton type="submit" form="new-account" variant="primary" disabled={busy || !valid}>{t("create")}</AdminButton>
       </div>
     }>
-      <form id="new-account" onSubmit={(e) => void submit(e)} className="space-y-4">
+      <form id="new-account" onKeyDown={ignoreHeldEnter} onSubmit={(e) => void submit(e)} className="space-y-4">
         <Field ref={nameRef} label={t("form_name")} value={name} onChange={(e) => setName(e.target.value)} />
         <Field label={t("form_billing_name")} value={billingName} onChange={(e) => setBillingName(e.target.value)} />
         <Field label={t("form_billing_phone")} inputMode="tel" value={billingPhone} onChange={(e) => setBillingPhone(e.target.value)} />

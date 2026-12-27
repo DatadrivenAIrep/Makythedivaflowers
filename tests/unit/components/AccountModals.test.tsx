@@ -71,6 +71,12 @@ describe("PaymentModal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("Enter held down doesn't try again before the warning can be read", () => {
+    open();
+    expect(fireEvent.keyDown(amount(), { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(amount(), { key: "Enter" })).toBe(true);
+  });
+
   it("without an answer, warns before paying twice", async () => {
     reply = async () => { throw new Error("offline"); };
     open();
@@ -99,4 +105,16 @@ it("without a connection, creating an account says so and keeps what was typed",
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.getByLabelText("Nombre comercial")).toHaveValue("Hotel Willis");
   expect(push).not.toHaveBeenCalled();
+});
+
+it("Enter again while the new account opens doesn't create another", async () => {
+  reply = async () => new Response(JSON.stringify({ account: { id: "ha_9" } }));
+  wrap(<NewAccountModal locale="es" onClose={onClose} />);
+  const name = screen.getByLabelText("Nombre comercial") as HTMLInputElement;
+  await userEvent.type(name, "Hotel Willis");
+  fireEvent.submit(name.form!);
+  await vi.waitFor(() => expect(push).toHaveBeenCalledOnce());
+  await new Promise((r) => setTimeout(r, 20));
+  fireEvent.submit(name.form!);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });

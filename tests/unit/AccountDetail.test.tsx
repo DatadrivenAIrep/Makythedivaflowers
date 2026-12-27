@@ -102,6 +102,32 @@ describe("AccountDetail", () => {
       expect(w).toEqual([{ method: "PATCH", url: "/api/admin/accounts/sends/q1", body: { sendNow: true } }]);
     });
 
+    it("says how it went where the notice was, not under the last statement", async () => {
+      mockFetch();
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await issue();
+      fireEvent.click(screen.getByRole("button", { name: "Enviar ahora" }));
+      const said = await screen.findByText("Enviado.");
+      expect(screen.getByRole("region", { name: "Estados de cuenta" })).not.toContainElement(said);
+    });
+
+    it("an old reading that arrives late doesn't make it send a second copy", async () => {
+      mockFetch();
+      const answer = vi.mocked(fetch).getMockImplementation()!;
+      let late = (_: Response) => {};
+      vi.mocked(fetch).mockImplementationOnce(() => new Promise((r) => { late = r; }));
+      wrap(<AccountDetail locale="es" initial={data} />);
+      fireEvent.click(screen.getByRole("button", { name: "Registrar pago" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" })); // reads again, slowly
+      vi.mocked(fetch).mockImplementation(answer);
+      await issue();
+      late(new Response(JSON.stringify(data))); // from before the statement was issued
+      await new Promise((r) => setTimeout(r, 20));
+      fireEvent.click(screen.getByRole("button", { name: "Enviar ahora" }));
+      await screen.findByText("Enviado.");
+      expect(writes().filter((c) => !c.url.endsWith("/statements"))).toEqual([{ method: "PATCH", url: "/api/admin/accounts/sends/q1", body: { sendNow: true } }]);
+    });
+
     it("sends manually on a different channel, then skips the queued row", async () => {
       mockFetch();
       wrap(<AccountDetail locale="es" initial={data} />);
@@ -208,6 +234,23 @@ describe("AccountDetail", () => {
       await userEvent.click(screen.getByRole("button", { name: "Registrar $50.00" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("Se guardó, pero la pantalla no se pudo actualizar");
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("leaving the payment window without a connection never says something was saved", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await userEvent.click(screen.getByRole("button", { name: "Registrar pago" }));
+      await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Lo que ves puede ser anterior");
+      expect(screen.queryByText(/Se guardó/)).toBeNull();
+    });
+
+    it("a result comes before the list, where a long one can't push it out of sight", async () => {
+      server();
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await userEvent.click(queue().getByRole("button", { name: "Enviar ya" }));
+      const said = await queue().findByRole("status");
+      expect(said.compareDocumentPosition(queue().getAllByRole("list")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it("a link that could not be copied says so", async () => {

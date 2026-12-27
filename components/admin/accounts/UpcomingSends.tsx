@@ -23,6 +23,7 @@ export default function UpcomingSends({ locale, rows, busy, outcome, onAction }:
   return (
     <Card>
       <SectionTitle title={t("upcoming_title")} />
+      <Result outcome={outcome} />
       {rows.length === 0 ? <div className="mt-2"><EmptyState>{t("upcoming_empty")}</EmptyState></div> : (
         <ul className="divide-y divide-admin-line text-[15px]">
           {rows.map((r) => (
@@ -41,7 +42,6 @@ export default function UpcomingSends({ locale, rows, busy, outcome, onAction }:
           ))}
         </ul>
       )}
-      <Result outcome={outcome} />
     </Card>
   );
 }

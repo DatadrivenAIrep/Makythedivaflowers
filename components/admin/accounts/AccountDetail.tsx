@@ -24,15 +24,16 @@ import EntryModal from "./EntryModal";
 
 type Props = { locale: string; initial: AccountDetailData };
 /** Which block was pressed: what came of it shows there. */
-type Place = "header" | "plan" | "statements" | "queue";
+type Place = "header" | "issued" | "plan" | "statements" | "queue";
 
 function Section({ title, action, outcome, children }: { title: string; action?: React.ReactNode; outcome?: Outcome | null; children: React.ReactNode }) {
   return (
     <section aria-label={title}>
       <Card>
         <SectionTitle title={title}>{action}</SectionTitle>
-        <div className="mt-2">{children}</div>
+        {/* Above the list: under a long one, nobody would see it. */}
         <Result outcome={outcome} />
+        <div className="mt-2">{children}</div>
       </Card>
     </section>
   );
@@ -43,8 +44,10 @@ export default function AccountDetail({ locale, initial }: Props) {
   const [data, setData] = useState<AccountDetailData>(initial);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<(Outcome & { at: Place }) | null>(null);
-  /** Something was written but the account could not be read again: what is on screen is old. */
-  const [stale, setStale] = useState(false);
+  /** The account could not be read again: what is on screen is old. `saved` only when something was surely written. */
+  const [stale, setStale] = useState<"saved" | "old" | null>(null);
+  // Only the newest reading counts: an older one would hide a queued send, and it would go out twice.
+  const readId = useRef(0);
   const [payOpen, setPayOpen] = useState(false);
   const [entryOpen, setEntryOpen] = useState(false);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
@@ -57,18 +60,18 @@ export default function AccountDetail({ locale, initial }: Props) {
   const today = shopDateStr(new Date());
   const overdue = data.statements.some((s) => s.status === "open" && s.dueCents > 0 && s.dueDate < today);
 
-  async function refresh(): Promise<AccountDetailData | null> {
+  async function refresh(after: "saved" | "old"): Promise<void> {
+    const id = ++readId.current;
     try {
       const res = await fetch(`/api/admin/accounts/${account.id}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
       const fresh = (await res.json()) as AccountDetailData;
+      if (id !== readId.current) return;
       dataRef.current = fresh;
       setData(fresh);
-      setStale(false);
-      return fresh;
+      setStale(null);
     } catch {
-      setStale(true);
-      return null;
+      if (id === readId.current) setStale((was) => (was === "saved" ? was : after));
     }
   }
 
@@ -90,7 +93,7 @@ export default function AccountDetail({ locale, initial }: Props) {
       const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) { if (!quiet) setFlash({ at, ok: false, text: errorText(json as { error?: string }) }); return null; }
       // The write already happened: a failed re-read must not look like a failed write (the user could resend).
-      await refresh();
+      await refresh("saved");
       return json;
     } catch {
       if (!quiet) setFlash({ at, ok: false, text: t("error_generic") });
@@ -190,7 +193,7 @@ export default function AccountDetail({ locale, initial }: Props) {
         <AccountHeader account={account} balanceCents={data.balanceCents} overdue={overdue} busy={busy} outcome={outcome("header")}
           onPay={() => setPayOpen(true)} onEntry={() => setEntryOpen(true)} onIssue={() => void issueNow()} onStatus={(s) => void setStatus(s)} />
 
-        {stale && <Notice action={<AdminButton onClick={() => void refresh()}>{t("retry")}</AdminButton>}>{t("saved_not_refreshed")}</Notice>}
+        {stale && <Notice action={<AdminButton onClick={() => void refresh("old")}>{t("retry")}</AdminButton>}>{t(stale === "saved" ? "saved_not_refreshed" : "not_refreshed")}</Notice>}
 
         {issued && (
           <Card>
@@ -199,11 +202,13 @@ export default function AccountDetail({ locale, initial }: Props) {
               <select aria-label={t("send_channel_pick")} value={issued.channel} onChange={(e) => setIssued({ ...issued, channel: e.target.value as SendChannel })} className={`${FIELD} max-w-44`}>
                 {(["sms", "email", "both"] as SendChannel[]).map((c) => <option key={c} value={c}>{t(`channel_${c}`)}</option>)}
               </select>
-              <AdminButton variant="primary" disabled={busy} onClick={async () => { const { id, channel } = issued; setIssued(null); await sendStatement(id, channel, "statements"); }}>{t("send_now_long")}</AdminButton>
+              <AdminButton variant="primary" disabled={busy} onClick={async () => { const { id, channel } = issued; setIssued(null); await sendStatement(id, channel, "issued"); }}>{t("send_now_long")}</AdminButton>
               <AdminButton disabled={busy} onClick={() => setIssued(null)}>{t("issued_later")}</AdminButton>
             </div>
           </Card>
         )}
+
+        {!issued && outcome("issued") && <Card><Result outcome={outcome("issued")} className="" /></Card>}
 
         <Section title={t("section_plan")} outcome={outcome("plan")}
           action={!editingPlan && <AdminButton icon={PencilSimple} disabled={busy} onClick={() => { setFlash(null); setEditingPlan(true); }}>{t("plan_edit")}</AdminButton>}>
@@ -218,14 +223,14 @@ export default function AccountDetail({ locale, initial }: Props) {
         <Section title={t("section_queue")} outcome={outcome("queue")}><SendsQueue locale={locale} sends={data.sends} statements={statementRefs} busy={busy} onAction={sendAction} /></Section>
         <Section title={t("section_ledger")}><LedgerTable locale={locale} entries={data.entries} onOpenOrder={setOpenOrderId} /></Section>
         <Section title={t("section_contacts")}>
-          <ContactsList locale={locale} accountId={account.id} contacts={data.contacts} busy={busy} onChanged={() => void refresh()} />
+          <ContactsList locale={locale} accountId={account.id} contacts={data.contacts} busy={busy} onChanged={() => void refresh("saved")} />
         </Section>
       </div>
 
       {/* Closing them reads the account again: one whose answer never came may have been recorded. */}
-      {payOpen && <PaymentModal accountId={account.id} onClose={() => { setPayOpen(false); void refresh(); }} onDone={() => { setPayOpen(false); void refresh(); }} />}
-      {entryOpen && <EntryModal accountId={account.id} onClose={() => { setEntryOpen(false); void refresh(); }} onDone={() => { setEntryOpen(false); void refresh(); }} />}
-      {openOrderId && <OrderDetailDrawer orderId={openOrderId} onClose={() => setOpenOrderId(null)} onChanged={refresh} />}
+      {payOpen && <PaymentModal accountId={account.id} onClose={() => { setPayOpen(false); void refresh("old"); }} onDone={() => { setPayOpen(false); void refresh("saved"); }} />}
+      {entryOpen && <EntryModal accountId={account.id} onClose={() => { setEntryOpen(false); void refresh("old"); }} onDone={() => { setEntryOpen(false); void refresh("saved"); }} />}
+      {openOrderId && <OrderDetailDrawer orderId={openOrderId} onClose={() => setOpenOrderId(null)} onChanged={() => void refresh("old")} />}
     </div>
   );
 }
