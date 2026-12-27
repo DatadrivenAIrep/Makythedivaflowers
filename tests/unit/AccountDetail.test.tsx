@@ -71,7 +71,7 @@ describe("AccountDetail", () => {
     const calls: Array<{ method: string; url: string; body: unknown }> = [];
 
     const noQueue: AccountDetailData = { ...afterIssue, sends: data.sends };
-    function mockFetch(patchResponse: unknown = { send: { ...queuedRow, status: "sent" } }, opts: { after?: AccountDetailData; patchFails?: boolean } = {}) {
+    function mockFetch(patchResponse: unknown = { send: { ...queuedRow, status: "sent" } }, opts: { after?: AccountDetailData; patchFails?: boolean; manual?: unknown } = {}) {
       const after = opts.after ?? afterIssue;
       calls.length = 0;
       vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -80,7 +80,7 @@ describe("AccountDetail", () => {
         const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json });
         if (method === "GET") return ok(after);
         if (url.endsWith("/statements") && method === "POST") return ok({ statement: { id: "hst_2", number: "ST-1002" } });
-        if (url.endsWith("/send") && method === "POST") return ok({ send: { status: "sent" } });
+        if (url.endsWith("/send") && method === "POST") return ok({ send: opts.manual ?? { status: "sent" } });
         if (opts.patchFails) return { ok: false, status: 500, json: async () => ({ error: "boom" }) };
         return ok(patchResponse);
       }));
@@ -164,6 +164,29 @@ describe("AccountDetail", () => {
       expect(screen.queryByText("Enviado.")).toBeNull();
     });
 
+    async function sendBySms() {
+      await issue();
+      const prompt = screen.getByText(/emitido y agregado a la cola de envíos/).parentElement as HTMLElement;
+      fireEvent.change(prompt.querySelector("select") as HTMLSelectElement, { target: { value: "sms" } });
+      fireEvent.click(screen.getByRole("button", { name: "Enviar ahora" }));
+      return screen.findByRole("alert");
+    }
+    const skips = () => writes().filter((c) => (c.body as { skip?: boolean } | undefined)?.skip);
+
+    it("a manual send that did not go out leaves the queued copy alone", async () => {
+      mockFetch(undefined, { manual: { status: "skipped", error: "opt-out SMS" } });
+      wrap(<AccountDetail locale="es" initial={data} />);
+      expect(await sendBySms()).toHaveTextContent("No se envió: opt-out SMS");
+      expect(skips()).toHaveLength(0);
+    });
+
+    it("a manual send that went out by one channel removes the queued copy, and says which one didn't", async () => {
+      mockFetch(undefined, { manual: { status: "sent", smsSid: "SM1", error: "email: x" } });
+      wrap(<AccountDetail locale="es" initial={data} />);
+      expect(await sendBySms()).toHaveTextContent("Salió por SMS, pero no por email");
+      expect(skips()).toHaveLength(1);
+    });
+
     it("treats a 200 whose send failed as a failure", async () => {
       mockFetch({ send: { ...queuedRow, status: "failed", error: "Twilio 21211" } });
       wrap(<AccountDetail locale="es" initial={data} />);
@@ -224,6 +247,22 @@ describe("AccountDetail", () => {
       wrap(<AccountDetail locale="es" initial={data} />);
       await userEvent.click(queue().getByRole("button", { name: "Enviar ya" }));
       expect(await queue().findByRole("status")).toHaveTextContent("Enviado.");
+    });
+
+    it("a queued send with no way to reach them never says it was sent", async () => {
+      server();
+      vi.mocked(fetch).mockImplementationOnce(async () => new Response(JSON.stringify({ send: { status: "skipped", error: "sin teléfono" } })));
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await userEvent.click(queue().getByRole("button", { name: "Enviar ya" }));
+      expect(await queue().findByRole("alert")).toHaveTextContent("No se envió: sin teléfono");
+    });
+
+    it("a send without an answer says to check before repeating", async () => {
+      server();
+      vi.mocked(fetch).mockImplementationOnce(async () => { throw new Error("offline"); });
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await userEvent.click(statements().getByRole("button", { name: "Enviar ST-1001" }));
+      expect(await statements().findByRole("alert")).toHaveTextContent("Revisa la cola de envíos antes de repetir");
     });
 
     it("a payment recorded while the reload fails is not lost: says to reload", async () => {

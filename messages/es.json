@@ -2146,7 +2146,11 @@
     "search_error": "No se pudo buscar. Revisa la conexión.",
     "reminder_n": "Recordatorio {n}",
     "remove_reminder": "Quitar recordatorio {n}",
-    "not_refreshed": "No se pudo actualizar la pantalla. Lo que ves puede ser anterior."
+    "not_refreshed": "No se pudo actualizar la pantalla. Lo que ves puede ser anterior.",
+    "sent_only_sms": "Salió por SMS, pero no por email: {reason}",
+    "sent_only_email": "Salió por email, pero no por SMS: {reason}",
+    "send_skipped_reason": "No se envió: {reason}. Corrige los datos en Convenio y envíalo desde Estados de cuenta.",
+    "send_unknown": "No se pudo confirmar el envío. Revisa la cola de envíos antes de repetir."
   },
   "admin_metrics": {
     "title": "Métricas",

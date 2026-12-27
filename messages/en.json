@@ -2146,7 +2146,11 @@
     "search_error": "The search failed. Check the connection.",
     "reminder_n": "Reminder {n}",
     "remove_reminder": "Remove reminder {n}",
-    "not_refreshed": "The screen could not be updated. What you see may be out of date."
+    "not_refreshed": "The screen could not be updated. What you see may be out of date.",
+    "sent_only_sms": "It went out by text, but not by email: {reason}",
+    "sent_only_email": "It went out by email, but not by text: {reason}",
+    "send_skipped_reason": "It was not sent: {reason}. Fix the details under Terms and send it from Statements.",
+    "send_unknown": "The send could not be confirmed. Check the send queue before trying again."
   },
   "admin_metrics": {
     "title": "Metrics",

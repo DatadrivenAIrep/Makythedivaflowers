@@ -7,12 +7,13 @@ import { shopDateStr } from "@/lib/tv-slots";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import OrderDetailDrawer from "@/components/admin/dashboard/OrderDetailDrawer";
 import type { AccountDetailData } from "@/lib/house-account-detail";
-import type { AccountStatus, SendChannel } from "@/types/house-account";
+import type { AccountStatus, ScheduledSend, SendChannel } from "@/types/house-account";
 import Card from "@/components/admin/ui/Card";
 import { FIELD } from "@/components/admin/ui/Field";
 import Notice from "@/components/admin/ui/Notice";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import AccountHeader from "./AccountHeader";
+import { sendOutcome } from "./send-outcome";
 import Result, { type Outcome } from "./Result";
 import PlanEditor, { type PlanPatch } from "./PlanEditor";
 import StatementsTable from "./StatementsTable";
@@ -85,8 +86,8 @@ export default function AccountDetail({ locale, initial }: Props) {
     }
   }
 
-  /** `quiet` skips the error flash so the caller can show a more specific message. */
-  async function call(at: Place, method: string, url: string, body?: unknown, quiet = false): Promise<Record<string, unknown> | null> {
+  /** `quiet` skips the error flash so the caller can show a more specific message. `sending`: with no answer, it may have gone out. */
+  async function call(at: Place, method: string, url: string, body?: unknown, { quiet = false, sending = false } = {}): Promise<Record<string, unknown> | null> {
     setBusy(true); setFlash(null);
     try {
       const res = await fetch(url, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -96,7 +97,8 @@ export default function AccountDetail({ locale, initial }: Props) {
       await refresh("saved");
       return json;
     } catch {
-      if (!quiet) setFlash({ at, ok: false, text: t("error_generic") });
+      if (!quiet) setFlash({ at, ok: false, text: t(sending ? "send_unknown" : "error_generic") });
+      if (sending) await refresh("old");
       return null;
     } finally { setBusy(false); }
   }
@@ -121,19 +123,13 @@ export default function AccountDetail({ locale, initial }: Props) {
       setFlash({ at: "header", ok: true, text: t(issuedToday ? "already_issued_today" : "nothing_to_issue") });
     }
   }
-  /** The queue answers 200 even when delivery failed; the reason is in send.error. */
-  function sendFailure(json: Record<string, unknown>): string | null {
-    const send = json.send as { status?: string; error?: string } | undefined;
-    return send?.status === "failed" ? t("send_failed", { reason: send.error ?? "" }) : null;
-  }
   /** Dispatches an already-queued row now; true only when it actually went out. */
   async function dispatchQueuedNow(id: string, at: Place): Promise<boolean> {
-    const r = await call(at, "PATCH", `/api/admin/accounts/sends/${id}`, { sendNow: true });
+    const r = await call(at, "PATCH", `/api/admin/accounts/sends/${id}`, { sendNow: true }, { sending: true });
     if (!r) return false;
-    const failure = sendFailure(r);
-    if (failure) { setFlash({ at, ok: false, text: failure }); return false; }
-    setFlash({ at, ok: true, text: t("sent_ok") });
-    return true;
+    const { wentOut, ...outcome } = sendOutcome(t, r.send as ScheduledSend | undefined);
+    setFlash({ at, ...outcome });
+    return wentOut;
   }
   /** Guarded entry point for the queue's "Enviar ya": a same-tick double click would otherwise 409 over the success flash. */
   async function dispatchQueued(id: string): Promise<boolean> {
@@ -148,14 +144,15 @@ export default function AccountDetail({ locale, initial }: Props) {
       // Issuing already queued this statement; reuse that row instead of sending a second copy.
       const queued = dataRef.current.sends.find((x) => x.statementId === sid && x.kind === "statement" && x.status === "scheduled");
       if (queued && queued.channel === channel) { await dispatchQueuedNow(queued.id, at); return; }
-      const r = await call(at, "POST", `/api/admin/accounts/statements/${sid}/send`, { channel });
+      const r = await call(at, "POST", `/api/admin/accounts/statements/${sid}/send`, { channel }, { sending: true });
       if (!r) return;
-      if (queued && (await call(at, "PATCH", `/api/admin/accounts/sends/${queued.id}`, { skip: true }, true)) === null) {
+      const { wentOut, ...outcome } = sendOutcome(t, r.send as ScheduledSend | undefined);
+      if (wentOut && queued && (await call(at, "PATCH", `/api/admin/accounts/sends/${queued.id}`, { skip: true }, { quiet: true })) === null) {
         // The statement went out but its queued copy is still scheduled and would go out again.
         setFlash({ at, ok: false, text: t("sent_but_still_queued") });
         return;
       }
-      setFlash({ at, ok: true, text: t("sent_ok") });
+      setFlash({ at, ...outcome });
     } finally { sendInFlight.current = false; }
   }
   async function voidStatement(sid: string) {

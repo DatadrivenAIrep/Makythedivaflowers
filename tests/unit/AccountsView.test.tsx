@@ -64,6 +64,22 @@ describe("AccountsView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Enviar ya" }));
       await waitFor(() => expect(screen.getByText("Enviado.")).toBeDefined());
     });
+    it("without a phone or email on file never says it was sent", async () => {
+      stubFetch({ id: "hsd_1", status: "skipped", error: "sin teléfono" });
+      wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Enviar ya" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("No se envió: sin teléfono");
+      expect(screen.queryByText("Enviado.")).toBeNull();
+    });
+    it("without an answer, says to check before repeating", async () => {
+      vi.stubGlobal("fetch", vi.fn(async (_: string, init?: RequestInit) => {
+        if (init?.method === "PATCH") throw new Error("offline");
+        return new Response(JSON.stringify({ accounts: [account], upcoming: [upcoming] }));
+      }));
+      wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Enviar ya" }));
+      expect(await screen.findByText(/Revisa la cola de envíos antes de repetir/)).toBeInTheDocument();
+    });
     it("two quick presses send once", async () => {
       stubFetch({ id: "hsd_1", status: "sent" });
       wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);

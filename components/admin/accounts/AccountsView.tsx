@@ -17,6 +17,8 @@ import StatusTag from "@/components/admin/ui/StatusTag";
 import { money } from "@/components/admin/ui/money";
 import AccountStatusBadge from "./AccountStatusBadge";
 import type { Outcome } from "./Result";
+import { sendOutcome } from "./send-outcome";
+import type { ScheduledSend } from "@/types/house-account";
 import UpcomingSends from "./UpcomingSends";
 import NewAccountModal from "./NewAccountModal";
 
@@ -77,15 +79,13 @@ export default function AccountsView({ locale, initialAccounts, initialUpcoming 
       } else if (action === "skip") {
         setOutcome({ ok: true, text: t("send_status_skipped") });
       } else {
-        // The queue answers 200 even when delivery failed; the reason is in send.error.
-        const json = (await res.json().catch(() => ({}))) as { send?: { status?: string; error?: string } };
-        setOutcome(json.send?.status === "failed"
-          ? { ok: false, text: t("send_failed", { reason: json.send.error ?? "" }) }
-          : { ok: true, text: t("sent_ok") });
+        const json = (await res.json().catch(() => ({}))) as { send?: ScheduledSend };
+        setOutcome(sendOutcome(t, json.send));
       }
       await refresh();
     } catch {
-      setOutcome({ ok: false, text: t("error_generic") });
+      setOutcome({ ok: false, text: t(action === "sendNow" ? "send_unknown" : "error_generic") });
+      if (action === "sendNow") await refresh();
     } finally {
       inFlight.current = false;
       setBusy(false);
