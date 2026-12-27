@@ -114,7 +114,7 @@ export default function PendingCard({ order, reason, onOpen, onAction }: Props) 
           </div>
           <h3 className="mt-1 text-lg font-bold leading-snug text-ink">
             {/* No handler of its own: the press bubbles up to the card, which opens the order. */}
-            <button type="button" className="min-h-11 -my-2 text-left [overflow-wrap:anywhere] hover:underline">{order.fulfillment.recipient.name}</button>
+            <button type="button" className="-my-2.5 block min-h-11 py-2.5 text-left [overflow-wrap:anywhere] hover:underline">{order.fulfillment.recipient.name}</button>
           </h3>
           <p className="text-[15px] text-mute-600 [overflow-wrap:anywhere]">
             {itemName}{itemVariant && ` · ${itemVariant}`}

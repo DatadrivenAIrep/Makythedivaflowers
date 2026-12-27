@@ -95,7 +95,7 @@ function RunSheetRow({ o, lang, onOpen, onAdvance, hasPhoto }: RowProps) {
             <div className="flex flex-wrap items-baseline gap-x-2">
               <h3 className={`min-w-0 text-lg font-bold leading-snug ${ink}`}>
                 {/* No handler of its own: the press bubbles up to the card, which opens the order. */}
-                <button type="button" className="-my-2 min-h-11 text-left [overflow-wrap:anywhere] hover:underline">{f.recipient.name}</button>
+                <button type="button" className="-my-2.5 block min-h-11 py-2.5 text-left [overflow-wrap:anywhere] hover:underline">{f.recipient.name}</button>
               </h3>
               <span className="text-[13px] text-mute-500">#{o.id.slice(-6)}</span>
             </div>

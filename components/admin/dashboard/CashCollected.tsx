@@ -55,8 +55,10 @@ export default function CashCollected({ payments, summary, reviewed, onToggleRev
                 <button type="button" aria-expanded={isOpen} aria-controls={isOpen ? `${id}-${m}` : undefined} onClick={() => toggle(m)}
                   className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
                   <CaretDown size={14} weight="bold" aria-hidden className={`shrink-0 text-mute-500 transition-transform ${isOpen ? "" : "-rotate-90"}`} />
-                  <span className="text-[15px] font-bold text-ink">{t(`method.${m}`)}</span>{" "}
-                  <span className="text-[13px] text-mute-500">{t("payments_count", { count: rows.length })}</span>
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <span className="text-[15px] font-bold text-ink">{t(`method.${m}`)}</span>{" "}
+                    <span className="whitespace-nowrap text-[13px] text-mute-500">{t("payments_count", { count: rows.length })}</span>
+                  </span>
                 </button>
                 {m !== "cash" && (
                   <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[13px] text-mute-600">

@@ -182,7 +182,7 @@ test("on a sideways phone, the materials bar doesn't cover «Más»", async ({ p
 const LONG_NAME = "Alejandra Guadalupe Montenegro de la Torre y Villavicencio H";
 const LONG_TITLE = "Centro monumental de rosas, peonías y hortensias para salones";
 
-/** Three deliveries for today: one unpaid with its photo, one made to measure without a phone, one paid. */
+/** Four deliveries for today: one unpaid with its photo, one made to measure without a phone, one paid, one on an account. */
 let queueSeeded: Promise<void> | undefined;
 function seedQueue(page: Page) {
   queueSeeded ??= (async () => {
@@ -196,6 +196,10 @@ function seedQueue(page: Page) {
     await seedOrder(page, { fulfillment: delivery("Carolina Méndez"), lines: photo });
     await seedOrder(page, { fulfillment: delivery("Daniela Ortiz"), lines: photo, payment: { status: "paid", method: "zelle" } });
     await seedOrder(page, { fulfillment: delivery(LONG_NAME), lines: [{ kind: "custom", title: LONG_TITLE, priceCents: 119315, qty: 1 }] });
+    const { account } = await (await page.request.post("/api/admin/accounts", {
+      data: { type: "hotel", name: `Hotel ${Date.now().toString(36)}`, billingPhone: "5165550100" },
+    })).json();
+    await seedOrder(page, { fulfillment: delivery("Recepción del hotel"), lines: photo, payment: { status: "account", accountId: account.id } });
     const { items } = await (await page.request.get(`/api/admin/orders/queue?date=${today}`)).json();
     const long = items.find((i: { order: { fulfillment: { recipient: { name: string } } } }) => i.order.fulfillment.recipient.name === LONG_NAME);
     const res = await page.request.patch(`/api/admin/orders/${long.orderId}`, { data: { recipient: { name: LONG_NAME, phone: "" } } });
@@ -207,7 +211,7 @@ function seedQueue(page: Page) {
 /** Buttons a finger could miss, inside `scope`. */
 async function expectTouchSize(page: Page, scope: string) {
   const small = await page.evaluate((sel) =>
-    [...document.querySelectorAll<HTMLElement>(`${sel} button, ${sel} a[data-variant]`)]
+    [...document.querySelectorAll<HTMLElement>(["button", "a[data-variant]", "select", "label:has(input[type=checkbox])"].map((x) => `${sel} ${x}`).join())]
       .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent, h: el.getBoundingClientRect().height }))
       .filter((b) => b.h > 0 && b.h < 43.5), scope);
   expect(small, `small buttons in ${scope}`).toEqual([]);
@@ -280,3 +284,102 @@ for (const [width, height] of [[844, 390], [1180, 820], [1366, 650]]) {
     expect(room).toBeGreaterThanOrEqual(140);
   });
 }
+
+// ─── Deliveries, daily close and order book ──────────────────────────────────
+
+for (const locale of ["es", "en"]) {
+  for (const width of [390, 820, 1280]) {
+    test(`${locale} at ${width}px: deliveries, daily close and order book read well and fit`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/dashboard`);
+      await seedQueue(page);
+      const ready: Record<string, () => ReturnType<Page["locator"]>> = {
+        "dashboard/run-sheet": () => page.getByTestId("deliveries-progress"),
+        "dashboard/cierre": () => page.getByTestId("difference-row"),
+        "dashboard/ledger": () => page.getByRole("button", { name: LONG_NAME, exact: true }).first(),
+      };
+      for (const [route, shown] of Object.entries(ready)) {
+        await page.goto(`/${locale}/admin/${route}`);
+        await expect(shown()).toBeVisible();
+        if (route === "dashboard/ledger") await page.locator("main li input[type=checkbox]").first().check();
+        await expectNoSideScroll(page);
+        await expectNoCutControls(page);
+        await expectTouchSize(page, "main");
+        const { violations } = await new AxeBuilder({ page }).include("main").analyze();
+        expect(violations, route).toEqual([]);
+      }
+    });
+  }
+}
+
+for (const width of [390, 820, 1280]) {
+  test(`at ${width}px each filter of the order book opens inside the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, "/es/admin/dashboard");
+    // The longest names, so the last buttons sit as far right as they can.
+    await page.goto("/es/admin/dashboard/ledger?paymentStatus=refunded&fulfillmentStatus=out-for-delivery&source=whatsapp&fulfillmentMethod=delivery");
+    for (const name of ["Pago", "Cumplimiento", "Fuente", "Entrega"]) {
+      await page.locator("main").getByRole("button", { name: new RegExp(`^${name}: `) }).click();
+      const list = page.getByRole("group", { name, exact: true });
+      await expect(list).toBeInViewport({ ratio: 1 });
+      await expectNoSideScroll(page);
+      await page.keyboard.press("Escape");
+      await expect(list).toHaveCount(0);
+    }
+  });
+}
+
+for (const [width, height] of [[390, 844], [844, 390]]) {
+  test(`at ${width}×${height} the black bar covers nothing at the end of the order book`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await login(page, "/es/admin/dashboard");
+    await seedQueue(page);
+    const { approxTotal } = await (await page.request.get("/api/admin/orders?hideInactive=1&limit=1")).json();
+    for (let i = approxTotal; i <= 51; i++) await seedOrder(page);
+    await page.goto("/es/admin/dashboard/ledger");
+    const box = page.locator("main li input[type=checkbox]").first();
+    await box.check();
+    const bar = page.getByRole("region", { name: "Acciones con las órdenes seleccionadas" });
+    await expect(bar).toBeInViewport({ ratio: 1 }); // in sight without scrolling
+    expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(130);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.locator("main li").last().click({ trial: true, position: { x: 200, y: 20 }, timeout: 5_000 });
+    await page.getByRole("button", { name: "Cargar 50 más" }).click({ trial: true, timeout: 5_000 });
+    for (const el of await bar.locator("button, select").all()) await el.click({ trial: true, timeout: 5_000 });
+  });
+}
+
+test("the order book is filtered and opened with the keyboard alone", async ({ page }) => {
+  await login(page, "/es/admin/dashboard");
+  await seedQueue(page);
+  await page.goto("/es/admin/dashboard/ledger");
+  await expect(page.getByRole("button", { name: LONG_NAME, exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Pago", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab"); // Pendiente
+  await page.keyboard.press("Tab"); // Pagado
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Pago: Pagado" })).toBeFocused();
+  await expect(page.getByRole("button", { name: LONG_NAME, exact: true })).toHaveCount(0);
+  await page.waitForURL((url) => url.searchParams.get("paymentStatus") === "paid");
+  const name = page.getByRole("button", { name: "Daniela Ortiz", exact: true }).first();
+  await name.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByTestId("order-amount")).toBeVisible();
+});
+
+test("on a phone, the delivery buttons take the whole card", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "/es/admin/dashboard");
+  await seedQueue(page);
+  await page.goto("/es/admin/dashboard/run-sheet");
+  for (const name of ["En camino", "Entregada"]) {
+    const button = page.getByRole("button", { name, exact: true }).first();
+    const [own, row] = [(await button.boundingBox())!, (await button.locator("..").boundingBox())!];
+    expect(own.width).toBeGreaterThan(row.width - 2);
+  }
+});

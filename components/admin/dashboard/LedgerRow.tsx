@@ -45,7 +45,7 @@ export default function LedgerRow({ order, selected, onOpen, onToggle }: Props) 
       <div className="row-span-3 lg:row-span-1"><OrderThumb src={firstThumb(order)} size="sm" /></div>
       <div className="min-w-0">
         {/* No handler of its own: the press bubbles up to the row, which opens the order. */}
-        <button type="button" className="-my-2.5 min-h-11 max-w-full text-left text-[15px] font-bold leading-snug text-ink [overflow-wrap:anywhere] hover:underline">
+        <button type="button" className="-my-3 block min-h-11 max-w-full py-3 text-left text-[15px] font-bold leading-snug text-ink [overflow-wrap:anywhere] hover:underline">
           {order.fulfillment.recipient.name}
         </button>
         <p className="text-[13px] text-mute-600">#{order.id.slice(-6)} · {t(`source_${order.source.replace("-", "_")}`)}</p>
