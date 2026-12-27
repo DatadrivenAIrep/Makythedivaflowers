@@ -1932,7 +1932,9 @@
     "tag_filter_label": "Etiqueta",
     "segment_label": "Segmento",
     "retry": "Reintentar",
-    "loading_more": "Cargando…"
+    "loading_more": "Cargando…",
+    "error_save": "No se pudo guardar. Intenta de nuevo.",
+    "remove_item": "Quitar {name}"
   },
   "admin_accounts": {
     "account_search_placeholder": "Buscar cuenta por nombre",

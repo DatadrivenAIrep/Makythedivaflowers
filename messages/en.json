@@ -1932,7 +1932,9 @@
     "tag_filter_label": "Tag",
     "segment_label": "Segment",
     "retry": "Try again",
-    "loading_more": "Loading…"
+    "loading_more": "Loading…",
+    "error_save": "That could not be saved. Try again.",
+    "remove_item": "Remove {name}"
   },
   "admin_accounts": {
     "account_search_placeholder": "Search account by name",

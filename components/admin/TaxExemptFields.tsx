@@ -1,9 +1,9 @@
 "use client";
 import { useTranslations } from "next-intl";
+import Field from "@/components/admin/ui/Field";
+import StatusTag from "@/components/admin/ui/StatusTag";
 import { exemptionStatus } from "@/lib/tax-exempt";
 import type { TaxExemption } from "@/types/tax-exempt";
-
-const INPUT = "w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
 
 type Props = {
   value: TaxExemption;
@@ -19,27 +19,23 @@ export default function TaxExemptFields({ value, onChange, today, idPrefix }: Pr
   const t = useTranslations("admin_tax_exempt");
   const status = exemptionStatus(value, today);
   return (
-    <div className="space-y-2 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <input id={`${idPrefix}-te`} type="checkbox" checked={value.exempt}
-          onChange={(e) => onChange({ ...value, exempt: e.target.checked })} className="h-4 w-4" />
-        <label htmlFor={`${idPrefix}-te`}>{t("toggle")}</label>
-        {status === "active" && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">{t("status_active")}</span>}
-        {status === "expired" && <span className="rounded-full bg-rouge/10 px-2 py-0.5 text-[11px] text-rouge">{t("status_expired")}</span>}
-        {status === "missing_cert" && <span className="rounded-full bg-rouge/10 px-2 py-0.5 text-[11px] text-rouge">{t("status_missing_cert")}</span>}
+    <div className="@container space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3">
+        <label htmlFor={`${idPrefix}-te`} className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-[15px] text-ink">
+          <input id={`${idPrefix}-te`} type="checkbox" checked={value.exempt}
+            onChange={(e) => onChange({ ...value, exempt: e.target.checked })} className="size-[18px] accent-rouge" />
+          {t("toggle")}
+        </label>
+        {status === "active" && <StatusTag tone="good">{t("status_active")}</StatusTag>}
+        {status === "expired" && <StatusTag tone="urgent">{t("status_expired")}</StatusTag>}
+        {status === "missing_cert" && <StatusTag tone="attention">{t("status_missing_cert")}</StatusTag>}
       </div>
       {value.exempt && (
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label htmlFor={`${idPrefix}-cert`} className="mb-1 block text-xs font-semibold">{t("cert")}</label>
-            <input id={`${idPrefix}-cert`} value={value.cert ?? ""} maxLength={60}
-              onChange={(e) => onChange({ ...value, cert: e.target.value })} className={INPUT} />
-          </div>
-          <div>
-            <label htmlFor={`${idPrefix}-exp`} className="mb-1 block text-xs font-semibold">{t("expires")}</label>
-            <input id={`${idPrefix}-exp`} type="date" value={value.expires ?? ""}
-              onChange={(e) => onChange({ ...value, expires: e.target.value || null })} className={INPUT} />
-          </div>
+        <div className="grid gap-3 @xs:grid-cols-2">
+          <Field id={`${idPrefix}-cert`} label={t("cert")} value={value.cert ?? ""} maxLength={60}
+            onChange={(e) => onChange({ ...value, cert: e.target.value })} />
+          <Field id={`${idPrefix}-exp`} label={t("expires")} type="date" value={value.expires ?? ""}
+            onChange={(e) => onChange({ ...value, expires: e.target.value || null })} />
         </div>
       )}
     </div>
