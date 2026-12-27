@@ -1,19 +1,21 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Cake, Heart, Plus, Star, X } from "@phosphor-icons/react/dist/ssr";
-import {
-  DAYS_IN_MONTH,
-  formatMonthDay,
-  isValidMonthDay,
-  type DateKind,
-} from "@/lib/customer-dates";
+import { CreditCard, Star, X } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import DaysBox from "@/components/admin/ui/DaysBox";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import { formatMonthDay } from "@/lib/customer-dates";
 import type { ImportantDate } from "@/lib/customer-dates-storage";
 import type { AccountDate } from "@/lib/account-dates";
 import { FLOWERS } from "@/lib/date-preference-options";
 import { PreferencePicker, type PickerValue } from "@/components/dates/PreferencePicker";
 import type { Locale } from "@/types/locale";
 import type { DateSuggestion } from "@/lib/date-suggestions";
+import DateAddForm, { type NewDate } from "./DateAddForm";
+import ProfileCard from "./ProfileCard";
+import { DATE_ICONS } from "./date-icons";
 
 type Props = {
   customerId: string;
@@ -28,13 +30,6 @@ type Props = {
   /** Opens the order a card-read date came from. */
   onOpenOrder?: (orderId: string) => void;
 };
-
-const KIND_ICONS: Record<DateKind, typeof Cake> = {
-  birthday: Cake,
-  anniversary: Heart,
-  custom: Star,
-};
-const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /** Age (or years together) at the next occurrence: its year minus the year read from the card. */
 function age(d: ImportantDate): number {
@@ -60,52 +55,23 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
     setDatesState(next);
     onDatesChange?.(next.map((d) => ({ ...d, prefs: prefs[d.id] ?? EMPTY_PREFS })));
   }
-  const [kind, setKind] = useState<DateKind>("birthday");
-  const [month, setMonth] = useState(1);
-  const [day, setDay] = useState(1);
-  const [year, setYear] = useState("");
-  const [label, setLabel] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  /** Where the last save failed, so it is told next to it. */
+  const [error, setError] = useState<"list" | "form" | null>(null);
 
-  function monthName(m: number): string {
-    return new Date(Date.UTC(2000, m - 1, 1)).toLocaleDateString(
-      locale === "es" ? "es-ES" : "en-US",
-      { month: "long", timeZone: "UTC" },
-    );
-  }
-
-  function onMonthChange(m: number) {
-    setMonth(m);
-    const max = DAYS_IN_MONTH[m - 1];
-    if (day > max) setDay(max);
-  }
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!isValidMonthDay(month, day)) return;
-    setBusy(true);
+  async function add(d: NewDate): Promise<boolean> {
     try {
       const res = await fetch(`/api/admin/customers/${customerId}/dates`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind,
-          month,
-          day,
-          year: year ? Number(year) : undefined,
-          label: label.trim() || undefined,
-        }),
+        body: JSON.stringify(d),
       });
       if (!res.ok) throw new Error(String(res.status));
       setDates(((await res.json()) as { dates: ImportantDate[] }).dates);
-      setLabel("");
-      setYear("");
-      setError(false);
+      setError(null);
+      return true;
     } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
+      setError("form");
+      return false;
     }
   }
 
@@ -120,9 +86,9 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
       const out = (await res.json()) as { dates: ImportantDate[]; dateSuggestions: DateSuggestion[] };
       setDates(out.dates);
       setSuggestions(out.dateSuggestions);
-      setError(false);
+      setError(null);
     } catch {
-      setError(true);
+      setError("list");
     }
   }
 
@@ -138,9 +104,9 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
       const out = (await res.json()) as { prefs: PickerValue };
       setPrefs((p) => ({ ...p, [editing.id]: out.prefs }));
       setEditing(null);
-      setError(false);
+      setError(null);
     } catch {
-      setError(true);
+      setError("list");
     }
   }
 
@@ -157,219 +123,126 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
       });
       if (!res.ok) throw new Error(String(res.status));
       setDates(((await res.json()) as { dates: ImportantDate[] }).dates);
-      setError(false);
+      setError(null);
     } catch {
-      setError(true);
+      setError("list");
     }
   }
 
   return (
-    <section className="mb-3 rounded border border-ink/10 bg-white p-3">
-      <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("dates_section")}</div>
-      {error && (
-        <div className="mb-2 rounded bg-rose-50 p-2 text-xs text-rose-800">{t("error_load")}</div>
-      )}
-      {dates.length === 0 ? (
-        <div className="mb-2 text-sm text-ink/50">{t("no_dates")}</div>
-      ) : (
-        <div className="mb-2 flex flex-col gap-1">
+    <ProfileCard title={t("dates_section")} error={error === "list" && t("error_save")}>
+      {dates.length === 0 ? <EmptyState>{t("no_dates")}</EmptyState> : (
+        <ul className="-my-1 divide-y divide-admin-line">
           {dates.map((d) => {
-            const Icon = KIND_ICONS[d.kind];
+            const Icon = DATE_ICONS[d.kind];
+            const kind = t(`date_kind_${d.kind}`);
+            const p = prefs[d.id] ?? EMPTY_PREFS;
+            const likes = [
+              ...p.flowers.map((c) => tp(`flowers.${c}`)),
+              ...p.colors.map((c) => tp(`colors.${c}`)),
+            ];
+            const chip = d.sourceOrderNumber
+              ? t("date_source_card", { number: d.sourceOrderNumber })
+              : t("date_source_card_nonumber");
             return (
-              <div key={d.id} className="rounded border border-ink/10 px-3 py-2 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <Icon size={16} weight="bold" className="text-rouge" />
-                <span className="font-semibold">{t(`date_kind_${d.kind}`)}</span>
-                {showPrefs && d.source !== "card" && (
-                  <span className="rounded-full bg-ink/5 px-2 py-0.5 text-xs text-ink/70">
-                    {d.source === "customer" ? t("date_source_customer") : t("date_source_panel")}
-                  </span>
-                )}
-                {d.source === "card" && (() => {
-                  const chip = d.sourceOrderNumber
-                    ? t("date_source_card", { number: d.sourceOrderNumber })
-                    : t("date_source_card_nonumber");
-                  const cls = "rounded-full bg-ink/5 px-2 py-0.5 text-xs text-ink/70";
-                  return d.sourceOrderId && onOpenOrder ? (
-                    <button type="button" onClick={() => onOpenOrder(d.sourceOrderId as string)} className={`${cls} underline hover:text-ink`}>
-                      {chip}
-                    </button>
-                  ) : (
-                    <span className={cls}>{chip}</span>
-                  );
-                })()}
-                {d.label && <span className="text-ink/70">· {d.label}</span>}
-                {d.source === "card" && d.relationship && (
-                  <span className="text-ink/70">· {tc(`relationship.${d.relationship}`)}</span>
-                )}
-                <span className="text-ink/70">
-                  · {formatMonthDay(d.month, d.day, locale)}
-                  {d.year ? ` · ${d.year}` : ""}
-                  {d.source === "card" && d.year
-                    ? ` · ${(d.kind === "birthday" ? t("card_turns", { n: age(d) }) : t("card_years", { n: age(d) }))}`
-                    : ""}
-                </span>
-                <span
-                  className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    d.next.daysUntil === 0 ? "bg-rouge text-bone" : "bg-ink/5 text-ink/70"
-                  }`}
-                >
-                  {d.next.daysUntil === 0 ? t("date_today") : t("date_in_days", { days: d.next.daysUntil })}
-                </span>
-                <button
-                  type="button"
-                  aria-label={t("date_remove")}
-                  onClick={() => void remove(d.id)}
-                  className="text-ink/40 hover:text-ink"
-                >
-                  <X size={14} weight="bold" />
-                </button>
-              </div>
-              {showPrefs && (() => {
-                const p = prefs[d.id] ?? EMPTY_PREFS;
-                const likes = [
-                  ...p.flowers.map((c) => tp(`flowers.${c}`)),
-                  ...p.colors.map((c) => tp(`colors.${c}`)),
-                ];
-                return (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    {likes.length > 0 && <span className="text-ink/70">{likes.join(", ")}</span>}
+              <li key={d.id} className="py-2.5 text-[15px]">
+                <div className="flex items-center gap-3">
+                  <DaysBox days={d.next.daysUntil} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5">
+                      <Icon size={18} aria-hidden className="shrink-0 text-rouge" />
+                      <span className="font-bold text-ink">{kind}</span>
+                      {d.label && <span className="text-ink [overflow-wrap:anywhere]">· {d.label}</span>}
+                      {d.source === "card" && d.relationship && <span className="text-ink">· {tc(`relationship.${d.relationship}`)}</span>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 text-sm text-mute-600">
+                      <span>
+                        {formatMonthDay(d.month, d.day, locale)}
+                        {d.year ? ` · ${d.year}` : ""}
+                        {d.source === "card" && d.year
+                          ? ` · ${(d.kind === "birthday" ? t("card_turns", { n: age(d) }) : t("card_years", { n: age(d) }))}`
+                          : ""}
+                      </span>
+                      {showPrefs && d.source !== "card" && (
+                        <span className="rounded-full bg-admin-neutral px-2 text-[13px] text-admin-neutral-ink">
+                          {d.source === "customer" ? t("date_source_customer") : t("date_source_panel")}
+                        </span>
+                      )}
+                      {d.source === "card" && (d.sourceOrderId && onOpenOrder ? (
+                        <button type="button" onClick={() => onOpenOrder(d.sourceOrderId as string)}
+                          className="inline-flex min-h-11 items-center gap-1 font-medium text-rouge underline-offset-2 hover:underline">
+                          <CreditCard size={16} aria-hidden /> <span>{chip}</span>
+                        </button>
+                      ) : <span className="rounded-full bg-admin-neutral px-2 text-[13px] text-admin-neutral-ink">{chip}</span>)}
+                    </div>
+                  </div>
+                  <button type="button" aria-label={t("remove_item", { name: [kind, d.label].filter(Boolean).join(" · ") })} onClick={() => void remove(d.id)}
+                    className="grid size-11 shrink-0 place-items-center rounded-full text-mute-600 hover:bg-admin-neutral hover:text-ink focus-visible:outline-2 focus-visible:outline-rouge">
+                    <X size={16} weight="bold" aria-hidden />
+                  </button>
+                </div>
+                {showPrefs && (
+                  <div className="flex flex-wrap items-center gap-x-3 pl-14 text-sm">
+                    {likes.length > 0 && <span className="text-mute-600">{likes.join(", ")}</span>}
                     {p.avoid.length > 0 && (
-                      <span className="font-semibold text-amber-800">
+                      <span className="font-bold text-admin-attention-ink">
                         {t("date_prefs_avoid", { items: p.avoid.map(codeLabel).join(", ") })}
                       </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setEditing({ id: d.id, value: p })}
-                      className="underline hover:text-ink"
-                    >
+                    <button type="button" onClick={() => setEditing({ id: d.id, value: p })} className="min-h-11 font-medium text-rouge underline-offset-2 hover:underline">
                       {t("date_prefs_edit")}
                     </button>
                   </div>
-                );
-              })()}
-              {showPrefs && editing?.id === d.id && (
-                <div className="mt-2 rounded border border-ink/10 p-2">
-                  <PreferencePicker
-                    value={editing.value}
-                    onChange={(value) => setEditing({ id: d.id, value })}
-                    locale={locale as Locale}
-                  />
-                  <div className="mt-2 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void savePrefs()}
-                      className="min-h-9 rounded-lg bg-rouge px-3 text-xs text-bone"
-                    >
-                      {t("date_prefs_save")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditing(null)}
-                      className="min-h-9 rounded-lg border border-ink/20 px-3 text-xs"
-                    >
-                      {t("date_prefs_cancel")}
-                    </button>
+                )}
+                {showPrefs && editing?.id === d.id && (
+                  // The picker is the public site's own; here its buttons only grow to a finger's size.
+                  <div className="mt-2 rounded-xl border border-admin-line bg-admin-soft p-3 [&_[aria-pressed]]:min-h-11">
+                    <PreferencePicker
+                      value={editing.value}
+                      onChange={(value) => setEditing({ id: d.id, value })}
+                      locale={locale as Locale}
+                    />
+                    <div className="mt-4 flex gap-2">
+                      <AdminButton variant="primary" onClick={() => void savePrefs()}>{t("date_prefs_save")}</AdminButton>
+                      <AdminButton onClick={() => setEditing(null)}>{t("date_prefs_cancel")}</AdminButton>
+                    </div>
                   </div>
-                </div>
-              )}
-              </div>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
       {suggestions.length > 0 && (
-        <div className="mb-3 rounded border border-rouge/30 bg-rouge/[0.04] p-2">
-          <div className="mb-1.5 text-xs font-semibold text-rouge">{t("date_suggestions_title")}</div>
-          <ul className="flex flex-col gap-1.5">
+        <div className="mt-4 rounded-xl bg-admin-brand px-4 py-3">
+          <h3 className="text-sm font-bold text-admin-brand-ink">{t("date_suggestions_title")}</h3>
+          <ul className="divide-y divide-rouge/15">
             {suggestions.map((s) => (
-              <li key={s.key} className="flex flex-wrap items-center gap-2 text-sm">
-                <Star size={14} weight="bold" className="text-rouge" />
-                <span className="flex-1 min-w-48">
-                  {t("date_suggestion_text", {
-                    name: s.recipientName,
-                    date: formatMonthDay(s.month, s.day, locale),
-                    years: s.years.join(", "),
-                  })}
+              <li key={s.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-[15px]">
+                <span className="flex min-w-0 flex-[1_1_240px] items-center gap-2 text-ink">
+                  <Star size={16} weight="fill" aria-hidden className="shrink-0 text-rouge" />
+                  <span>
+                    {t("date_suggestion_text", {
+                      name: s.recipientName,
+                      date: formatMonthDay(s.month, s.day, locale),
+                      years: s.years.join(", "),
+                    })}
+                  </span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void resolveSuggestion(s.key, "birthday")}
-                  className="min-h-9 rounded-lg border border-ink/20 px-2.5 text-xs hover:bg-ink/5"
-                >
-                  {t("date_suggestion_birthday")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void resolveSuggestion(s.key, "anniversary")}
-                  className="min-h-9 rounded-lg border border-ink/20 px-2.5 text-xs hover:bg-ink/5"
-                >
-                  {t("date_suggestion_anniversary")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void resolveSuggestion(s.key, "dismiss")}
-                  className="min-h-9 px-2 text-xs text-ink/50 underline hover:text-ink"
-                >
-                  {t("date_suggestion_dismiss")}
-                </button>
+                <span className="flex flex-wrap gap-2">
+                  <AdminButton onClick={() => void resolveSuggestion(s.key, "birthday")}>{t("date_suggestion_birthday")}</AdminButton>
+                  <AdminButton onClick={() => void resolveSuggestion(s.key, "anniversary")}>{t("date_suggestion_anniversary")}</AdminButton>
+                  <AdminButton variant="ghost" onClick={() => void resolveSuggestion(s.key, "dismiss")}>{t("date_suggestion_dismiss")}</AdminButton>
+                </span>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-center gap-2 text-sm">
-        <select
-          value={kind}
-          onChange={(e) => setKind(e.target.value as DateKind)}
-          className="min-h-11 rounded-lg border border-ink/20 bg-white px-2"
-        >
-          <option value="birthday">{t("date_kind_birthday")}</option>
-          <option value="anniversary">{t("date_kind_anniversary")}</option>
-          <option value="custom">{t("date_kind_custom")}</option>
-        </select>
-        <select
-          value={month}
-          aria-label={t("date_month")}
-          onChange={(e) => onMonthChange(Number(e.target.value))}
-          className="min-h-11 rounded-lg border border-ink/20 bg-white px-2"
-        >
-          {MONTHS.map((m) => (
-            <option key={m} value={m}>{monthName(m)}</option>
-          ))}
-        </select>
-        <select
-          value={day}
-          aria-label={t("date_day")}
-          onChange={(e) => setDay(Number(e.target.value))}
-          className="min-h-11 rounded-lg border border-ink/20 bg-white px-2"
-        >
-          {Array.from({ length: DAYS_IN_MONTH[month - 1] }, (_, i) => i + 1).map((d) => (
-            <option key={d} value={d}>{d}</option>
-          ))}
-        </select>
-        <input
-          value={year}
-          onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
-          placeholder={t("date_year")}
-          inputMode="numeric"
-          className="min-h-11 w-28 rounded-lg border border-ink/20 bg-white px-2"
-        />
-        <input
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-          placeholder={t("date_label_placeholder")}
-          className="min-h-11 min-w-40 flex-1 rounded-lg border border-ink/20 bg-white px-2"
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="flex min-h-11 items-center gap-1 rounded-lg border border-ink/20 px-3 hover:bg-ink/5 disabled:opacity-50"
-        >
-          <Plus size={14} weight="bold" /> {t("date_add")}
-        </button>
-      </form>
-    </section>
+      <div className="mt-4 border-t border-admin-line pt-4">
+        {error === "form" && <div className="mb-3"><Notice>{t("error_save")}</Notice></div>}
+        <DateAddForm locale={locale} onAdd={add} />
+      </div>
+    </ProfileCard>
   );
 }

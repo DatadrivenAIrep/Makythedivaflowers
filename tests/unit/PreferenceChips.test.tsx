@@ -32,7 +32,7 @@ describe("PreferenceChips", () => {
 
   it("styles the dislike chip as a warning", () => {
     wrap(<PreferenceChips customerId="c1" initial={prefs} suggestions={empty} />);
-    const chip = screen.getByText("lirios").closest("span");
-    expect(chip?.className).toContain("rose");
+    expect(screen.getByText("lirios").closest("[data-tone]")).toHaveAttribute("data-tone", "urgent");
+    expect(screen.getByText("peonías").closest("[data-tone]")).toHaveAttribute("data-tone", "neutral");
   });
 });

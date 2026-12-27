@@ -16,7 +16,7 @@ const REDESIGNED = [
     "FulfillmentBlock", "FuneralHomePicker", "CardMessageField", "ProductPicker", "CartLines",
     "CartTotals", "TaxExemptToggle", "PromoField", "PaymentBlock", "IntakeForm", "IntakeNotices", "SaveBar", "DraftsDrawer"].map((f) => `components/admin/intake/${f}.tsx`),
   "components/admin/accounts/AccountSearch.tsx", "components/admin/TaxExemptFields.tsx",
-  ...["CustomersList", "SegmentBadge", "BackfillBanner", "CustomerProfile", "CustomerHeader", "CustomerNotes", "CustomerOrders", "ProfileCard", "RecipientList"].map((f) => `components/admin/customers/${f}.tsx`),
+  ...readdirSync("components/admin/customers").map((f) => `components/admin/customers/${f}`),
   ...readdirSync("components/admin/messages").map((f) => `components/admin/messages/${f}`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];

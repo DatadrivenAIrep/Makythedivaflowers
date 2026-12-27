@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
@@ -106,5 +106,45 @@ describe("ImportantDates fecha de tarjeta", () => {
     wrap(<ImportantDates customerId="c1" initial={dates} locale="es" />);
     expect(screen.queryByText(/Tarjeta/)).toBeNull();
     expect(screen.queryByText(/cumple \d/)).toBeNull();
+  });
+});
+
+describe("adding and removing a date", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("every field of a new date has a name", () => {
+    wrap(<ImportantDates customerId="c1" initial={dates} locale="es" />);
+    for (const name of ["Tipo de fecha", "Mes", "Día", "Año (opcional)", "Para quién"])
+      expect(screen.getByLabelText(name)).toBeInTheDocument();
+  });
+
+  it("a date that could not be saved stays written", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+    wrap(<ImportantDates customerId="c1" initial={dates} locale="es" />);
+    fireEvent.change(screen.getByLabelText("Para quién"), { target: { value: "esposa María" } });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir fecha" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo guardar. Intenta de nuevo.");
+    expect(screen.getByLabelText("Para quién")).toHaveValue("esposa María");
+  });
+
+  it("a new date sends the same body as always and clears the field", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ dates }));
+    vi.stubGlobal("fetch", fetchMock);
+    wrap(<ImportantDates customerId="c1" initial={[]} locale="es" />);
+    fireEvent.change(screen.getByLabelText("Tipo de fecha"), { target: { value: "anniversary" } });
+    fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Día"), { target: { value: "14" } });
+    fireEvent.change(screen.getByLabelText("Año (opcional)"), { target: { value: "2010" } });
+    fireEvent.change(screen.getByLabelText("Para quién"), { target: { value: " Luis " } });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir fecha" }));
+    expect(await screen.findByText("en 23 días")).toBeInTheDocument();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/customers/c1/dates");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ kind: "anniversary", month: 2, day: 14, year: 2010, label: "Luis" });
+    expect(screen.getByLabelText("Para quién")).toHaveValue("");
+  });
+
+  it("a date is removed by name", () => {
+    wrap(<ImportantDates customerId="c1" initial={dates} locale="es" />);
+    expect(screen.getByRole("button", { name: "Quitar Cumpleaños · esposa María" })).toBeInTheDocument();
   });
 });

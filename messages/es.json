@@ -1878,7 +1878,7 @@
     "date_kind_birthday": "Cumpleaños",
     "date_kind_anniversary": "Aniversario",
     "date_kind_custom": "Personalizada",
-    "date_label_placeholder": "para quién (ej. esposa María)",
+    "date_label_placeholder": "ej. esposa María",
     "date_month": "Mes",
     "date_day": "Día",
     "date_year": "Año (opcional)",
@@ -1890,7 +1890,7 @@
     "date_suggestion_dismiss": "Descartar",
     "recipient_saved_date": "{kind} · {date}",
     "date_today": "HOY",
-    "date_in_days": "en {days} días",
+    "date_in_days": "{days, plural, one {en # día} other {en # días}}",
     "date_remove": "Quitar",
     "no_dates": "Sin fechas guardadas.",
     "prefs_section": "Preferencias",
@@ -1934,7 +1934,10 @@
     "retry": "Reintentar",
     "loading_more": "Cargando…",
     "error_save": "No se pudo guardar. Intenta de nuevo.",
-    "remove_item": "Quitar {name}"
+    "remove_item": "Quitar {name}",
+    "date_kind_label": "Tipo de fecha",
+    "date_label_label": "Para quién",
+    "days_unit": "{days, plural, one {día} other {días}}"
   },
   "admin_accounts": {
     "account_search_placeholder": "Buscar cuenta por nombre",

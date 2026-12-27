@@ -1878,7 +1878,7 @@
     "date_kind_birthday": "Birthday",
     "date_kind_anniversary": "Anniversary",
     "date_kind_custom": "Custom",
-    "date_label_placeholder": "who it's for (e.g. wife María)",
+    "date_label_placeholder": "e.g. wife María",
     "date_month": "Month",
     "date_day": "Day",
     "date_year": "Year (optional)",
@@ -1890,7 +1890,7 @@
     "date_suggestion_dismiss": "Dismiss",
     "recipient_saved_date": "{kind} · {date}",
     "date_today": "TODAY",
-    "date_in_days": "in {days} days",
+    "date_in_days": "{days, plural, one {in # day} other {in # days}}",
     "date_remove": "Remove",
     "no_dates": "No dates saved.",
     "prefs_section": "Preferences",
@@ -1934,7 +1934,10 @@
     "retry": "Try again",
     "loading_more": "Loading…",
     "error_save": "That could not be saved. Try again.",
-    "remove_item": "Remove {name}"
+    "remove_item": "Remove {name}",
+    "date_kind_label": "Kind of date",
+    "date_label_label": "Who for",
+    "days_unit": "{days, plural, one {day} other {days}}"
   },
   "admin_accounts": {
     "account_search_placeholder": "Search account by name",
