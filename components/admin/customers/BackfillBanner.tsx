@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
 import type { BackfillPreview, BackfillReport } from "@/lib/backfill-customers";
 
 type RunResult = BackfillReport & { remaining: number };
@@ -37,7 +38,7 @@ export default function BackfillBanner({ preview, onLinked }: Props) {
 
   if (step === "done" && result) {
     return (
-      <div role="status" className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
+      <div role="status" className="rounded-admin-card bg-admin-good px-4 py-3 text-[15px] text-admin-good-ink">
         <p>
           {t("backfill_done", {
             orders: result.customersCreated + result.ordersMerged,
@@ -45,49 +46,31 @@ export default function BackfillBanner({ preview, onLinked }: Props) {
           })}
         </p>
         {result.failures.length > 0 && (
-          <p className="mt-1 text-rose-800">{t("backfill_failures", { count: result.failures.length })}</p>
+          <p className="mt-1 font-bold text-admin-urgent-ink">{t("backfill_failures", { count: result.failures.length })}</p>
         )}
       </div>
     );
   }
 
   return (
-    <div className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
+    <div className="rounded-admin-card bg-admin-attention px-4 py-3 text-[15px] text-admin-attention-ink">
       {step === "confirm" || step === "running" ? (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-auto">
+          <p className="mr-auto min-w-0 flex-[1_1_260px]">
             {t("backfill_confirm", { customers: preview.newCustomers, orders: preview.pendingOrders })}
           </p>
-          <button
-            type="button"
-            onClick={() => setStep("idle")}
-            disabled={step === "running"}
-            className="min-h-11 rounded-lg border border-ink/20 px-3 hover:bg-ink/5 disabled:opacity-50"
-          >
-            {t("backfill_cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={run}
-            disabled={step === "running"}
-            className="min-h-11 rounded-lg bg-rouge px-3 text-bone disabled:opacity-50"
-          >
+          <AdminButton onClick={() => setStep("idle")} disabled={step === "running"}>{t("backfill_cancel")}</AdminButton>
+          <AdminButton variant="primary" onClick={() => void run()} disabled={step === "running"}>
             {step === "running" ? t("backfill_running") : t("backfill_confirm_go")}
-          </button>
+          </AdminButton>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-auto text-ink/70">{t("backfill_banner", { count: preview.pendingOrders })}</p>
-          <button
-            type="button"
-            onClick={() => setStep("confirm")}
-            className="min-h-11 rounded-lg border border-ink/20 px-3 hover:bg-ink/5"
-          >
-            {t("backfill_cta")}
-          </button>
+          <p className="mr-auto min-w-0 flex-[1_1_260px]">{t("backfill_banner", { count: preview.pendingOrders })}</p>
+          <AdminButton onClick={() => setStep("confirm")}>{t("backfill_cta")}</AdminButton>
         </div>
       )}
-      {step === "error" && <p className="mt-2 text-rose-800">{t("backfill_error")}</p>}
+      {step === "error" && <p role="alert" className="mt-2 font-bold text-admin-urgent-ink">{t("backfill_error")}</p>}
     </div>
   );
 }

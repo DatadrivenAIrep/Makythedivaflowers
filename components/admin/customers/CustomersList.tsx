@@ -2,6 +2,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Avatar from "@/components/admin/ui/Avatar";
+import Card from "@/components/admin/ui/Card";
+import Choices from "@/components/admin/ui/Choices";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import SelectPill from "@/components/admin/ui/SelectPill";
+import StatBand from "@/components/admin/ui/StatBand";
+import { money } from "@/components/admin/ui/money";
 import { formatDate } from "@/lib/format-datetime";
 import type {
   CustomerListResult,
@@ -19,8 +30,6 @@ type Props = {
   /** Paid orders not yet linked to a customer; drives the "Ligar pedidos" banner. */
   backfill?: BackfillPreview | null;
 };
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 const SEGMENTS: Array<{ id: CustomerSegmentFilter | "all"; key: string }> = [
   { id: "all", key: "seg_all" },
@@ -45,7 +54,11 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
   const [tag, setTag] = useState("");
   const [sort, setSort] = useState<CustomerSort>("last_order");
   const [data, setData] = useState<CustomerListResult>(initial);
-  const [error, setError] = useState(false);
+  /** Which request failed, so «try again» repeats that one. */
+  const [failed, setFailed] = useState<"search" | "more" | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Only the newest request may write the list: answers can come back out of order.
+  const seqRef = useRef(0);
   const firstRender = useRef(true);
 
   function query(cursor?: string | null): string {
@@ -59,13 +72,17 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
   }
 
   async function reload() {
+    const seq = ++seqRef.current;
+    setLoadingMore(false);
     try {
       const res = await fetch(`/api/admin/customers?${query()}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      setData((await res.json()) as CustomerListResult);
-      setError(false);
+      const next = (await res.json()) as CustomerListResult;
+      if (seq !== seqRef.current) return;
+      setData(next);
+      setFailed(null);
     } catch {
-      setError(true);
+      if (seq === seqRef.current) setFailed("search");
     }
   }
 
@@ -78,147 +95,114 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
 
   async function loadMore() {
     if (!data.nextCursor) return;
+    const seq = ++seqRef.current;
+    setLoadingMore(true);
     try {
       const res = await fetch(`/api/admin/customers?${query(data.nextCursor)}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()) as CustomerListResult;
+      if (seq !== seqRef.current) return;
       setData({ ...next, customers: [...data.customers, ...next.customers] });
+      setFailed(null);
     } catch {
-      setError(true);
+      if (seq === seqRef.current) setFailed("more");
+    } finally {
+      if (seq === seqRef.current) setLoadingMore(false);
     }
   }
 
   const s = data.stats;
-  const stats: Array<{ key: string; value: string }> = [
-    { key: "stat_total", value: String(s.total) },
-    { key: "stat_new_month", value: String(s.newThisMonth) },
-    { key: "stat_repeat_rate", value: `${s.repeatRatePct}%` },
-    { key: "stat_at_risk", value: String(s.atRiskCount) },
-    { key: "stat_lapsed", value: String(s.lapsedCount) },
-  ];
+  const retry = failed === "search" && <AdminButton onClick={() => void reload()}>{t("retry")}</AdminButton>;
+  const notice = failed && <Notice action={retry}>{t("error_load")}</Notice>;
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">{t("title")}</h1>
-      </div>
+    <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+      <PageHeading title={t("title")} />
 
-      {backfill && <BackfillBanner preview={backfill} onLinked={() => { void reload(); }} />}
+      <div className="mt-5 flex flex-col gap-4">
+        {backfill && <BackfillBanner preview={backfill} onLinked={() => { void reload(); }} />}
 
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {stats.map((st) => (
-          <div key={st.key} className="rounded border border-ink/10 bg-white p-3">
-            <div className="text-xs uppercase tracking-wide text-ink/50">{t(st.key)}</div>
-            <div className="text-xl font-semibold">{st.value}</div>
+        <StatBand items={[
+          { id: "total", label: t("stat_total"), value: String(s.total) },
+          { id: "new_month", label: t("stat_new_month"), value: String(s.newThisMonth) },
+          { id: "repeat_rate", label: t("stat_repeat_rate"), value: `${s.repeatRatePct}%` },
+          { id: "at_risk", label: t("stat_at_risk"), value: String(s.atRiskCount) },
+          { id: "lapsed", label: t("stat_lapsed"), value: String(s.lapsedCount) },
+        ]} />
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-0 flex-[1_1_280px]">
+            <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute-500" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search_placeholder")} aria-label={t("search_placeholder")}
+              className="min-h-11 w-full rounded-full border border-ink/15 bg-white pl-11 pr-4 text-base text-ink placeholder:text-mute-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rouge sm:text-[15px]" />
           </div>
-        ))}
-      </div>
-
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("search_placeholder")}
-          className="min-h-11 w-full max-w-xs rounded-lg border border-ink/20 bg-white px-3 text-sm"
-        />
-        <div className="flex flex-wrap gap-1">
-          {SEGMENTS.map((sg) => (
-            <button
-              key={sg.id}
-              type="button"
-              onClick={() => setSegment(sg.id)}
-              className={`flex min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm ${
-                segment === sg.id ? "bg-rouge text-bone" : "border border-ink/20 hover:bg-ink/5"
-              }`}
-            >
-              {t(sg.key)}
-            </button>
-          ))}
+          {allTags.length > 0 && (
+            <SelectPill label={t("tag_filter_label")} value={tag} onChange={setTag} active={tag !== ""}
+              options={[{ id: "", label: t("tag_filter_all") }, ...allTags.map((tg) => ({ id: tg, label: tg }))]} />
+          )}
+          <SelectPill label={t("sort_label")} value={sort} onChange={(v) => setSort(v as CustomerSort)}
+            options={SORTS.map((so) => ({ id: so.id, label: t(so.key) }))} />
         </div>
-        {allTags.length > 0 && (
-          <select
-            value={tag}
-            onChange={(e) => setTag(e.target.value)}
-            className="min-h-11 rounded-lg border border-ink/20 bg-white px-2 text-sm"
-          >
-            <option value="">{t("tag_filter_all")}</option>
-            {allTags.map((tg) => (
-              <option key={tg} value={tg}>{tg}</option>
-            ))}
-          </select>
-        )}
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as CustomerSort)}
-          aria-label={t("sort_label")}
-          className="ml-auto min-h-11 rounded-lg border border-ink/20 bg-white px-2 text-sm"
-        >
-          {SORTS.map((so) => (
-            <option key={so.id} value={so.id}>{t(so.key)}</option>
-          ))}
-        </select>
-      </div>
-
-      {error && <div className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>}
-
-      {data.customers.length === 0 ? (
-        <div className="rounded border border-ink/10 bg-white p-6 text-center text-sm text-ink/50">
-          {t("empty")}
+        <div>
+          <Choices look="segmented" label={t("segment_label")} value={segment} onChange={setSegment}
+            options={SEGMENTS.map((sg) => ({ id: sg.id, label: t(sg.key) }))} />
         </div>
-      ) : (
-        <div className="overflow-x-auto rounded border border-ink/10 bg-white">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-ink/10 text-left text-xs uppercase tracking-wide text-ink/50">
-                <th className="px-3 py-2">{t("col_customer")}</th>
-                <th className="px-3 py-2">{t("col_phone")}</th>
-                <th className="px-3 py-2 text-right">{t("col_orders")}</th>
-                <th className="px-3 py-2 text-right">{t("col_ltv")}</th>
-                <th className="px-3 py-2">{t("col_last_order")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.customers.map((c) => (
-                <tr key={c.id} className="border-b border-ink/5 last:border-0 hover:bg-ink/5">
-                  <td className="px-3 py-2">
-                    <Link
-                      href={`/${locale}/admin/customers/${c.id}`}
-                      className="flex flex-wrap items-center gap-2 font-semibold"
-                    >
-                      {c.name}
-                      <SegmentBadge segment={c.metrics.segment} />
-                      {c.tags.map((tg) => (
-                        <span key={tg} className="rounded-full bg-ink/5 px-2 py-0.5 text-xs text-ink/60">
-                          {tg}
-                        </span>
-                      ))}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2 text-ink/70">{c.phone}</td>
-                  <td className="px-3 py-2 text-right">{c.metrics.orderCount}</td>
-                  <td className="px-3 py-2 text-right font-semibold">{money(c.metrics.ltvCents)}</td>
-                  <td className="px-3 py-2 text-ink/70">
-                    {c.metrics.lastOrderAt ? formatDate(c.metrics.lastOrderAt, locale) : t("never")}
-                  </td>
+
+        {failed === "search" && notice}
+
+        <Card className={data.customers.length === 0 ? undefined : "@container p-0 sm:px-0"}>
+          {data.customers.length === 0 ? <EmptyState>{t("empty")}</EmptyState> : (
+            <table className="w-full text-[15px]">
+              <thead>
+                <tr className="border-b border-admin-line text-left text-[13px] text-mute-600 [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium @3xl:[&>th]:px-5">
+                  <th scope="col">{t("col_customer")}</th>
+                  <th scope="col" className="hidden @3xl:table-cell">{t("col_phone")}</th>
+                  <th scope="col" className="hidden text-right @3xl:table-cell">{t("col_orders")}</th>
+                  <th scope="col" className="text-right">{t("col_ltv")}</th>
+                  <th scope="col" className="hidden @3xl:table-cell">{t("col_last_order")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {data.customers.map((c) => {
+                  const last = c.metrics.lastOrderAt ? formatDate(c.metrics.lastOrderAt, locale) : t("never");
+                  return (
+                    <tr key={c.id} className="border-b border-admin-line align-middle transition-colors last:border-0 hover:bg-admin-soft [&>td]:px-4 [&>td]:py-2.5 @3xl:[&>td]:px-5">
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <span className="hidden @md:block"><Avatar name={c.name} /></span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2.5">
+                              <Link href={`/${locale}/admin/customers/${c.id}`}
+                                className="inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">
+                                {c.name}
+                              </Link>
+                              <SegmentBadge segment={c.metrics.segment} />
+                            </div>
+                            {/* Narrow cards have no room for these three columns. */}
+                            <div className="text-[13px] text-mute-600 @3xl:hidden">{c.phone} · {t("col_orders")}: {c.metrics.orderCount} · {last}</div>
+                            {c.tags.length > 0 && <div className="text-[13px] text-mute-600">{c.tags.join(" · ")}</div>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="hidden whitespace-nowrap text-mute-600 @3xl:table-cell">{c.phone}</td>
+                      <td className="hidden text-right @3xl:table-cell">{c.metrics.orderCount}</td>
+                      <td className="whitespace-nowrap text-right font-display text-lg @3xl:text-xl">{money(c.metrics.ltvCents)}</td>
+                      <td className="hidden whitespace-nowrap text-mute-600 @3xl:table-cell">{last}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </Card>
 
-      {data.nextCursor && (
-        <div className="mt-3 text-center">
-          <button
-            type="button"
-            onClick={loadMore}
-            className="min-h-11 rounded-lg border border-ink/20 px-4 text-sm hover:bg-ink/5"
-          >
-            {t("load_more")}
-          </button>
-        </div>
-      )}
+        {failed === "more" && notice}
+        {data.nextCursor && (
+          <div className="text-center">
+            <AdminButton onClick={() => void loadMore()} disabled={loadingMore}>{t(loadingMore ? "loading_more" : "load_more")}</AdminButton>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

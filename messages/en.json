@@ -1928,7 +1928,11 @@
     "results_revenue": "Sales",
     "results_stage_d7": "7-day reminder",
     "results_stage_d3": "3-day offer",
-    "results_note": "Coincidence, not cause"
+    "results_note": "Coincidence, not cause",
+    "tag_filter_label": "Tag",
+    "segment_label": "Segment",
+    "retry": "Try again",
+    "loading_more": "Loading…"
   },
   "admin_accounts": {
     "account_search_placeholder": "Search account by name",

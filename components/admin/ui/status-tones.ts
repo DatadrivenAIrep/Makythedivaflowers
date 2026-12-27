@@ -1,5 +1,6 @@
 import type { FulfillmentStatus, PaymentStatus } from "@/types/order";
 import type { PendingReason } from "@/lib/order-queue";
+import type { Segment } from "@/lib/customer-metrics";
 
 /** What a status means at a glance. Color never says it alone: the words always go with it. */
 export type StatusTone = "urgent" | "attention" | "brand" | "good" | "neutral";
@@ -17,6 +18,10 @@ export const PENDING_REASON_TONE: Record<PendingReason, StatusTone> = {
   delivery_today_unpaid: "urgent", pickup_today_unpaid: "urgent",
   delivery_today_undispatched: "attention", intake_unpaid_stale: "attention",
   web_unacknowledged: "brand",
+};
+
+export const SEGMENT_TONE: Record<Segment, StatusTone> = {
+  new: "neutral", recurring: "good", vip: "brand", at_risk: "attention", lapsed: "neutral",
 };
 
 /** Text on white. */
