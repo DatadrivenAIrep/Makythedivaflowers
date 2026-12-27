@@ -157,14 +157,15 @@ export default function ConversationContext({ locale, phone }: { locale: string;
               <ul className="flex flex-col gap-2">
                 {visible.map((r) => {
                   const label = r.name || (r.phone ? formatPhoneUS(r.phone) : "—");
+                  const detail = [r.lastAddress?.city, `×${r.orderCount}`].filter(Boolean).join(" · ");
                   return (
                     <li key={r.phone || `name:${r.name}`}>
-                      <Link href={intakeHrefFor(locale, digits, r)} aria-label={t("ctx_new_order_for", { name: label })} title={t("ctx_new_order_for", { name: label })}
+                      <Link href={intakeHrefFor(locale, digits, r)} aria-label={`${t("ctx_new_order_for", { name: label })} ${detail}`} title={t("ctx_new_order_for", { name: label })}
                         className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-admin-line bg-admin-soft px-3 py-2 text-[15px] text-ink transition-colors hover:border-ink/40">
                         <span className="min-w-0">
                           <span className="block truncate font-bold">{label}</span>
                           <span className="block truncate text-[13px] text-mute-600">
-                            {[r.lastAddress?.city, `×${r.orderCount}`].filter(Boolean).join(" · ")}
+                            {detail}
                           </span>
                         </span>
                         <Plus size={16} weight="bold" aria-hidden className="shrink-0 text-rouge" />

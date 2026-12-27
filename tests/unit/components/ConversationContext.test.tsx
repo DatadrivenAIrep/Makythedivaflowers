@@ -48,17 +48,17 @@ describe("ConversationContext", () => {
     expect(screen.getByRole("link", { name: /ctx_view_profile/ })).toHaveAttribute(
       "href", "/es/admin/customers/cus_1",
     );
-    expect(screen.getByRole("link", { name: "ctx_new_order_for Mamá" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^ctx_new_order_for Mamá / })).toHaveAttribute(
       "href", "/es/admin/intake?phone=5165550100&rphone=5165559999&rname=Mam%C3%A1",
     );
-    expect(screen.getByRole("link", { name: "ctx_new_order_for Sofía" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^ctx_new_order_for Sofía / })).toHaveAttribute(
       "href", "/es/admin/intake?phone=5165550100&rphone=5165558888&rname=Sof%C3%ADa",
     );
 
     // Top 4 only until "show more".
-    expect(screen.queryByRole("link", { name: "ctx_new_order_for R4" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^ctx_new_order_for R4\b/ })).toBeNull();
     fireEvent.click(screen.getByText("ctx_show_more 1"));
-    expect(screen.getByRole("link", { name: "ctx_new_order_for R4" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^ctx_new_order_for R4\b/ })).toBeInTheDocument();
   });
 
   it("recognizes a number that has only received flowers", async () => {

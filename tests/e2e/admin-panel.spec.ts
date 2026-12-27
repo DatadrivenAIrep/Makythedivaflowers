@@ -586,3 +586,191 @@ test("on a sideways phone, the save bar goes at the end instead of covering the 
   await save.scrollIntoViewIfNeeded();
   await expect(save).toBeInViewport();
 });
+
+const FULL_CUSTOMER = "María Fernanda Etcheverry-Villanueva de los Santos";
+let customersSeeded: Promise<{ full: string; empty: string }> | undefined;
+/** One customer with everything on the profile, and one with nothing but an order. */
+function seedCustomers(page: Page) {
+  customersSeeded ??= (async () => {
+    const full = { phone: "5165550611", name: FULL_CUSTOMER, email: "maria.fernanda.etcheverry@example.com", messagingChannel: "none" };
+    for (let i = 0; i < 12; i++) {
+      await seedOrder(page, {
+        customer: full,
+        fulfillment: {
+          method: "delivery", recipient: { name: `Destinataria número ${i % 6} de apellido largo`, phone: `516555072${i % 6}` },
+          window: { date: await page.evaluate(() => new Date().toLocaleDateString("en-CA")), slot: "afternoon" },
+          address: { street1: "1250 Northern Boulevard, Suite 400", city: "Roslyn", state: "NY", zip: "11576", country: "US" },
+        },
+        payment: i % 2 ? { status: "paid", method: "zelle" } : { status: "pending" },
+      });
+    }
+    await seedOrder(page, { customer: { phone: "5165550622", name: "Zoe", messagingChannel: "none" } });
+    const idOf = async (q: string) => (await (await page.request.get(`/api/admin/customers?q=${q}`)).json()).customers[0].id as string;
+    const id = await idOf(full.phone);
+    const post = async (path: string, data: unknown) => expect((await page.request.post(path, { data })).ok(), path).toBe(true);
+    for (const tag of ["boda", "vecina", "hotel", "iglesia", "corporativo", "prefiere llamadas", "paga en efectivo", "no tocar el timbre"])
+      await post(`/api/admin/customers/${id}/tags`, { tag });
+    const inDays = (n: number) => page.evaluate((d) => {
+      const at = new Date(); at.setDate(at.getDate() + d);
+      return { month: at.getMonth() + 1, day: at.getDate() };
+    }, n);
+    await post(`/api/admin/customers/${id}/dates`, { kind: "birthday", label: "su esposa Guadalupe Montenegro", ...(await inDays(0)) });
+    await post(`/api/admin/customers/${id}/dates`, { kind: "anniversary", year: 2010, ...(await inDays(5)) });
+    await post(`/api/admin/customers/${id}/dates`, { kind: "custom", label: "apertura del local", ...(await inDays(20)) });
+    await post(`/api/admin/customers/${id}/preferences`, { kind: "favorite_flower", value: "peonías" });
+    await post(`/api/admin/customers/${id}/preferences`, { kind: "dislike", value: "lirios" });
+    await post("/api/admin/accounts", { name: "Hotel Etcheverry", billingPhone: full.phone });
+    return { full: id, empty: await idOf("5165550622") };
+  })();
+  return customersSeeded;
+}
+
+/** Conversations as the server would send them: long, with a photo and with a link that has no spaces. */
+async function fakeMessages(page: Page) {
+  const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+  const talk = (key: string, name: string, phone: string, unread: number) =>
+    ({ key, name, phone, lastAt: at(5), lastPreview: "¿Pueden entregar antes de las 3?", lastDirection: "in", count: 30, unread });
+  const people = [talk("largo", FULL_CUSTOMER, "5165550611", 2), talk("luis", "Luis Ortega", "5165550199", 0)];
+  const lines = Array.from({ length: 24 }, (_, i) => ({
+    id: `m${i}`, direction: i % 2 ? "out" : "in", kind: i % 2 ? "transactional" : "inbound", at: at(200 - i),
+    text: `Mensaje ${i}: quisiera confirmar la entrega de las flores para la recepción de mañana por la tarde.`,
+    ...(i % 2 ? { template: "order_received", status: i === 5 ? "failed" : "sent" } : {}),
+  }));
+  const thread = [
+    ...lines,
+    { id: "foto", direction: "out", kind: "transactional", template: "delivered", status: "sent", text: "Entregado", mediaUrl: "/foto-de-prueba.svg", at: at(8) },
+    { id: "enlace", direction: "out", kind: "campaign", text: `https://example.com/${"rosas-y-peonias-".repeat(12)}`, at: at(7) },
+    { id: "fin", direction: "in", kind: "inbound", text: "Este es el último mensaje.", at: at(5) },
+  ];
+  await page.route("**/foto-de-prueba.svg", (r) => r.fulfill({
+    contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#c9a"/></svg>',
+  }));
+  await page.route("**/api/admin/messages", (r) => r.fulfill({ json: { conversations: people } }));
+  await page.route("**/api/admin/messages/*/read", (r) => r.fulfill({ json: { ok: true } }));
+  for (const c of people)
+    await page.route(`**/api/admin/messages/${c.key}`, (r) => r.fulfill({ json: { conversation: c, thread } }));
+}
+
+async function expectWell(page: Page) {
+  await expectNoSideScroll(page);
+  await expectNoCutControls(page);
+  await expectTouchSize(page, "main");
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+}
+
+for (const locale of ["es", "en"]) {
+  for (const width of [390, 820, 1280]) {
+    test(`${locale} at ${width}px: messages, customers and occasions read well and fit`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/customers`);
+      const { full, empty } = await seedCustomers(page);
+      for (const route of ["customers", `customers/${full}`, `customers/${empty}`, "occasions"]) {
+        await page.goto(`/${locale}/admin/${route}`);
+        await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => {});
+        await expectWell(page);
+      }
+      await fakeMessages(page);
+      await page.goto(`/${locale}/admin/messages`);
+      const talk = page.getByRole("button", { name: FULL_CUSTOMER });
+      await expect(talk).toBeVisible();
+      await expectWell(page);
+      await talk.click();
+      await expect(page.getByText("Este es el último mensaje.")).toBeInViewport({ ratio: 1 });
+      await expectWell(page);
+    });
+  }
+}
+
+test("on a phone, one conversation is left and another one opened", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "/es/admin/customers");
+  await fakeMessages(page);
+  await page.goto("/es/admin/messages");
+  for (const name of [FULL_CUSTOMER, "Luis Ortega"]) {
+    await page.getByRole("button", { name }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByText("Este es el último mensaje.")).toBeInViewport({ ratio: 1 });
+    const back = page.getByRole("button", { name: "Volver a las conversaciones" });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await back.click();
+    await expect(page.getByRole("searchbox")).toBeVisible();
+  }
+});
+
+test("without a connection, messages, customers and notes say so and recover", async ({ page, context }) => {
+  await login(page, "/es/admin/customers");
+  const { empty } = await seedCustomers(page);
+  const alert = page.locator("main").getByRole("alert");
+
+  await fakeMessages(page);
+  await page.goto("/es/admin/messages");
+  await expect(page.getByRole("button", { name: "Luis Ortega" })).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Luis Ortega" }).click();
+  await expect(alert).toContainText("No se pudo cargar esta conversación.");
+  await context.setOffline(false);
+  await fakeMessages(page);
+  await alert.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("Este es el último mensaje.")).toBeVisible();
+
+  await page.goto("/es/admin/customers");
+  await page.waitForLoadState("networkidle");
+  await context.setOffline(true);
+  await page.getByRole("searchbox").fill("Zoe");
+  await expect(alert).toBeVisible();
+  await context.setOffline(false);
+  await alert.getByRole("button", { name: "Reintentar" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Zoe", exact: true })).toBeVisible();
+
+  await page.goto(`/es/admin/customers/${empty}`);
+  await page.waitForLoadState("networkidle");
+  const notes = page.getByRole("region", { name: "Notas" });
+  await notes.getByRole("textbox").fill("Timbre roto");
+  await context.setOffline(true);
+  await notes.getByRole("button", { name: "Guardar notas" }).click();
+  await expect(notes.getByRole("alert")).toBeVisible();
+  await expect(notes.getByRole("textbox")).toHaveValue("Timbre roto");
+  await context.setOffline(false);
+  await notes.getByRole("button", { name: "Guardar notas" }).click();
+  await expect(notes.getByText("Guardado")).toBeVisible();
+  await expect(notes.getByRole("alert")).toHaveCount(0);
+});
+
+test("what is saved on a profile is still there after reloading", async ({ page }) => {
+  await login(page, "/es/admin/customers");
+  await seedOrder(page, { customer: { phone: "5165550633", name: "Nora", messagingChannel: "none" } });
+  await page.goto("/es/admin/customers");
+  await page.getByRole("searchbox").fill("5165550633");
+  await page.getByRole("link", { name: "Nora", exact: true }).click();
+  await page.getByRole("button", { name: "Editar nombre" }).click();
+  await page.getByRole("textbox", { name: "Nombre" }).fill("Nora Salcedo");
+  await page.getByRole("button", { name: "Guardar nombre" }).click();
+  await expect(page.getByRole("heading", { name: "Nora Salcedo" })).toBeVisible();
+  await page.getByRole("radio", { name: "Español" }).click();
+  await expect(page.getByRole("radio", { name: "Español" })).toBeChecked();
+  const add = async (field: string, value: string) => {
+    await page.getByRole("textbox", { name: field }).or(page.getByRole("combobox", { name: field })).fill(value);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: `Quitar ${value}` })).toBeVisible();
+  };
+  await add("Etiquetas", "vecina");
+  await add("Flores favoritas", "dalias");
+  const notes = page.getByRole("region", { name: "Notas" });
+  await notes.getByRole("textbox").fill("Llamar por la tarde");
+  await notes.getByRole("button", { name: "Guardar notas" }).click();
+  await expect(notes.getByText("Guardado")).toBeVisible();
+  await page.getByLabel("Para quién").fill("su mamá");
+  await page.getByRole("button", { name: "Añadir fecha" }).click();
+  await expect(page.getByText("· su mamá")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Nora Salcedo" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Español" })).toBeChecked();
+  for (const value of ["vecina", "dalias"]) await expect(page.getByRole("button", { name: `Quitar ${value}` })).toBeVisible();
+  await expect(notes.getByRole("textbox")).toHaveValue("Llamar por la tarde");
+  await expect(page.getByText("· su mamá")).toBeVisible();
+});
