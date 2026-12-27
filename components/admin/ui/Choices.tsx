@@ -25,7 +25,7 @@ const LOOK = {
   },
   segmented: {
     group: "flex max-w-full flex-wrap rounded-[24px] bg-admin-neutral p-0.5 sm:inline-flex",
-    button: "min-h-11 min-w-11 flex-1 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors",
+    button: "min-h-11 min-w-11 flex-auto whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors",
     on: "bg-white font-bold text-ink shadow-sm",
     off: "text-admin-neutral-ink enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-50",
   },

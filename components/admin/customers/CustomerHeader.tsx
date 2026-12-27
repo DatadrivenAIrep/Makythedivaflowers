@@ -96,7 +96,7 @@ export default function CustomerHeader({ locale, data, failed, onRename, onLocal
               <div className="mt-1 flex flex-wrap items-center gap-x-4 text-[15px] text-mute-600">
                 <a href={`tel:${customer.phone}`} className={CONTACT}>{customer.phone}</a>
                 {customer.email && <a href={`mailto:${customer.email}`} className={CONTACT}>{customer.email}</a>}
-                {customer.messagingChannel && <span>{t("channel_label")}: {customer.messagingChannel}</span>}
+                {customer.messagingChannel && customer.messagingChannel !== "none" && <span>{t("channel_label")}: {customer.messagingChannel}</span>}
               </div>
             </div>
           </div>

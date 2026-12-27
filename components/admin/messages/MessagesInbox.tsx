@@ -147,7 +147,10 @@ export default function MessagesInbox({ locale }: { locale: string }) {
                   {open?.phone && <div className="truncate text-[13px] text-mute-600">{open.phone}</div>}
                 </div>
                 {open?.phone && (
-                  <AdminButton icon={WhatsappLogo} href={whatsappHref(open.phone)} target="_blank" rel="noreferrer">{t("reply_whatsapp")}</AdminButton>
+                  <AdminButton icon={WhatsappLogo} href={whatsappHref(open.phone)} target="_blank" rel="noreferrer">
+                    {/* On phones the room goes to the name. */}
+                    <span className="sr-only sm:not-sr-only">{t("reply_whatsapp")}</span>
+                  </AdminButton>
                 )}
               </div>
               {/* Context sits above the thread on narrow screens and to its right on wide ones. */}

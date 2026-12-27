@@ -651,7 +651,15 @@ async function fakeMessages(page: Page) {
     await page.route(`**/api/admin/messages/${c.key}`, (r) => r.fulfill({ json: { conversation: c, thread } }));
 }
 
+/** Text wider than its own button runs into the next one without ever widening the page. */
+async function expectTextInsideButtons(page: Page) {
+  const spilled = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("main button")]
+    .filter((b) => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent));
+  expect(spilled, `text outside its button on ${page.url()}`).toEqual([]);
+}
+
 async function expectWell(page: Page) {
+  await expectTextInsideButtons(page);
   await expectNoSideScroll(page);
   await expectNoCutControls(page);
   await expectTouchSize(page, "main");
@@ -690,7 +698,9 @@ test("on a phone, one conversation is left and another one opened", async ({ pag
   await page.goto("/es/admin/messages");
   for (const name of [FULL_CUSTOMER, "Luis Ortega"]) {
     await page.getByRole("button", { name }).click();
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    const heading = page.getByRole("heading", { name });
+    await expect(heading).toBeVisible();
+    expect((await heading.boundingBox())!.width, "room for the name").toBeGreaterThan(140);
     await expect(page.getByText("Este es el último mensaje.")).toBeInViewport({ ratio: 1 });
     const back = page.getByRole("button", { name: "Volver a las conversaciones" });
     await expect(back).toBeInViewport({ ratio: 1 });
