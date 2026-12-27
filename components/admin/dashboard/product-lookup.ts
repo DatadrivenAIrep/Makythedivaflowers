@@ -39,10 +39,6 @@ export function resolveLine(line: CartLine): ResolvedLine {
   };
 }
 
-export function resolveOrderLines(order: Order): ResolvedLine[] {
-  return order.lines.map(resolveLine);
-}
-
 // Short headline for cards/rows, e.g. "Winter Moss + 1 más".
 export function lineSummaryName(order: Order): string {
   if (order.lines.length === 0) return "—";

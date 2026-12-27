@@ -81,7 +81,7 @@ export default function ChargesEditor({ item, runOp, autoFocus }: Props) {
 
   return (
     <div>
-      <h4 className="mb-1 text-sm text-mute-500">{t("charges")}</h4>
+      <h3 className="mb-1 text-sm text-mute-500">{t("charges")}</h3>
       <ul>
         {charges.map((c, index) => (
           <li key={index} className="flex flex-wrap items-center gap-2 border-t border-mute-200">

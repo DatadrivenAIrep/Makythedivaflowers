@@ -5,34 +5,17 @@ import { it, expect } from "vitest";
 const FACTORY =
   /\b(?:bg|text|border|ring|from|to|divide|fill|stroke|outline)(?:-[lrtbxy])?-(?:red|rose|pink|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|stone|slate|gray|zinc)-\d{2,3}\b/g;
 
-/** Files already redesigned; grows with each delivery. */
-const REDESIGNED = [
-  ...["AdminButton", "BandejaView", "PendingCard", "SmsInboxWidget", "ReceivablesSection", "NewRequests", "ActivityFeed",
-    "OrderActions", "OrderDetailDrawer", "OrderEditForm", "OrderHistoryList", "DigitalCardSection", "InvoiceSendPanel", "DeliverSheet",
-    "RunSheetView", "RunSheetList", "CashCloseView", "CashCollected", "CashCount", "AmountRow",
-    "LedgerFilters", "MoreSections", "LedgerView", "LedgerRow", "LedgerBulkBar"]
-    .map((f) => `components/admin/dashboard/${f}.tsx`),
-  ...["CustomerBlock", "ChannelPicker", "LanguagePicker", "AddressAutocomplete",
-    "FulfillmentBlock", "FuneralHomePicker", "CardMessageField", "ProductPicker", "CartLines",
-    "CartTotals", "TaxExemptToggle", "PromoField", "PaymentBlock", "IntakeForm", "IntakeNotices", "SaveBar", "DraftsDrawer"].map((f) => `components/admin/intake/${f}.tsx`),
-  "components/admin/TaxExemptFields.tsx",
-  ...readdirSync("components/admin/accounts").map((f) => `components/admin/accounts/${f}`),
-  ...readdirSync("components/admin/occasions").map((f) => `components/admin/occasions/${f}`),
-  ...readdirSync("components/admin/customers").map((f) => `components/admin/customers/${f}`),
-  ...readdirSync("components/admin/promos").map((f) => `components/admin/promos/${f}`),
-  ...readdirSync("components/admin/gift-cards").map((f) => `components/admin/gift-cards/${f}`),
-  ...readdirSync("components/admin/metrics").map((f) => `components/admin/metrics/${f}`),
-  ...readdirSync("components/admin/events").map((f) => `components/admin/events/${f}`),
-  ...readdirSync("components/admin/products").map((f) => `components/admin/products/${f}`),
-  ...readdirSync("components/admin/settings").map((f) => `components/admin/settings/${f}`),
-  ...readdirSync("components/admin/campaigns").map((f) => `components/admin/campaigns/${f}`),
-  ...readdirSync("components/admin/pipeline").map((f) => `components/admin/pipeline/${f}`),
-  ...readdirSync("components/admin/messages").map((f) => `components/admin/messages/${f}`),
-  ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
-];
+/** The whole panel, except what is not a panel screen: the shop's TV and the printed event sheet. */
+const PANEL = ["components/admin", "app/[locale]/admin"]
+  .flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f}`))
+  .filter((f) => /\.tsx?$/.test(f) && !/\/admin\/tv\/|\/\[id\]\/print\//.test(f));
 
-it.each(REDESIGNED)("%s uses no factory colors", (file) => {
+it.each(PANEL)("%s uses no factory colors", (file) => {
   expect(readFileSync(file, "utf8").match(FACTORY) ?? []).toEqual([]);
+});
+
+it.each(PANEL)("%s doesn't use the public site's card corners", (file) => {
+  expect(readFileSync(file, "utf8")).not.toMatch(/rounded-bento/);
 });
 
 /** Plain `bg-bone` is the page's own color: a card painted with it would vanish. */

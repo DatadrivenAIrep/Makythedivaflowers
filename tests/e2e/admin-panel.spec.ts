@@ -139,10 +139,10 @@ for (const width of [360, 390]) {
     await login(page, "/es/admin/products");
     const main = page.locator("main");
     for (let i = 0; i < 6; i++) {
-      await main.getByRole("button", { name: "Editar precio" }).nth(i * 2).click();
-      await expect(main.getByRole("button", { name: "Guardar" })).toBeVisible();
+      await main.getByRole("button", { name: /^Editar precio/ }).nth(i * 2).click();
+      await expect(main.getByRole("button", { name: /^Guardar precio/ })).toBeVisible();
       await expectNoCutControls(page);
-      await main.getByRole("button", { name: "Cancelar" }).click();
+      await main.getByRole("button", { name: /^Cancelar/ }).click();
     }
   });
 
@@ -1014,4 +1014,278 @@ test("a payment typed with a comma, the terms, a code and a voided card are stil
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Operación" })).toBeFocused();
   await expect(page.getByRole("tabpanel", { name: "Operación" })).toBeVisible();
+});
+
+// ─── Pipeline, campaigns, events, settings and catalog prices ────────────────
+
+const LONG_LEAD = "Alejandra Guadalupe Montenegro de la Torre y Villavicencio";
+const LONG_EVENT = "Boda de Alejandra Guadalupe Montenegro y Juan Sebastián Villavicencio en el jardín";
+
+const patched = async (page: Page, url: string, data: unknown) =>
+  expect((await page.request.patch(url, { data })).ok(), url).toBe(true);
+
+const ymd = (page: Page, days: number) => page.evaluate((d) => {
+  const at = new Date(); at.setDate(at.getDate() + d);
+  return at.toLocaleDateString("en-CA");
+}, days);
+
+/** A lead on every stage, one of them late; two drafts and someone to send them to; three events, one with bases still out. */
+let studioSeeded: Promise<{ event: string }> | undefined;
+function seedStudio(page: Page) {
+  studioSeeded ??= (async () => {
+    const lead = async (name: string, stage: string | null, over = {}) => {
+      const { inquiry } = await created(page, "/api/admin/inquiries", {
+        type: "wedding", contact: { name, email: "alejandra.montenegro.de.la.torre@example.com", phone: "5165550801" }, budgetBand: "25k+", ...over,
+      });
+      if (stage) await patched(page, `/api/admin/inquiries/${inquiry.id}`, { stage });
+      return inquiry.id as string;
+    };
+    const late = await lead(LONG_LEAD, "contactado", { eventDate: await ymd(page, 200), venue: "The Swan Club on the Harbor, Roslyn", guests: 240, notes: "Prefiere peonías" });
+    await patched(page, `/api/admin/inquiries/${late}`, { followUpDate: await ymd(page, -3) });
+    await lead("Nora Salcedo", null, { type: "event", company: "Fundación Bryant", frequency: "monthly" });
+    await lead("Laura Pineda", "propuesta", { budgetBand: "10-25k" });
+    await lead("Marisol Vega", "reservado", { budgetBand: "5-10k" });
+    await lead("Susan Klein", "completado", { budgetBand: "open" });
+
+    await created(page, "/api/admin/orders", {
+      source: "phone", customer: { phone: "5165550802", name: "Ana Restrepo", messagingChannel: "sms" }, fulfillment: { method: "in-store" },
+      lines: [{ kind: "custom", title: "Ramo", priceCents: 7500, qty: 1 }], payment: { status: "pending" },
+    });
+    const { customers } = await (await page.request.get("/api/admin/customers?q=5165550802")).json();
+    await created(page, `/api/admin/customers/${customers[0].id}/tags`, { tag: "sms-marketing" });
+    await created(page, "/api/admin/campaigns", { bodyEs: "Hola {nombre}, esta semana los centros de mesa de otoño vienen con 10% de descuento. Escríbenos y te apartamos el tuyo.", bodyEn: "" });
+    await created(page, "/api/admin/campaigns", { bodyEs: "Borrador para abrir, {nombre}", bodyEn: "Draft to open, {nombre}" });
+
+    const { material: base } = await created(page, "/api/admin/materials", { kind: "base", name: "Base dorada alta con candelabro" });
+    const { material: rose } = await created(page, "/api/admin/materials", { kind: "flower", name: "Rosa Quicksand", unit: "stem" });
+    const event = async (name: string, days: number, over = {}) => {
+      const { event: { id } } = await created(page, "/api/admin/events", { name, type: "wedding", eventDate: await ymd(page, days), venue: "The Swan Club", ...over });
+      return id as string;
+    };
+    const fill = async (id: string) => {
+      const op = (data: unknown) => created(page, `/api/admin/events/${id}/ops`, data);
+      const section = (await op({ op: "section.add", name: "Recepción" })).event.sections.at(-1).id;
+      const item = (await op({ op: "item.add", sectionId: section, name: "Centros de mesa altos" })).event.sections.at(-1).items[0].id;
+      await op({ op: "recipe.set", itemId: item, lines: [{ materialId: rose.id, qtyPerItem: 40, rented: false }, { materialId: base.id, qtyPerItem: 1, rented: true }] });
+    };
+    const next = await event(LONG_EVENT, 21);
+    await fill(next);
+    await fill(await event("Boda pasada", -20));
+    await event("Gala Bryant", 60, { type: "event" });
+    return { event: next };
+  })();
+  return studioSeeded;
+}
+
+for (const locale of ["es", "en"]) {
+  for (const width of [390, 820, 1280]) {
+    const say = (es: string, en: string) => (locale === "es" ? es : en);
+    test(`${locale} at ${width}px: pipeline and campaigns read well and fit`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/pipeline`);
+      await seedStudio(page);
+      await page.reload();
+      await expectWell(page);
+      await page.getByRole("button", { name: say("Nuevo lead", "New lead") }).click();
+      await expectDialogWell(page);
+      await page.getByRole("button", { name: LONG_LEAD }).first().click();
+      await page.getByRole("dialog").getByRole("button", { name: say("Marcar perdido", "Mark lost") }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(1); // the panel behind is out of reach
+      await expectTouchSize(page, "[role=dialog]");
+      await page.keyboard.press("Escape");
+      await expectDialogWell(page);
+
+      await page.goto(`/${locale}/admin/campaigns`);
+      await expect(page.getByRole("button", { name: say("Abrir", "Open") }).first()).toBeVisible();
+      await expectWell(page);
+      await page.getByRole("button", { name: say("Abrir", "Open") }).first().click();
+      const send = page.getByRole("button", { name: say("Enviar a", "Send to") });
+      await expect(send).toBeEnabled();
+      await expectWell(page);
+      await page.getByRole("textbox").first().press("End");
+      await page.keyboard.type(" hoy");
+      await expect(send).toBeDisabled();
+      await expectWell(page);
+    });
+
+    test(`${locale} at ${width}px: events, their sheet and materials read well and fit`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/events`);
+      const { event } = await seedStudio(page);
+      await page.reload();
+      await expect(page.getByText(LONG_EVENT).first()).toBeVisible();
+      await expectWell(page);
+      await page.getByRole("button", { name: say("Nuevo evento", "New event") }).click();
+      await expectDialogWell(page);
+      for (const route of [`events/${event}`, "events/materials"]) {
+        await page.goto(`/${locale}/admin/${route}`);
+        await expectWell(page);
+      }
+    });
+
+    test(`${locale} at ${width}px: settings and catalog prices read well and fit`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/settings`);
+      await expect(page.getByRole("switch")).toHaveCount(2);
+      await expectWell(page);
+      await page.goto(`/${locale}/admin/products`);
+      await page.getByRole("searchbox").fill("rose");
+      await page.getByRole("button", { name: say("Editar precio", "Edit price") }).first().click();
+      await page.keyboard.type("x");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main").getByText(say("Escribe un precio", "Type a price"))).toBeVisible();
+      await expectWell(page);
+    });
+  }
+}
+
+test("without a connection, pipeline, campaigns, events, settings and prices say so and recover", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await login(page, "/es/admin/pipeline");
+  await seedStudio(page);
+  await page.reload();
+  const alert = page.locator("main, [role=dialog]").getByRole("alert");
+
+  await page.getByRole("button", { name: "Laura Pineda" }).first().click();
+  const stage = page.getByLabel("Etapa");
+  await expect(stage).toBeEnabled();
+  await context.setOffline(true);
+  await stage.selectOption("contactado");
+  await expect(alert).toContainText("No se guardó");
+  await expect(stage).toHaveValue("propuesta");
+  await context.setOffline(false);
+  await stage.selectOption("contactado");
+  await expect(stage).toHaveValue("contactado");
+  await expect(alert).toHaveCount(0);
+  await stage.selectOption("propuesta");
+  await expect(stage).toBeEnabled();
+
+  await page.goto("/es/admin/campaigns");
+  await page.getByRole("textbox").first().fill("Hola {nombre}, sin conexión");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(alert).toContainText("No se pudo guardar");
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(page.getByText("Hola Ana, sin conexión")).toBeVisible();
+
+  await page.goto("/es/admin/events");
+  await page.getByRole("button", { name: "Nuevo evento" }).click();
+  await page.keyboard.type("Sin conexión");
+  await context.setOffline(true);
+  await page.keyboard.press("Enter");
+  await expect(alert).toContainText("Revisa la lista de eventos");
+  await context.setOffline(false);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.goto("/es/admin/settings");
+  const live = page.getByRole("switch", { name: "SMS en vivo" });
+  const was = await live.getAttribute("aria-checked");
+  await context.setOffline(true);
+  await live.click();
+  await expect(alert).toContainText("No se pudo guardar");
+  await expect(live).toHaveAttribute("aria-checked", was!);
+  await context.setOffline(false);
+
+  await page.goto("/es/admin/products");
+  await page.getByRole("button", { name: /^Editar precio/ }).first().click();
+  await context.setOffline(true);
+  await page.keyboard.press("Enter");
+  await expect(alert).toContainText("El precio no se guardó");
+  await context.setOffline(false);
+});
+
+test("settings that don't load are never shown as empty, and come back", async ({ page }) => {
+  await login(page, "/es/admin/promos");
+  await page.route("**/api/admin/settings", (r) => r.abort());
+  await page.goto("/es/admin/settings");
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(2);
+  await expect(page.getByText("Sin configurar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Guardar link" })).toBeDisabled();
+  await expectNoSideScroll(page);
+  await page.unroute("**/api/admin/settings");
+  const again = page.getByRole("button", { name: "Reintentar" });
+  for (const left of [1, 0]) {
+    await again.first().click();
+    await expect(again).toHaveCount(left);
+  }
+  await expect(page.getByRole("switch")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Guardar link" })).toBeEnabled();
+});
+
+test("with the keyboard alone: a lead is noted and lost, a campaign goes out in simulation, a price and the review link stay", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "/es/admin/pipeline");
+  await seedStudio(page);
+  const name = `Lead ${Date.now().toString(36)}`;
+  await page.getByRole("button", { name: "Nuevo lead" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(name);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("ana@example.com");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("5165550803");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const card = page.getByRole("button", { name });
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Notas").focus();
+  await page.keyboard.type("Llamar el lunes");
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Guardado" })).toBeVisible();
+  await page.reload();
+  await card.press("Enter");
+  await expect(page.getByLabel("Notas")).toHaveValue("Llamar el lunes");
+  await page.getByRole("button", { name: "Marcar perdido" }).press("Enter");
+  await page.keyboard.type("Eligió otra florería");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /^Marcar perdido/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+
+  await page.goto("/es/admin/campaigns");
+  await page.getByRole("textbox").first().fill(`Hola {nombre}, ${name}`);
+  await page.getByRole("button", { name: "Guardar borrador" }).press("Enter");
+  await expect(page.getByText(`Hola Ana, ${name}`)).toBeVisible();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: /^Enviar a \d+ clientes/ }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Campaña enviada" })).toBeVisible();
+  await expect(page.getByTestId("stat-failed")).toHaveText("0");
+  await page.reload();
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toContainText("Enviada");
+
+  await page.goto("/es/admin/products");
+  const edit = page.getByRole("button", { name: /^Editar precio/ }).first();
+  const label = (await edit.getAttribute("aria-label"))!;
+  await edit.press("Enter");
+  await page.keyboard.type("85,50"); // replaces what was there
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Guardado")).toBeVisible();
+  await expect(edit).toBeFocused();
+  await page.reload();
+  await expect(page.getByText("$85.50").first()).toBeVisible();
+  await page.getByRole("button", { name: label.replace("Editar precio", "Restaurar precio base"), exact: true }).press("Enter");
+  await expect(page.getByText("Guardado")).toBeVisible();
+
+  await page.goto("/es/admin/settings");
+  const link = page.getByLabel("Dirección del link");
+  const save = page.getByRole("button", { name: "Guardar link" });
+  await expect(save).toBeEnabled();
+  const before = await link.inputValue();
+  await link.fill("https://g.page/r/prueba/review");
+  await save.press("Enter");
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.reload();
+  await expect(link).toHaveValue("https://g.page/r/prueba/review");
+  await link.fill(before);
+  await save.press("Enter");
+  await expect(page.getByRole("status")).toBeVisible();
 });

@@ -38,7 +38,7 @@ export default function CampaignSend(p: Props) {
     <Card className="space-y-5 sm:py-5">
       <SectionTitle title={t("preview_section")} />
       {p.dirty && <p role="status" className="rounded-xl bg-admin-attention px-3.5 py-2.5 text-[15px] text-admin-attention-ink">{t("dirty")}</p>}
-      <div className={`space-y-4 transition-opacity ${p.dirty ? "opacity-60" : ""}`}>
+      <div className="space-y-4">
         <p className="flex items-baseline gap-2">
           <span className="font-display text-[40px] leading-none text-ink">{preview.recipientCount}</span>
           <span className="text-[15px] text-mute-600">{t("recipients_label").toLowerCase()}</span>

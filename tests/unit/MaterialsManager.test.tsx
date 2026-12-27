@@ -124,7 +124,7 @@ describe("MaterialsManager", () => {
     try {
       const fetchMock = serve(json({ materials: [white, typo] }), json({ ok: true }), json({ materials: [white] }));
       manager();
-      await click(screen.getByRole("button", { name: "Fusionar Hortensia · blanca con otro" }));
+      await click(screen.getByRole("button", { name: "Fusionar con… Hortensia · blanca" }));
       await act(async () => { await vi.advanceTimersByTimeAsync(200); });
       expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/materials?q=&kind=flower");
       await click(within(row("Hortensia · blanca")).getByRole("button", { name: "Hydrangea · blanca" }));

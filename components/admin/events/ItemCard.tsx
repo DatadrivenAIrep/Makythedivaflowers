@@ -94,7 +94,7 @@ export default function ItemCard({ item, isNew }: { item: EventItem; isNew: bool
         </RecipeEditor>
         {shows("instructions") && (
           <div className="flex flex-wrap" onFocus={keep("instructions")}>
-            <h4 className="basis-full text-sm text-mute-500">{t("instructions")}</h4>
+            <h3 className="basis-full text-sm text-mute-500">{t("instructions")}</h3>
             <SavedField quiet multiline value={item.instructions} label={t("instructions")} placeholder={t("instructions")}
               selectOnMount={extras.instructions === "added"} maxLength={TEXT_LIMITS.long} className="-ml-3 w-[calc(100%+1.5rem)]"
               onSave={(instructions) => update({ instructions })} />

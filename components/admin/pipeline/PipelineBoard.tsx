@@ -89,9 +89,10 @@ export default function PipelineBoard({ locale, initial }: Props) {
         { id: "follow-ups", label: t("follow_ups_due"), value: String(due), highlight: due > 0 },
       ]} />
 
-      {/* Below 1024 px the five stages slide sideways inside this block; the keyboard can slide it too. */}
+      {/* Below 1024 px the five stages slide sideways inside this block; the keyboard can slide it too.
+          `relative` keeps the hidden texts for screen readers inside it: without it they widen the page. */}
       <div role="region" aria-label={t("title")} tabIndex={0}
-        className="-mx-4 flex snap-x scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-2 focus-visible:outline-2 focus-visible:outline-rouge lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
+        className="relative -mx-4 flex snap-x scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-2 focus-visible:outline-2 focus-visible:outline-rouge lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
         {ACTIVE_STAGES.map((stage) => (
           <section key={stage} aria-labelledby={`stage-${stage}`} className="w-[272px] shrink-0 snap-start space-y-2.5 rounded-[20px] bg-admin-neutral p-3 lg:w-auto lg:min-w-0">
             <div className="flex items-baseline gap-2 px-1">

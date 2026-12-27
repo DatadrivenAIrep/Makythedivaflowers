@@ -74,7 +74,7 @@ export default function RecipeEditor({ item, materials, runOp, children }: Props
 
   return (
     <div>
-      <h4 className={lines.length > 0 ? "mb-1 text-sm text-mute-500" : "sr-only"}>{t("recipe")}</h4>
+      <h3 className={lines.length > 0 ? "mb-1 text-sm text-mute-500" : "sr-only"}>{t("recipe")}</h3>
       <ul ref={list}>
         {lines.map((line, index) => {
           const material = materials[line.materialId] ?? picked[line.materialId];
