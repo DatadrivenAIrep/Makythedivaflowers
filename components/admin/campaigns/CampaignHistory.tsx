@@ -1,85 +1,65 @@
 "use client";
 import { useTranslations } from "next-intl";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Card from "@/components/admin/ui/Card";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
 import type { Campaign } from "@/lib/campaign-storage";
 import { formatDate } from "@/lib/format-datetime";
 import CampaignStatusBadge from "./CampaignStatusBadge";
 
-export default function CampaignHistory({
-  campaigns,
-  locale,
-  error,
-  onOpenDraft,
-}: {
-  campaigns: Campaign[];
+type Props = {
+  /** null until the first answer. */
+  campaigns: Campaign[] | null;
   locale: string;
-  error?: boolean;
+  failed: boolean;
+  busy: boolean;
+  onRetry: () => void;
   onOpenDraft: (id: string) => void;
-}) {
+};
+
+export default function CampaignHistory({ campaigns, locale, failed, busy, onRetry, onOpenDraft }: Props) {
   const t = useTranslations("admin_campaigns");
-
   return (
-    <section>
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">
-        {t("history")} · {campaigns.length}
-      </h2>
-
-      {error ? (
-        <div className="rounded border border-error/30 bg-rose-50 p-3 text-sm text-error">
-          {t("error_load")}
-        </div>
-      ) : campaigns.length === 0 ? (
-        <div className="rounded border border-ink/10 bg-white p-6 text-center text-sm text-ink/50">
-          {t("empty")}
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded border border-ink/10 bg-white">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-ink/10 text-left text-xs uppercase tracking-wide text-ink/50">
-                <th className="px-3 py-2 font-medium">{t("col_message")}</th>
-                <th className="px-3 py-2 font-medium">{t("col_status")}</th>
-                <th className="px-3 py-2 text-right font-medium">{t("col_recipients")}</th>
-                <th className="px-3 py-2 text-right font-medium">{t("col_sent")}</th>
-                <th className="px-3 py-2 text-right font-medium">{t("col_failed")}</th>
-                <th className="px-3 py-2 font-medium">{t("col_date")}</th>
-                <th className="px-3 py-2" aria-label={t("open_draft")} />
-              </tr>
-            </thead>
-            <tbody>
-              {campaigns.map((c) => (
-                <tr key={c.id} className="border-b border-ink/5 last:border-0 hover:bg-ink/5">
-                  <td className="max-w-[22ch] truncate px-3 py-2">{c.bodyEs}</td>
-                  <td className="px-3 py-2">
-                    <CampaignStatusBadge status={c.status} />
-                  </td>
-                  <td className="px-3 py-2 text-right text-ink/70">{c.recipientCount}</td>
-                  <td className="px-3 py-2 text-right font-semibold">{c.sentCount}</td>
-                  <td
-                    className={`px-3 py-2 text-right ${
-                      c.failedCount > 0 ? "font-semibold text-error" : "text-ink/40"
-                    }`}
-                  >
-                    {c.failedCount}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-ink/70">
-                    {formatDate(c.createdAt, locale)}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    {c.status === "draft" && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenDraft(c.id)}
-                        className="min-h-11 rounded-lg border border-ink/20 px-3 text-sm hover:bg-ink/5"
-                      >
-                        {t("open_draft")}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <section id="campaign-history" className="scroll-mt-32 space-y-3">
+      <SectionTitle title={t("history")} note={campaigns?.length} />
+      {failed && <Notice action={<AdminButton onClick={onRetry}>{t("retry")}</AdminButton>}>{t("error_load")}</Notice>}
+      {!campaigns?.length ? !failed && <Card><EmptyState loaded={campaigns !== null}>{t("empty")}</EmptyState></Card> : (
+        <Card className="p-0 sm:px-0">
+          <ul className="divide-y divide-admin-line">
+            {campaigns.map((c) => {
+              const draft = c.status === "draft";
+              const counts = [
+                [t("col_recipients"), c.recipientCount], [t("col_sent"), c.sentCount], [t("col_failed"), c.failedCount],
+              ] as const;
+              return (
+                <li key={c.id} className="grid gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_21rem_6rem] lg:items-center">
+                  <div className="min-w-0">
+                    <p id={`campaign-${c.id}`} className="line-clamp-2 text-[15px] text-ink [overflow-wrap:anywhere]">{c.bodyEs}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <CampaignStatusBadge status={c.status} />
+                      <span className="text-[13px] text-mute-600">{formatDate(c.createdAt, locale)}</span>
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-3 gap-3">
+                    {counts.map(([label, n], i) => (
+                      <div key={label}>
+                        <dt className="text-[13px] text-mute-600">{label}</dt>
+                        <dd className={`font-display text-lg ${i === 2 && n > 0 ? "text-admin-urgent-ink" : "text-ink"}`}>{draft ? "—" : n}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {draft && (
+                    <AdminButton className="justify-self-start lg:justify-self-end" disabled={busy} aria-describedby={`campaign-${c.id}`} onClick={() => onOpenDraft(c.id)}>
+                      {t("open_draft")}
+                    </AdminButton>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
       )}
     </section>
   );

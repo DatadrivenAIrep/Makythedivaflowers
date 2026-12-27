@@ -2424,7 +2424,19 @@
     "col_sent": "Sent",
     "col_failed": "Failed",
     "col_date": "Date",
-    "open_draft": "Open"
+    "open_draft": "Open",
+    "retry": "Try again",
+    "dirty": "You changed the message. Update the draft to send it.",
+    "preview_first": "Save the draft to see how the message will arrive and to how many customers.",
+    "save_failed": "It could not be saved. Try again.",
+    "save_locked": "This campaign was already sent or is being sent, and can't be changed.",
+    "saved_no_preview": "Saved, but the preview did not load.",
+    "open_failed": "That draft could not be opened. Try again.",
+    "send_unknown": "There was no answer. The messages may be going out: check the history before sending again.",
+    "send_refused": "Nothing was sent. Reload the page and try again.",
+    "already_sent": "This campaign had already been sent, so nothing new went out. The result is in the history.",
+    "see_history": "See history",
+    "result_title": "Campaign sent"
   },
   "admin_messages": {
     "title": "Messages",

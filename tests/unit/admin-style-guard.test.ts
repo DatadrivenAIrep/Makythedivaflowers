@@ -22,6 +22,7 @@ const REDESIGNED = [
   ...readdirSync("components/admin/promos").map((f) => `components/admin/promos/${f}`),
   ...readdirSync("components/admin/gift-cards").map((f) => `components/admin/gift-cards/${f}`),
   ...readdirSync("components/admin/metrics").map((f) => `components/admin/metrics/${f}`),
+  ...readdirSync("components/admin/campaigns").map((f) => `components/admin/campaigns/${f}`),
   ...readdirSync("components/admin/pipeline").map((f) => `components/admin/pipeline/${f}`),
   ...readdirSync("components/admin/messages").map((f) => `components/admin/messages/${f}`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
@@ -37,7 +38,6 @@ const ALLOWED: Record<string, number> = {
   "components/admin/tv/TvBoard.tsx": 1, // the shop TV, not part of the panel
   "components/admin/dashboard/DashboardShell.tsx": 1, // the page itself
   "components/admin/intake/IntakeForm.tsx": 1, // the page itself
-  "components/admin/campaigns/CampaignsPage.tsx": 1, // message bubble in the preview
 };
 
 it("no card uses the page's color", () => {

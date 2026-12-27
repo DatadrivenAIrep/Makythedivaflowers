@@ -2,6 +2,7 @@ import type { FulfillmentStatus, PaymentStatus } from "@/types/order";
 import type { PendingReason } from "@/lib/order-queue";
 import type { Segment } from "@/lib/customer-metrics";
 import type { GiftCardDisplayStatus } from "@/types/gift-card";
+import type { CampaignStatus } from "@/lib/campaign-storage";
 import type { AccountStatus, ScheduledSend, StatementStatus } from "@/types/house-account";
 
 /** What a status means at a glance. Color never says it alone: the words always go with it. */
@@ -37,6 +38,8 @@ export const STATEMENT_TONE: Record<StatementStatus, StatusTone> = { open: "atte
 export const SEND_TONE: Record<ScheduledSend["status"], StatusTone> = {
   scheduled: "neutral", sending: "brand", sent: "good", skipped: "neutral", failed: "urgent", canceled: "neutral",
 };
+
+export const CAMPAIGN_TONE: Record<CampaignStatus, StatusTone> = { draft: "neutral", sending: "brand", sent: "good" };
 
 /** Text on white. */
 export const TONE_TEXT: Record<StatusTone, string> = {

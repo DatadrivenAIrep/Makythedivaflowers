@@ -1,414 +1,237 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  Megaphone,
-  FloppyDisk,
-  PaperPlaneTilt,
-  CheckCircle,
-  WarningCircle,
-} from "@phosphor-icons/react/dist/ssr";
+import type { Outcome } from "@/components/admin/accounts/Result";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
-import type { Campaign } from "@/lib/campaign-storage";
-import { smsSegments } from "@/lib/sms-segments";
+import Card from "@/components/admin/ui/Card";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
+import StatBand from "@/components/admin/ui/StatBand";
 import type { CampaignTemplate } from "@/data/campaign-templates";
+import type { Campaign } from "@/lib/campaign-storage";
+import CampaignComposer from "./CampaignComposer";
 import CampaignHistory from "./CampaignHistory";
-import CampaignTemplates from "./CampaignTemplates";
+import CampaignSend, { type Preview } from "./CampaignSend";
 
-type Preview = {
-  recipientCount: number;
-  previewEs: string;
-  previewEn: string;
-  segmentsEs: number;
-  segmentsEn: number;
-};
-
-type TestState = { state: "idle" | "sending" | "ok" | "error"; msg?: string };
-type SendResult = { sent: number; failed: number; skipped: number };
+type Tally = { sent: number; failed: number; skipped: number };
+type Doing = "open" | "save" | "preview" | "send";
+/** Where a problem shows: by the save button, by the send button, or above the page. */
+type Problem = { at: "save" | "send" | "top"; text: string; action?: "preview" | "history" };
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 export default function CampaignsPage({ locale }: { locale: string }) {
   const t = useTranslations("admin_campaigns");
-
   const [bodyEs, setBodyEs] = useState("");
   const [bodyEn, setBodyEn] = useState("");
   const [draftId, setDraftId] = useState<string | null>(null);
+  /** The text the server holds, which is what would go out. Null when there is none, or it can't be told. */
+  const [saved, setSaved] = useState<{ bodyEs: string; bodyEn: string } | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [doing, setDoing] = useState<Doing | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [testOutcome, setTestOutcome] = useState<Outcome | null>(null);
+  /** The mass send got no answer: it may be going out right now. */
+  const [unsure, setUnsure] = useState(false);
+  const [result, setResult] = useState<Tally | null>(null);
+  const [history, setHistory] = useState<Campaign[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  // State arrives a beat late: two presses in the same instant would do it twice.
+  const inFlight = useRef(false);
+  const resultRef = useRef<HTMLDivElement>(null);
 
-  const [testTo, setTestTo] = useState("");
-  const [testLocale, setTestLocale] = useState<"es" | "en">("es");
-  const [test, setTest] = useState<TestState>({ state: "idle" });
-
-  const [busy, setBusy] = useState(false);
-  const [sendResult, setSendResult] = useState<SendResult | null>(null);
-
-  const [history, setHistory] = useState<Campaign[]>([]);
-  const [historyError, setHistoryError] = useState(false);
+  const dirty = draftId !== null && (!saved || bodyEs.trim() !== saved.bodyEs.trim() || bodyEn.trim() !== saved.bodyEn.trim());
 
   const loadHistory = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/campaigns");
-      if (!res.ok) throw new Error();
-      const d = await res.json();
-      setHistory(d.campaigns ?? []);
-      setHistoryError(false);
+      if (!res.ok) throw new Error(String(res.status));
+      setHistory(((await res.json()) as { campaigns?: Campaign[] }).campaigns ?? []);
+      setHistoryFailed(false);
     } catch {
-      setHistoryError(true);
+      setHistoryFailed(true);
     }
   }, []);
-  useEffect(() => {
-    void loadHistory();
-  }, [loadHistory]);
+  useEffect(() => { void loadHistory(); }, [loadHistory]);
+  useEffect(() => { if (result) resultRef.current?.focus(); }, [result]);
 
-  // The server-rendered preview for a saved draft; returns the draft as stored.
-  async function loadPreview(id: string): Promise<Campaign> {
-    const res = await fetch(`/api/admin/campaigns/${id}`);
-    if (!res.ok) throw new Error();
-    const d = await res.json();
-    setPreview({
-      recipientCount: d.recipientCount,
-      previewEs: d.previewEs,
-      previewEn: d.previewEn,
-      segmentsEs: d.segmentsEs,
-      segmentsEn: d.segmentsEn,
-    });
-    return d.campaign as Campaign;
+  /** One thing at a time. */
+  async function run(what: Doing, work: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setDoing(what);
+    setProblem(null);
+    try { await work(); } finally { inFlight.current = false; setDoing(null); }
   }
 
-  // Bring a draft saved earlier back into the composer, ready to edit, test or send.
-  async function openDraft(id: string) {
-    setError(null);
-    setSendResult(null);
-    setTest({ state: "idle" });
+  const keep = (c: Campaign) => setSaved({ bodyEs: c.bodyEs, bodyEn: c.bodyEn });
+
+  /** The server's preview of a saved draft; returns the draft as stored. */
+  async function loadPreview(id: string): Promise<Campaign> {
+    const res = await fetch(`/api/admin/campaigns/${id}`);
+    if (!res.ok) throw new Error(String(res.status));
+    const { campaign, ...seen } = (await res.json()) as Preview & { campaign: Campaign };
+    setPreview(seen);
+    keep(campaign);
+    return campaign;
+  }
+  async function previewSaved(id: string) {
+    try {
+      await loadPreview(id);
+    } catch {
+      setPreview(null);
+      setProblem({ at: "save", text: t("saved_no_preview"), action: "preview" });
+    }
+  }
+
+  /** Brings a draft saved earlier back into the composer, ready to edit, test or send. */
+  const openDraft = (id: string) => run("open", async () => {
+    setResult(null); setTestOutcome(null);
     try {
       const campaign = await loadPreview(id);
       setDraftId(campaign.id);
       setBodyEs(campaign.bodyEs);
       setBodyEn(campaign.bodyEn);
+      setUnsure(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
-      setError(t("error"));
+      setProblem({ at: "top", text: t("open_failed") });
     }
-  }
+  });
 
-  // Save (create or update the draft), then load the server-rendered preview. Editing
-  // and re-saving PATCHes the same draft row (no duplicate drafts in history).
-  async function saveDraft() {
-    setSaving(true);
-    setError(null);
-    setSendResult(null);
-    setTest({ state: "idle" });
+  /** Creates the draft or updates it: saving again never leaves a second one. */
+  const saveDraft = () => run("save", async () => {
+    setResult(null); setTestOutcome(null);
+    let id = draftId;
     try {
-      let id = draftId;
-      if (id) {
-        const res = await fetch(`/api/admin/campaigns/${id}`, {
-          method: "PATCH",
-          headers: JSON_HEADERS,
-          body: JSON.stringify({ bodyEs, bodyEn }),
-        });
-        if (!res.ok) throw new Error();
-      } else {
-        const res = await fetch("/api/admin/campaigns", {
-          method: "POST",
-          headers: JSON_HEADERS,
-          body: JSON.stringify({ bodyEs, bodyEn }),
-        });
-        if (!res.ok) throw new Error();
-        const created = await res.json();
-        id = created.campaign.id as string;
-        setDraftId(id);
-      }
-      await loadPreview(id);
-      void loadHistory();
+      const res = await fetch(id ? `/api/admin/campaigns/${id}` : "/api/admin/campaigns", {
+        method: id ? "PATCH" : "POST", headers: JSON_HEADERS, body: JSON.stringify({ bodyEs, bodyEn }),
+      });
+      if (res.status === 409) { setProblem({ at: "save", text: t("save_locked"), action: "history" }); void loadHistory(); return; }
+      if (!res.ok) throw new Error(String(res.status));
+      const { campaign } = (await res.json()) as { campaign: Campaign };
+      id = campaign.id;
+      setDraftId(id);
+      keep(campaign);
+      setUnsure(false); // only a draft that never went out can be saved
     } catch {
-      setError(t("error"));
-    } finally {
-      setSaving(false);
+      // It may have been saved or not: until the next save, nobody knows what would go out.
+      setSaved(null);
+      setProblem({ at: "save", text: t("save_failed") });
+      return;
     }
-  }
+    await previewSaved(id);
+    void loadHistory();
+  });
 
-  function testErr(code: string): string {
+  function testError(code: string): string {
     switch (code) {
-      case "no_credentials":
-        return t("err_no_credentials");
-      case "sms_disabled":
-        return t("err_sms_disabled");
-      case "invalid_number":
-        return t("err_invalid_number");
-      default:
-        return t("err_test_failed");
+      case "no_credentials": return t("err_no_credentials");
+      case "sms_disabled": return t("err_sms_disabled");
+      case "invalid_number": return t("err_invalid_number");
+      default: return t("err_test_failed");
     }
   }
 
-  async function sendTest() {
-    if (!draftId) return;
-    setTest({ state: "sending" });
+  async function sendTest(to: string, language: "es" | "en") {
+    if (!draftId || dirty || inFlight.current) return;
+    inFlight.current = true;
+    setTesting(true); setTestOutcome(null);
     try {
       const res = await fetch(`/api/admin/campaigns/${draftId}/test`, {
-        method: "POST",
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ to: testTo || undefined, locale: testLocale }),
+        method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ to: to || undefined, locale: language }),
       });
-      const d = await res.json().catch(() => ({ ok: false }));
-      setTest(d.ok ? { state: "ok" } : { state: "error", msg: testErr(String(d.error ?? "")) });
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      setTestOutcome(d.ok ? { ok: true, text: t("test_ok") } : { ok: false, text: testError(d.error ?? "") });
     } catch {
-      setTest({ state: "error", msg: t("err_test_failed") });
+      setTestOutcome({ ok: false, text: t("err_test_failed") });
+    } finally {
+      inFlight.current = false;
+      setTesting(false);
     }
   }
 
-  async function sendAll() {
-    if (!draftId || !preview) return;
-    if (!confirm(t("confirm_send", { count: preview.recipientCount }))) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/admin/campaigns/${draftId}/send`, { method: "POST" });
-      const d = await res.json().catch(() => ({ ok: false }));
-      if (!d.ok) {
-        setError(t("error"));
+  function sendAll() {
+    if (!draftId || !preview || dirty || unsure || inFlight.current) return;
+    if (!window.confirm(t("confirm_send", { count: preview.recipientCount }))) return;
+    void run("send", async () => {
+      let tally: Tally;
+      try {
+        const res = await fetch(`/api/admin/campaigns/${draftId}/send`, { method: "POST" });
+        // Signed out, or no such draft: it never started.
+        if (res.status === 401 || res.status === 404) { setProblem({ at: "send", text: t("send_refused") }); return; }
+        const d = (await res.json()) as Tally & { ok?: boolean };
+        if (!d.ok) throw new Error(String(res.status));
+        tally = d;
+      } catch {
+        // Sending takes minutes, and a cut connection doesn't stop it.
+        setUnsure(true);
+        setProblem({ at: "send", text: t("send_unknown"), action: "history" });
+        void loadHistory();
         return;
       }
-      setSendResult({ sent: d.sent, failed: d.failed, skipped: d.skipped });
-      setDraftId(null);
-      setPreview(null);
-      setBodyEs("");
-      setBodyEn("");
-      setTest({ state: "idle" });
+      setDraftId(null); setPreview(null); setSaved(null); setBodyEs(""); setBodyEn(""); setTestOutcome(null);
+      // The server never sends a campaign twice: the second time it answers that nothing went out.
+      if (tally.sent + tally.failed + tally.skipped === 0) setProblem({ at: "top", text: t("already_sent"), action: "history" });
+      else setResult(tally);
       void loadHistory();
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  // Tapping a template fills the compose fields. Clear the stale preview so the
-  // owner re-saves to preview the new copy; keep draftId so the re-save updates
-  // the same draft row rather than minting a new one.
-  function pickTemplate(tpl: CampaignTemplate) {
-    setBodyEs(tpl.bodyEs);
-    setBodyEn(tpl.bodyEn);
-    setPreview(null);
-    setError(null);
-    setTest({ state: "idle" });
-    setSendResult(null);
+  function pickTemplate(template: CampaignTemplate) {
+    setBodyEs(template.bodyEs); setBodyEn(template.bodyEn);
+    setProblem(null); setTestOutcome(null); setResult(null);
   }
 
-  const hasDraft = draftId !== null;
+  function showHistory() {
+    void loadHistory();
+    document.getElementById("campaign-history")?.scrollIntoView?.({ behavior: "smooth" });
+  }
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <header className="flex items-center gap-2">
-        <Megaphone size={26} weight="duotone" className="text-rouge" />
-        <h1 className="font-display text-3xl text-ink">{t("title")}</h1>
-      </header>
-      <p className="text-sm text-ink/60">{t("intro")}</p>
-
-      {/* 1. Compose */}
-      <section className="overflow-hidden rounded-bento bg-white shadow-sm">
-        <div className="border-b border-mute-100 px-6 py-4">
-          <h2 className="font-display text-base text-ink">{t("compose_section")}</h2>
-        </div>
-        <div className="space-y-5 px-6 py-5">
-          <CampaignTemplates locale={locale} onPick={pickTemplate} />
-          <div className="grid gap-4 border-t border-ink/5 pt-5 md:grid-cols-2">
-            <Field label={t("body_es_label")} value={bodyEs} onChange={setBodyEs} />
-            <Field label={t("body_en_label")} value={bodyEn} onChange={setBodyEn} />
-          </div>
-          <p className="text-xs text-ink/50">{t("name_hint")}</p>
-          <div className="flex items-center justify-between border-t border-ink/5 pt-4">
-            {error && (
-              <span className="flex items-center gap-1.5 text-sm text-error">
-                <WarningCircle size={16} weight="fill" /> {error}
-              </span>
-            )}
-            <AdminButton
-              variant={hasDraft ? "secondary" : "primary"}
-              icon={FloppyDisk}
-              onClick={saveDraft}
-              disabled={!bodyEs.trim() || saving}
-              className="ml-auto"
-            >
-              {saving ? t("saving") : hasDraft ? t("update_draft") : t("save_draft")}
-            </AdminButton>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Preview */}
-      {hasDraft && preview && (
-        <section className="overflow-hidden rounded-bento bg-white shadow-sm">
-          <div className="border-b border-mute-100 px-6 py-4">
-            <h2 className="font-display text-base text-ink">{t("preview_section")}</h2>
-          </div>
-          <div className="space-y-4 px-6 py-5">
-            <div className="rounded border border-ink/10 bg-white p-3">
-              <div className="text-xs uppercase tracking-wide text-ink/50">{t("recipients_label")}</div>
-              <div className="text-2xl font-semibold">{preview.recipientCount}</div>
-            </div>
-            <p className="text-xs text-ink/50">{t("preview_hint")}</p>
-            <PreviewBubble lang={t("preview_es")} body={preview.previewEs} seg={preview.segmentsEs} />
-            {bodyEn.trim() ? (
-              <PreviewBubble lang={t("preview_en")} body={preview.previewEn} seg={preview.segmentsEn} />
-            ) : (
-              <p className="flex items-start gap-2 rounded-lg bg-mute-100 px-3 py-2 text-xs text-mute-600">
-                <WarningCircle size={14} weight="fill" className="mt-0.5 shrink-0 text-mute-400" />
-                {t("preview_en_fallback")}
-              </p>
-            )}
-            <p className="text-xs text-ink/50">{t("sample_name_note")}</p>
-          </div>
-        </section>
-      )}
-
-      {/* 3. Send (test + blast) */}
-      {hasDraft && preview && (
-        <section className="overflow-hidden rounded-bento bg-white shadow-sm">
-          <div className="border-b border-mute-100 px-6 py-4">
-            <h2 className="font-display text-base text-ink">{t("send_section")}</h2>
-          </div>
-          <div className="space-y-5 px-6 py-5">
-            {/* Test send */}
-            <div>
-              <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("test_section")}</div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  value={testTo}
-                  onChange={(e) => setTestTo(e.target.value)}
-                  placeholder={t("test_to_placeholder")}
-                  aria-label={t("test_to_placeholder")}
-                  className="min-h-11 w-60 rounded-lg border border-ink/20 bg-admin-soft px-3 text-sm outline-none focus:border-ink focus:bg-white"
-                />
-                <div className="flex gap-1" role="group" aria-label={t("test_language")}>
-                  {(["es", "en"] as const).map((lc) => (
-                    <button
-                      key={lc}
-                      type="button"
-                      onClick={() => setTestLocale(lc)}
-                      className={`flex min-h-11 items-center rounded-lg px-3 text-sm ${
-                        testLocale === lc ? "bg-rouge text-bone" : "border border-ink/20 hover:bg-ink/5"
-                      }`}
-                    >
-                      {lc.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-                <AdminButton
-                  variant="secondary"
-                  icon={PaperPlaneTilt}
-                  onClick={sendTest}
-                  disabled={test.state === "sending"}
-                >
-                  {test.state === "sending" ? t("sending") : t("test_send")}
-                </AdminButton>
-              </div>
-              <p className="mt-2 text-xs text-ink/50">{t("test_hint")}</p>
-              {test.state === "ok" && (
-                <p className="mt-2 flex items-center gap-1.5 text-sm text-success">
-                  <CheckCircle size={16} weight="fill" /> {t("test_ok")}
-                </p>
-              )}
-              {test.state === "error" && (
-                <p className="mt-2 flex items-center gap-1.5 text-sm text-error">
-                  <WarningCircle size={16} weight="fill" /> {test.msg}
-                </p>
-              )}
-            </div>
-
-            {/* Blast */}
-            <div className="border-t border-mute-100 pt-5">
-              <AdminButton
-                variant="primary"
-                icon={PaperPlaneTilt}
-                className="w-full"
-                onClick={sendAll}
-                disabled={busy || preview.recipientCount === 0}
-              >
-                {busy ? t("sending") : t("send_all", { count: preview.recipientCount })}
-              </AdminButton>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Post-send result (persists after the compose fields clear) */}
-      {sendResult && (
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              ["result_sent_label", sendResult.sent],
-              ["result_failed_label", sendResult.failed],
-              ["result_skipped_label", sendResult.skipped],
-            ] as const
-          ).map(([key, value]) => (
-            <div key={key} className="rounded border border-ink/10 bg-white p-3">
-              <div className="text-xs uppercase tracking-wide text-ink/50">{t(key)}</div>
-              <div className="text-xl font-semibold">{value}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 4. History */}
-      <CampaignHistory campaigns={history} locale={locale} error={historyError} onOpenDraft={openDraft} />
-    </div>
+  const notice = (at: Problem["at"]) => problem?.at === at && (
+    <Notice action={problem.action && (
+      <AdminButton onClick={() => (problem.action === "history" ? showHistory() : draftId && void run("preview", () => previewSaved(draftId)))}>
+        {t(problem.action === "history" ? "see_history" : "retry")}
+      </AdminButton>
+    )}>{problem.text}</Notice>
   );
-}
+  const busy = doing !== null || testing;
 
-function Field({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
   return (
-    <div>
-      <label className="mb-1 block text-xs uppercase tracking-wide text-ink/50">{label}</label>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-h-28 w-full resize-y rounded-lg border border-mute-200 bg-admin-soft p-3 text-sm outline-none focus:border-ink focus:bg-white"
-      />
-      <SmsMeter text={value} />
-    </div>
-  );
-}
-
-function SmsMeter({ text }: { text: string }) {
-  const t = useTranslations("admin_campaigns");
-  const chars = [...text].length;
-  const seg = text.trim() ? smsSegments(text) : 0;
-  return (
-    <div className="mt-1 flex items-center justify-between text-xs text-ink/50">
-      <span>{t("chars", { count: chars })}</span>
-      <span className={seg > 1 ? "text-amber-700" : "text-ink/50"}>{t("sms_count", { count: seg })}</span>
-    </div>
-  );
-}
-
-function PreviewBubble({ lang, body, seg }: { lang: string; body: string; seg: number }) {
-  const t = useTranslations("admin_campaigns");
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-xs uppercase tracking-wide text-ink/50">{lang}</span>
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs ${
-            seg > 1 ? "bg-amber-50 text-amber-800" : "bg-ink/5 text-ink/60"
-          }`}
-        >
-          {t("sms_count", { count: seg })}
-        </span>
+    <div className="mx-auto max-w-[1216px] space-y-6">
+      <PageHeading title={t("title")} description={t("intro")} />
+      {notice("top")}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <CampaignComposer locale={locale} bodyEs={bodyEs} bodyEn={bodyEn} onBodyEs={setBodyEs} onBodyEn={setBodyEn}
+          onPick={pickTemplate} onSave={() => void saveDraft()} hasDraft={draftId !== null} saveNext={draftId === null || dirty}
+          saving={doing === "save"} busy={busy} locked={doing === "send"}>
+          {notice("save")}
+        </CampaignComposer>
+        {draftId && preview ? (
+          <CampaignSend preview={preview} hasEnglish={!!saved?.bodyEn.trim()} dirty={dirty} unsure={unsure} sending={doing === "send"} busy={busy}
+            testing={testing} testOutcome={testOutcome} onTest={(to, language) => void sendTest(to, language)} onSend={sendAll}>
+            {notice("send")}
+          </CampaignSend>
+        ) : (
+          <Card className="space-y-3 sm:py-5">
+            <SectionTitle title={t("preview_section")} />
+            <p className="text-[15px] text-mute-600">{t("preview_first")}</p>
+          </Card>
+        )}
       </div>
-      <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-ink/10 bg-bone px-4 py-3 text-sm leading-relaxed">
-        {body}
-      </div>
+      {result && (
+        <div ref={resultRef} tabIndex={-1} role="status" className="space-y-3 rounded-admin-card outline-none">
+          <SectionTitle title={t("result_title")} />
+          <StatBand items={[
+            { id: "sent", label: t("result_sent_label"), value: String(result.sent) },
+            { id: "failed", label: t("result_failed_label"), value: String(result.failed) },
+            { id: "skipped", label: t("result_skipped_label"), value: String(result.skipped) },
+          ]} />
+        </div>
+      )}
+      <CampaignHistory campaigns={history} locale={locale} failed={historyFailed} busy={busy} onRetry={() => void loadHistory()} onOpenDraft={(id) => void openDraft(id)} />
     </div>
   );
 }

@@ -2424,7 +2424,19 @@
     "col_sent": "Enviados",
     "col_failed": "Fallidos",
     "col_date": "Fecha",
-    "open_draft": "Abrir"
+    "open_draft": "Abrir",
+    "retry": "Reintentar",
+    "dirty": "Cambiaste el mensaje. Actualiza el borrador para enviarlo.",
+    "preview_first": "Guarda el borrador para ver cómo llegará el mensaje y a cuántos clientes.",
+    "save_failed": "No se pudo guardar. Intenta de nuevo.",
+    "save_locked": "Esta campaña ya se envió o se está enviando, y no se puede cambiar.",
+    "saved_no_preview": "Guardado, pero no cargó la vista previa.",
+    "open_failed": "No se pudo abrir ese borrador. Intenta de nuevo.",
+    "send_unknown": "No hubo respuesta. Puede que los mensajes estén saliendo: revisa el historial antes de enviar otra vez.",
+    "send_refused": "No se envió nada. Recarga la página e intenta de nuevo.",
+    "already_sent": "Esta campaña ya se había enviado, así que no salió nada nuevo. El resultado está en el historial.",
+    "see_history": "Ver historial",
+    "result_title": "Campaña enviada"
   },
   "admin_messages": {
     "title": "Mensajes",
