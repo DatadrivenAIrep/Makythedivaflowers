@@ -1,6 +1,6 @@
 # Rediseño premium del panel de administración — diseño
 
-Fecha: 2026-12-26 · Estado: pendiente de aprobación del dueño
+Fecha: 2026-12-26 · Estado: aprobado por el dueño el 2026-12-26
 
 ## Intención y porqué
 
