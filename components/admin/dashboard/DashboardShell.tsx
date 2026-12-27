@@ -50,11 +50,12 @@ export default function DashboardShell({ locale, children, lastUpdated, onRefres
         <div className="mx-auto max-w-[1216px] px-4 sm:px-8">
           {/* Row 1: brand + global actions. They never scroll away, so "new order" is always one tap. */}
           <div className="flex items-center gap-2 pt-2.5">
-            <Link href={`/${locale}/admin/dashboard`} className="flex min-w-0 items-center gap-3 rounded-full" aria-label={`Maky the Diva ${t("brand_tagline")}`}>
+            <Link href={`/${locale}/admin/dashboard`} className="relative flex min-w-0 items-center gap-3 rounded-full">
               <span className="size-11 shrink-0 overflow-hidden rounded-full border border-admin-line">
                 <Image src="/brand/logo-mark.webp" alt="" width={88} height={88} priority className="size-full scale-[1.35] object-cover" />
               </span>
-              <span className="hidden min-w-0 flex-col sm:flex">
+              {/* Phones only have room for the seal; the name stays for screen readers. */}
+              <span className="sr-only min-w-0 flex-col sm:not-sr-only sm:flex">
                 <span className="truncate text-xl font-medium italic leading-tight tracking-tight [font-family:var(--font-admin-wordmark),var(--font-display)]">Maky the Diva</span>
                 <span className="truncate text-[11px] uppercase leading-tight tracking-[0.14em] text-mute-500">{t("brand_tagline")}</span>
               </span>

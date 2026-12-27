@@ -92,6 +92,8 @@ test("on a phone, «Más» is in sight and its list fits on the screen", async (
     await expect(page.locator("header").getByRole("link", { name })).toBeInViewport({ ratio: 1 });
   }
   await expectNoSideScroll(page);
+  // Only the seal is drawn at this width, but the link home keeps its name.
+  await expect(page.getByRole("link", { name: /Maky the Diva/ })).toBeVisible();
 });
 
 test("«Más» works with the keyboard alone", async ({ page }) => {
