@@ -93,6 +93,24 @@
   --surface: #ffffff;
   --surface-fg: var(--color-ink);
   --border: rgb(14 13 12 / 0.10);
+
+  /* Admin panel. Only /admin uses these; the public site never does. */
+  --admin-soft: #FDFBF8;
+  --admin-line: rgb(14 13 12 / 0.08);
+  --admin-rouge-hover: #A22C52;
+  --admin-card-radius: 18px;
+  --admin-card-shadow: 0 1px 0 rgb(14 13 12 / 0.04), 0 14px 30px -22px rgb(14 13 12 / 0.25);
+  /* Status tones: background + ink, every pair at 4.5:1 or better. */
+  --admin-urgent: #F8E4E1;
+  --admin-urgent-ink: #8B1F1F;
+  --admin-attention: #F8EBDD;
+  --admin-attention-ink: #8A4A17;
+  --admin-brand: #FBEAF0;
+  --admin-brand-ink: #96284B;
+  --admin-good: #E6F0E9;
+  --admin-good-ink: #1F6E3D;
+  --admin-neutral: #F1ECE4;
+  --admin-neutral-ink: #4A453B;
 }
 
 /* Dark theme — opt-in via [data-theme="dark"] during the staged rollout. */

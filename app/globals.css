@@ -28,6 +28,22 @@
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+
+  --color-admin-soft: var(--admin-soft);
+  --color-admin-line: var(--admin-line);
+  --color-admin-rouge-hover: var(--admin-rouge-hover);
+  --color-admin-urgent: var(--admin-urgent);
+  --color-admin-urgent-ink: var(--admin-urgent-ink);
+  --color-admin-attention: var(--admin-attention);
+  --color-admin-attention-ink: var(--admin-attention-ink);
+  --color-admin-brand: var(--admin-brand);
+  --color-admin-brand-ink: var(--admin-brand-ink);
+  --color-admin-good: var(--admin-good);
+  --color-admin-good-ink: var(--admin-good-ink);
+  --color-admin-neutral: var(--admin-neutral);
+  --color-admin-neutral-ink: var(--admin-neutral-ink);
+  --radius-admin-card: var(--admin-card-radius);
+  --shadow-admin-card: var(--admin-card-shadow);
 }
 
 html, body {

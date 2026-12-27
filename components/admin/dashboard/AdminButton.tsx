@@ -1,16 +1,19 @@
 import type { Icon } from "@phosphor-icons/react";
 
-type Variant = "primary" | "secondary" | "danger" | "dangerSolid";
+/** `primary` completes the card or form it sits in: one per block. `outline` is a screen's own action. */
+type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "dangerSolid";
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-rouge text-bone hover:bg-rouge/90 disabled:opacity-40",
-  secondary: "border border-ink/20 bg-bone text-ink hover:bg-ink/5 disabled:opacity-40",
-  danger: "border border-error/40 bg-bone text-error hover:bg-error/10 disabled:opacity-40",
-  dangerSolid: "bg-error text-bone hover:bg-error/90 disabled:opacity-40",
+  primary: "bg-rouge font-bold text-white hover:bg-admin-rouge-hover",
+  secondary: "border border-ink/15 bg-white font-medium text-ink hover:bg-mute-100/60",
+  outline: "border border-rouge/40 bg-white font-medium text-rouge hover:bg-rouge/5",
+  ghost: "font-medium text-rouge hover:bg-ink/5",
+  danger: "border border-error/40 bg-white font-medium text-error hover:bg-error/10",
+  dangerSolid: "bg-error font-bold text-white hover:bg-error/90",
 };
 
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-[15px] leading-tight transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rouge";
 
 type CommonProps = {
   variant?: Variant;
@@ -36,13 +39,13 @@ export default function AdminButton(props: ButtonProps | AnchorProps) {
   );
   if ("href" in props && props.href !== undefined) {
     return (
-      <a className={cls} {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
+      <a className={cls} data-variant={variant} {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
         {inner}
       </a>
     );
   }
   return (
-    <button className={cls} {...(rest as React.ButtonHTMLAttributes<HTMLButtonElement>)}>
+    <button className={cls} data-variant={variant} {...(rest as React.ButtonHTMLAttributes<HTMLButtonElement>)}>
       {inner}
     </button>
   );
