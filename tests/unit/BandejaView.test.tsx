@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import BandejaView from "@/components/admin/dashboard/BandejaView";
 
 vi.mock("next-intl", () => ({
@@ -41,7 +41,8 @@ function mockRoutes(over: Record<string, () => Response> = {}) {
 const stat = (id: string) => screen.getByTestId(`stat-${id}`);
 
 beforeEach(() => { localStorage.clear(); });
-afterEach(() => { vi.restoreAllMocks(); });
+// Unmount first: a card still on screen would keep asking the server after its fake is gone.
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it("shows the four figures", async () => {
   mockRoutes();
@@ -113,4 +114,18 @@ it("never says all is well before it has been able to look", async () => {
   for (const calm of ["all_caught_up", "sms_widget_empty", "no_new_requests", "no_recent_activity"]) {
     expect(screen.queryByText(calm)).toBeNull();
   }
+});
+
+it("retrying, and marking a card paid, bring «Por cobrar» up to date too", async () => {
+  const fetchMock = mockRoutes({ "/orders/queue": failed, "/orders/receivables": failed });
+  const asked = () => fetchMock.mock.calls.filter(([u]) => String(u).includes("/orders/receivables")).length;
+  render(<BandejaView locale="es" />);
+  await screen.findByRole("alert");
+  await waitFor(() => expect(asked()).toBe(1));
+  mockRoutes(); // the connection is back
+  fireEvent.click(screen.getByRole("button", { name: "retry" }));
+  await waitFor(() => expect(stat("receivables")).toHaveTextContent("$412.50"));
+  mockRoutes({ "/orders/receivables": () => Response.json({ items: [], totalCents: 40250 }) });
+  fireEvent.click(await screen.findByRole("button", { name: "action_mark_paid" }));
+  await waitFor(() => expect(stat("receivables")).toHaveTextContent("$402.50"));
 });

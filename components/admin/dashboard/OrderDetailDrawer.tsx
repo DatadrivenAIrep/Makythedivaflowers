@@ -71,6 +71,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** The header stays put while the order scrolls, so what a header button opens has to come into view. */
+function scrollToTop(el: HTMLElement | null) {
+  for (let up = el?.parentElement; up && up !== document.body; up = up.parentElement) up.scrollTop = 0;
+}
+
 const FLOWER_CODES: readonly string[] = FLOWERS;
 const FULFILLMENT_STEP_IDS = ["pending", "preparing", "out-for-delivery", "delivered"] as const;
 
@@ -264,17 +269,21 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
       )}
     >
       {editing ? (
-        <OrderEditForm order={order} busy={busy} onCancel={() => setEditing(false)} onSave={saveEdit} />
+        <div key="edit" ref={scrollToTop}>
+          <OrderEditForm order={order} busy={busy} onCancel={() => setEditing(false)} onSave={saveEdit} />
+        </div>
       ) : (
-        <div className="space-y-3">
+        <div key="read" ref={scrollToTop} className="space-y-3">
           {invoiceSendOpen && (
-            <InvoiceSendPanel
-              orderId={order.id}
-              defaultPhone={order.contact.phone ?? ""}
-              defaultEmail={order.contact.email ?? ""}
-              onClose={() => setInvoiceSendOpen(false)}
-              onSent={() => void reload()}
-            />
+            <div ref={scrollToTop}>
+              <InvoiceSendPanel
+                orderId={order.id}
+                defaultPhone={order.contact.phone ?? ""}
+                defaultEmail={order.contact.email ?? ""}
+                onClose={() => setInvoiceSendOpen(false)}
+                onSent={() => void reload()}
+              />
+            </div>
           )}
 
           {onAccount && data.houseAccount && (

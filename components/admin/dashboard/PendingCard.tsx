@@ -83,6 +83,10 @@ export default function PendingCard({ order, reason, onOpen, onAction }: Props) 
   const itemName = first ? first.name + (order.lines.length > 1 ? ` + ${order.lines.length - 1} ${t("more")}` : "") : "—";
   const itemVariant = first?.variantLabel ?? null;
   const itemAddOns = first?.addOnLabels ?? [];
+  // "Today" was decided on the server, whose clock may already be in tomorrow (New York's evening is
+  // the next day in UTC). The word only appears when the order's own date agrees with this device.
+  const isToday = order.fulfillment.method !== "in-store" && order.fulfillment.window.date === localYmd();
+  const reasonKey = isToday ? reason : reason.replace("_today", "");
   const paymentText = order.paymentStatus === "paid" ? t("paid_dot")
     : (order.amountPaidCents ?? 0) > 0 ? t("deposit_dot", { amount: money(order.amountPaidCents ?? 0) })
     : t("payment_pending_dot");
@@ -111,7 +115,7 @@ export default function PendingCard({ order, reason, onOpen, onAction }: Props) 
         )}
         <div className="min-w-0 flex-1 basis-44">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-mute-500">
-            <StatusTag tone={PENDING_REASON_TONE[reason]}>{t(`reason_${reason}`)}</StatusTag>
+            <StatusTag tone={PENDING_REASON_TONE[reason]}>{t(`reason_${reasonKey}`)}</StatusTag>
             <span>{tl(`source_${order.source.replace("-", "_")}`)} · #{order.id.slice(-6)}</span>
           </div>
           <h3 className="mt-1 text-lg font-bold leading-snug text-ink">

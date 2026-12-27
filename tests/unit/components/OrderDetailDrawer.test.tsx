@@ -108,3 +108,12 @@ it("the edit form names its fields", async () => {
   expect(screen.getAllByLabelText("email")[0]).toHaveValue("maria@example.com");
   expect(screen.getByRole("button", { name: "save_changes" })).toHaveAttribute("data-variant", "primary");
 });
+
+it.each(["edit", "invoice_send"])("%s opens in view even after scrolling down", async (button) => {
+  render(<OrderDetailDrawer orderId="o1" onClose={() => {}} onChanged={() => {}} />);
+  await screen.findByTestId("order-amount");
+  const body = document.querySelector("[role=dialog] > header")!.nextElementSibling!;
+  body.scrollTop = 900;
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  expect(body.scrollTop).toBe(0);
+});

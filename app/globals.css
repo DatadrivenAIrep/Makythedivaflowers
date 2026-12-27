@@ -56,6 +56,13 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
+/* A phone held sideways: too short for a fixed header and footer. */
+@custom-variant short {
+  @media (max-height: 500px) {
+    @slot;
+  }
+}
+
 /* No sideways scroll, set on <body> only and with `clip`, never `hidden`:
    - overflow-x:hidden makes the element a scroll container (overflow-y computes
      to auto). On html+body that turned <body> into its own scroller, so every

@@ -261,3 +261,22 @@ test("an order opens, is walked through and closes with the keyboard alone", asy
   await expect(panel).toHaveCount(0);
   await expect(name).toBeFocused();
 });
+
+for (const [width, height] of [[844, 390], [1180, 820], [1366, 650]]) {
+  test(`at ${width}×${height} every action of the order can be reached, with a form open too`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await login(page, "/es/admin/dashboard");
+    await seedQueue(page);
+    await page.reload();
+    await page.getByRole("button", { name: LONG_NAME, exact: true }).first().click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByTestId("order-amount")).toBeVisible();
+    for (const open of [null, "Registrar depósito", "Cancelar orden"]) {
+      if (open) await panel.getByRole("button", { name: open }).click({ timeout: 5_000 });
+      for (const el of await panel.locator("button:enabled, a[data-variant]").all()) await el.click({ trial: true, timeout: 5_000 });
+    }
+    // The order itself keeps some room, or the whole panel scrolls as one.
+    const room = await panel.evaluate((el) => (getComputedStyle(el).overflowY === "auto" ? Infinity : el.children[1].clientHeight));
+    expect(room).toBeGreaterThanOrEqual(140);
+  });
+}

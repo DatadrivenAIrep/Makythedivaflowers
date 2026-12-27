@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { localYmd } from "@/lib/format-datetime";
 import PendingCard from "@/components/admin/dashboard/PendingCard";
 
 vi.mock("next-intl", () => ({
@@ -60,7 +61,8 @@ it.each([
   ["delivery_today_undispatched", "attention", "action_delivered"],
   ["web_unacknowledged", "brand", "action_open_detail"],
 ] as const)("%s says why in words and has one main button", (reason, tone, main) => {
-  const { container } = render(<PendingCard order={baseOrder as never} reason={reason} onAction={() => {}} onOpen={() => {}} />);
+  const today = { ...baseOrder, fulfillment: { ...baseOrder.fulfillment, window: { date: localYmd(), slot: "afternoon" } } };
+  const { container } = render(<PendingCard order={today as never} reason={reason} onAction={() => {}} onOpen={() => {}} />);
   expect(screen.getByText(`reason_${reason}`).closest("[data-tone]")).toHaveAttribute("data-tone", tone);
   expect([...container.querySelectorAll("[data-variant=primary]")].map((b) => b.textContent)).toEqual([main]);
 });
@@ -85,3 +87,10 @@ it("writes thousands with their comma", () => {
   render(<PendingCard order={big as never} reason="web_unacknowledged" onAction={() => {}} onOpen={() => {}} />);
   expect(screen.getByText("$1,193.15")).toBeInTheDocument();
 });
+
+it.each(["delivery_today_unpaid", "pickup_today_unpaid", "delivery_today_undispatched"] as const)(
+  "%s doesn't say «today» about another day's order", (reason) => {
+    render(<PendingCard order={baseOrder as never} reason={reason} onAction={() => {}} onOpen={() => {}} />);
+    expect(screen.queryByText(`reason_${reason}`)).toBeNull();
+    expect(screen.getByText(`reason_${reason.replace("_today", "")}`)).toBeInTheDocument();
+  });

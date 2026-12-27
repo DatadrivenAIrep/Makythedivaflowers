@@ -121,6 +121,7 @@ export default function BandejaView({ locale }: { locale: string }) {
           method: "PATCH", headers: { "content-type": "application/json" },
           body: JSON.stringify({ method: "cash" }), // default; drawer can offer a picker later
         });
+        bumpReceivables();
         await refresh(); return;
       case "advance_delivered": {
         const order = queue.find((q) => q.orderId === orderId)?.order as Order | undefined;
@@ -155,7 +156,7 @@ export default function BandejaView({ locale }: { locale: string }) {
         <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
           {error && (
             <div className="mb-5">
-              <Notice action={<AdminButton variant="secondary" onClick={() => { void refresh(); }}>{t("retry")}</AdminButton>}>
+              <Notice action={<AdminButton variant="secondary" onClick={() => { void refresh(); bumpReceivables(); }}>{t("retry")}</AdminButton>}>
                 {t("offline_notice")}
               </Notice>
             </div>
