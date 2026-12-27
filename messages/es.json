@@ -2434,7 +2434,10 @@
     "rule_first_order": "primera compra",
     "status_active": "Activo",
     "status_inactive": "Apagado",
-    "empty": "Aún no hay códigos."
+    "empty": "Aún no hay códigos.",
+    "form_title": "Nuevo código",
+    "toggle_error_on": "No se pudo apagar {code}. Sigue activo.",
+    "toggle_error_off": "No se pudo encender {code}. Sigue apagado."
   },
   "gift_cards": {
     "eyebrow": "Tarjetas de regalo",

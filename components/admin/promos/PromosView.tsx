@@ -1,269 +1,139 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import Switch from "@/components/admin/ui/Switch";
+import { money } from "@/components/admin/ui/money";
 import { formatMoneyCents } from "@/lib/format";
-import type { PromoListItem, PromoKind } from "@/lib/promo";
+import type { Promo, PromoListItem } from "@/lib/promo";
+import PromoForm, { KIND_LABEL, type NewPromo } from "./PromoForm";
 
-type Props = {
-  initialPromos: PromoListItem[];
-  locale: "en" | "es";
-};
-
-const KIND_LABEL: Record<PromoKind, { en: string; es: string }> = {
-  percent: { en: "% off", es: "% de descuento" },
-  fixed: { en: "$ off", es: "$ de descuento" },
-  free_delivery: { en: "Free delivery", es: "Envío gratis" },
-};
+type Props = { initialPromos: PromoListItem[]; locale: "en" | "es" };
 
 function describeValue(p: PromoListItem, locale: "en" | "es"): string {
   if (p.kind === "percent") return `${p.value}%`;
   if (p.kind === "fixed") return formatMoneyCents(p.value, locale);
-  return locale === "es" ? "Envío" : "Delivery";
+  return KIND_LABEL.free_delivery[locale];
 }
 
 export default function PromosView({ initialPromos, locale }: Props) {
   const t = useTranslations("admin_promos");
   const [promos, setPromos] = useState(initialPromos);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  const [failed, setFailed] = useState<{ code: string; active: boolean } | null>(null);
+  // Only the newest list may be shown: an older one would undo what was just changed.
+  const seqRef = useRef(0);
+  const savingRef = useRef(new Set<string>());
 
-  // Form state. Amounts are typed in dollars and converted at the seam, so the
-  // owner never types cents.
-  const [code, setCode] = useState("");
-  const [kind, setKind] = useState<PromoKind>("percent");
-  const [value, setValue] = useState("10");
-  const [minSubtotal, setMinSubtotal] = useState("");
-  const [maxRedemptions, setMaxRedemptions] = useState("");
-  const [firstOrderOnly, setFirstOrderOnly] = useState(false);
-  const [note, setNote] = useState("");
-
+  /** What was just saved is already on screen, so a list that doesn't come back is no news. */
   async function refresh() {
-    const res = await fetch("/api/admin/promos");
-    const data = await res.json();
-    setPromos(data.promos);
+    const seq = ++seqRef.current;
+    try {
+      const res = await fetch("/api/admin/promos");
+      if (!res.ok) return;
+      const data = (await res.json()) as { promos?: PromoListItem[] };
+      if (seq === seqRef.current && data.promos) setPromos(data.promos);
+    } catch { /* see above */ }
   }
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
+  async function create(body: NewPromo): Promise<"ok" | "duplicate" | "error"> {
     try {
-      const body = {
-        code,
-        kind,
-        value:
-          kind === "percent"
-            ? Number(value)
-            : kind === "fixed"
-              ? Math.round(Number(value) * 100)
-              : 0,
-        ...(minSubtotal ? { minSubtotalCents: Math.round(Number(minSubtotal) * 100) } : {}),
-        ...(maxRedemptions ? { maxRedemptions: Number(maxRedemptions) } : {}),
-        ...(firstOrderOnly ? { firstOrderOnly: true } : {}),
-        ...(note ? { note } : {}),
-      };
       const res = await fetch("/api/admin/promos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        setError(
-          data?.errors?.formErrors?.[0] === "duplicate_code" ? t("error_duplicate") : t("error_generic"),
-        );
-        return;
-      }
-      setCode("");
-      setNote("");
-      await refresh();
+      const data = (await res.json().catch(() => null)) as { promo?: Promo; errors?: { formErrors?: string[] } } | null;
+      if (!res.ok) return data?.errors?.formErrors?.[0] === "duplicate_code" ? "duplicate" : "error";
+      const made = data?.promo;
+      if (made) setPromos((all) => [{ ...made, redemptionCount: 0, discountedCents: 0 }, ...all]);
+      void refresh();
+      return "ok";
     } catch {
-      setError(t("error_generic"));
-    } finally {
-      setBusy(false);
+      return "error";
     }
   }
 
-  async function toggle(id: string, active: boolean) {
-    await fetch(`/api/admin/promos/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active }),
-    });
-    await refresh();
+  async function toggle(p: PromoListItem, active: boolean) {
+    if (savingRef.current.has(p.id)) return;
+    savingRef.current.add(p.id);
+    setSaving(new Set(savingRef.current));
+    setFailed(null);
+    try {
+      const res = await fetch(`/api/admin/promos/${p.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setPromos((all) => all.map((x) => (x.id === p.id ? { ...x, active } : x)));
+      void refresh();
+    } catch {
+      setFailed({ code: p.code, active: p.active });
+    } finally {
+      savingRef.current.delete(p.id);
+      setSaving(new Set(savingRef.current));
+    }
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 p-4">
-      <div>
-        <h1 className="font-display text-3xl tracking-tight text-ink">{t("title")}</h1>
-        <p className="mt-1 text-sm text-ink/70">{t("subtitle")}</p>
-      </div>
+    <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+      <PageHeading title={t("title")} description={t("subtitle")} />
 
-      <form onSubmit={create} className="space-y-4 rounded-xl border border-ink/10 bg-white p-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
-              {t("field_code")}
-            </span>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              required
-              className="w-full rounded-lg border border-ink/15 px-3 py-2 font-mono text-sm uppercase tracking-widest"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
-              {t("field_kind")}
-            </span>
-            <select
-              value={kind}
-              onChange={(e) => setKind(e.target.value as PromoKind)}
-              className="w-full rounded-lg border border-ink/15 px-3 py-2 text-sm"
-            >
-              {(Object.keys(KIND_LABEL) as PromoKind[]).map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABEL[k][locale]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
-              {kind === "percent" ? t("field_percent") : t("field_amount")}
-            </span>
-            <input
-              type="number"
-              min={kind === "percent" ? 1 : 0}
-              max={kind === "percent" ? 100 : undefined}
-              step={kind === "percent" ? 1 : 0.01}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              disabled={kind === "free_delivery"}
-              className="w-full rounded-lg border border-ink/15 px-3 py-2 text-sm disabled:bg-mute-100"
-            />
-          </label>
-        </div>
+      <div className="mt-5 flex flex-col gap-4">
+        <PromoForm locale={locale} onCreate={create} />
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
-              {t("field_min_subtotal")}
-            </span>
-            <input
-              type="number"
-              min={0}
-              step={0.01}
-              value={minSubtotal}
-              onChange={(e) => setMinSubtotal(e.target.value)}
-              placeholder={t("placeholder_optional")}
-              className="w-full rounded-lg border border-ink/15 px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
-              {t("field_max_redemptions")}
-            </span>
-            <input
-              type="number"
-              min={1}
-              step={1}
-              value={maxRedemptions}
-              onChange={(e) => setMaxRedemptions(e.target.value)}
-              placeholder={t("placeholder_unlimited")}
-              className="w-full rounded-lg border border-ink/15 px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
-              {t("field_note")}
-            </span>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t("placeholder_note")}
-              className="w-full rounded-lg border border-ink/15 px-3 py-2 text-sm"
-            />
-          </label>
-        </div>
+        {failed && <Notice>{t(failed.active ? "toggle_error_on" : "toggle_error_off", { code: failed.code })}</Notice>}
 
-        <label className="flex items-center gap-2 text-sm text-ink/80">
-          <input
-            type="checkbox"
-            checked={firstOrderOnly}
-            onChange={(e) => setFirstOrderOnly(e.target.checked)}
-          />
-          {t("field_first_order_only")}
-        </label>
-
-        {error && (
-          <p role="alert" className="font-mono text-[11px] text-error">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="min-h-11 rounded-lg bg-rouge px-4 font-mono text-[11px] uppercase tracking-[0.16em] text-bone disabled:opacity-50"
-        >
-          {t("create_cta")}
-        </button>
-      </form>
-
-      <div className="overflow-x-auto rounded-xl border border-ink/10 bg-white">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-ink/10 text-left font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
-              <th className="px-3 py-2">{t("col_code")}</th>
-              <th className="px-3 py-2">{t("col_value")}</th>
-              <th className="px-3 py-2">{t("col_rules")}</th>
-              <th className="px-3 py-2 tabular-nums">{t("col_used")}</th>
-              <th className="px-3 py-2 tabular-nums">{t("col_discounted")}</th>
-              <th className="px-3 py-2">{t("col_status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {promos.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-ink/60">
-                  {t("empty")}
-                </td>
-              </tr>
-            )}
-            {promos.map((p) => (
-              <tr key={p.id} className="border-b border-ink/[0.06] last:border-0">
-                <td className="px-3 py-2 font-mono tracking-widest">{p.code}</td>
-                <td className="px-3 py-2">{describeValue(p, locale)}</td>
-                <td className="px-3 py-2 text-ink/70">
-                  {[
+        <Card className={promos.length === 0 ? undefined : "@container p-0 sm:px-0"}>
+          {promos.length === 0 ? <EmptyState>{t("empty")}</EmptyState> : (
+            <table className="w-full text-[15px]">
+              <thead>
+                <tr className="border-b border-admin-line text-left text-[13px] text-mute-600 [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium @3xl:[&>th]:px-5">
+                  <th scope="col">{t("col_code")}</th>
+                  <th scope="col" className="hidden @3xl:table-cell">{t("col_value")}</th>
+                  <th scope="col" className="hidden @3xl:table-cell">{t("col_rules")}</th>
+                  <th scope="col" className="hidden text-right @3xl:table-cell">{t("col_used")}</th>
+                  <th scope="col" className="hidden text-right @3xl:table-cell">{t("col_discounted")}</th>
+                  <th scope="col">{t("col_status")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {promos.map((p) => {
+                  const value = describeValue(p, locale);
+                  const rules = [
                     p.minSubtotalCents ? `${t("rule_min")} ${formatMoneyCents(p.minSubtotalCents, locale)}` : null,
                     p.maxRedemptions ? `${t("rule_max")} ${p.maxRedemptions}` : null,
                     p.firstOrderOnly ? t("rule_first_order") : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "—"}
-                </td>
-                <td className="px-3 py-2 tabular-nums">{p.redemptionCount}</td>
-                <td className="px-3 py-2 tabular-nums">
-                  {formatMoneyCents(p.discountedCents, locale)}
-                </td>
-                <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    onClick={() => toggle(p.id, !p.active)}
-                    className={`rounded-full px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] ${
-                      p.active ? "bg-rouge/10 text-rouge" : "bg-ink/5 text-ink/50"
-                    }`}
-                  >
-                    {p.active ? t("status_active") : t("status_inactive")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  ].filter(Boolean).join(" · ");
+                  return (
+                    <tr key={p.id} className="border-b border-admin-line align-middle last:border-0 [&>td]:px-4 [&>td]:py-3 @3xl:[&>td]:px-5">
+                      <td>
+                        <div className="font-bold tracking-wide text-ink [overflow-wrap:anywhere]">{p.code}</div>
+                        {p.note && <div className="text-[13px] text-mute-600 [overflow-wrap:anywhere]">{p.note}</div>}
+                        {/* Narrow cards have no room for these four columns. */}
+                        <div className="text-[13px] text-mute-600 @3xl:hidden">
+                          {[value, rules, `${t("col_used")}: ${p.redemptionCount}`, `${t("col_discounted")}: ${money(p.discountedCents)}`].filter(Boolean).join(" · ")}
+                        </div>
+                      </td>
+                      <td className="hidden whitespace-nowrap font-display text-xl @3xl:table-cell">{value}</td>
+                      <td className="hidden text-mute-600 @3xl:table-cell">{rules || "–"}</td>
+                      <td className="hidden text-right @3xl:table-cell">{p.redemptionCount}</td>
+                      <td className="hidden whitespace-nowrap text-right font-display text-xl @3xl:table-cell">{money(p.discountedCents)}</td>
+                      <td className="w-px whitespace-nowrap">
+                        <Switch label={p.code} checked={p.active} busy={saving.has(p.id)} onChange={(next) => void toggle(p, next)}
+                          onText={t("status_active")} offText={t("status_inactive")} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </Card>
       </div>
     </div>
   );

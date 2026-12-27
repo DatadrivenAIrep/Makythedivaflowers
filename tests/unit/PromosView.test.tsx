@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PromosView from "@/components/admin/promos/PromosView";
 import type { PromoListItem } from "@/lib/promo";
@@ -39,7 +39,7 @@ describe("PromosView", () => {
     const row = screen.getByText("WELCOME10").closest("tr")!;
     expect(within(row).getByText("10%")).toBeInTheDocument();
     expect(within(row).getByText("3")).toBeInTheDocument();
-    expect(within(row).getByText("$60")).toBeInTheDocument();
+    expect(within(row).getByText("$60.00")).toBeInTheDocument();
   });
 
   it("spells out the rules attached to a code", () => {
@@ -67,7 +67,7 @@ describe("PromosView", () => {
   it("deactivates a code through the API", async () => {
     const user = userEvent.setup();
     render(<PromosView initialPromos={[promo()]} locale="en" />);
-    await user.click(screen.getByRole("button", { name: "status_active" }));
+    await user.click(screen.getByRole("switch", { name: "WELCOME10" }));
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/admin/promos/promo_1");
@@ -113,5 +113,71 @@ describe("PromosView", () => {
   it("shows an empty state when there are no codes", () => {
     render(<PromosView initialPromos={[]} locale="en" />);
     expect(screen.getByText("empty")).toBeInTheDocument();
+  });
+
+  const answer = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body });
+  const patches = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  const createCode = async (user: ReturnType<typeof userEvent.setup>, code: string) => {
+    await user.type(screen.getByLabelText("field_code"), code);
+    await user.click(screen.getByRole("button", { name: "create_cta" }));
+  };
+
+  it.each([
+    ["the server refuses", () => fetchMock.mockResolvedValueOnce(answer({}, false))],
+    ["there is no connection", () => fetchMock.mockRejectedValueOnce(new Error("offline"))],
+  ])("a code that could not be switched off stays on, and says so: %s", async (_why, fail) => {
+    const user = userEvent.setup();
+    render(<PromosView initialPromos={[promo()]} locale="en" />);
+    fail();
+    await user.click(screen.getByRole("switch", { name: "WELCOME10" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("toggle_error_on");
+    expect(screen.getByRole("switch", { name: "WELCOME10" })).toBeChecked();
+  });
+
+  it("switched off, but the list did not come back: shows it off and keeps the table", async () => {
+    const user = userEvent.setup();
+    render(<PromosView initialPromos={[promo({ redemptionCount: 3 })]} locale="en" />);
+    fetchMock.mockResolvedValueOnce(answer({ promo: { ...promo(), active: false } })).mockResolvedValueOnce(answer({}, false));
+    await user.click(screen.getByRole("switch", { name: "WELCOME10" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "WELCOME10" })).not.toBeChecked());
+    expect(within(screen.getByText("WELCOME10").closest("tr")!).getByText("3")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("two quick presses send one change", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    render(<PromosView initialPromos={[promo()]} locale="en" />);
+    await user.dblClick(screen.getByRole("switch", { name: "WELCOME10" }));
+    expect(patches()).toHaveLength(1);
+  });
+
+  it("created, but the list did not come back: never says the code was not created", async () => {
+    const user = userEvent.setup();
+    render(<PromosView initialPromos={[]} locale="en" />);
+    fetchMock.mockResolvedValueOnce(answer({ promo: promo({ id: "p2", code: "NEW" }) })).mockRejectedValueOnce(new Error("offline"));
+    await createCode(user, "NEW");
+    expect(await screen.findByRole("switch", { name: "NEW" })).toBeInTheDocument();
+    expect(screen.queryByText("error_generic")).toBeNull();
+    expect(screen.getByLabelText("field_code")).toHaveValue("");
+  });
+
+  it("a code that was not created keeps what was typed", async () => {
+    const user = userEvent.setup();
+    render(<PromosView initialPromos={[]} locale="en" />);
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    await createCode(user, "NEW");
+    expect(await screen.findByRole("alert")).toHaveTextContent("error_generic");
+    expect(screen.getByLabelText("field_code")).toHaveValue("NEW");
+  });
+
+  it("a code's note is in sight", () => {
+    render(<PromosView initialPromos={[promo({ note: "Tarjeta de la tienda" })]} locale="en" />);
+    expect(screen.getByText("Tarjeta de la tienda")).toBeInTheDocument();
+  });
+
+  it("free delivery is said in full", () => {
+    render(<PromosView initialPromos={[promo({ kind: "free_delivery", value: 0 })]} locale="es" />);
+    expect(within(screen.getByText("WELCOME10").closest("tr")!).getByText("Envío gratis")).toBeInTheDocument();
   });
 });

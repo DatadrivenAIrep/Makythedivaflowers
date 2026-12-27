@@ -2434,7 +2434,10 @@
     "rule_first_order": "first order",
     "status_active": "Active",
     "status_inactive": "Off",
-    "empty": "No codes yet."
+    "empty": "No codes yet.",
+    "form_title": "New code",
+    "toggle_error_on": "{code} could not be switched off. It is still active.",
+    "toggle_error_off": "{code} could not be switched on. It is still off."
   },
   "gift_cards": {
     "eyebrow": "Gift cards",
