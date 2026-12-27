@@ -1,8 +1,15 @@
 "use client";
-import { Truck, CheckCircle, Phone, NoteBlank, NavigationArrow, Camera } from "@phosphor-icons/react/dist/ssr";
+import { Truck, CheckCircle, Phone, NavigationArrow, Camera } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import OrderThumb from "@/components/admin/ui/OrderThumb";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
+import StatusTag from "@/components/admin/ui/StatusTag";
+import { money } from "@/components/admin/ui/money";
+import { paymentFace } from "@/components/admin/ui/payment-face";
+import { FULFILLMENT_TONE, TONE_TEXT } from "@/components/admin/ui/status-tones";
 import AdminButton from "./AdminButton";
-import { resolveLine } from "./product-lookup";
+import { firstThumb, resolveLine } from "./product-lookup";
 import { deliveryZoneRank, findDeliveryZoneByZip } from "@/lib/delivery-zones";
 import { mapsDirectionsUrl } from "@/lib/maps-url";
 import { groupRunSheetByZone } from "@/lib/run-sheet-zones";
@@ -10,8 +17,6 @@ import { formatClock } from "@/lib/format";
 import type { Order } from "@/types/order";
 
 const SLOT_ORDER = ["morning", "midday", "afternoon", "evening"] as const;
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 function itemsLine(o: Order): string {
   if (o.lines.length === 0) return "—";
@@ -52,56 +57,67 @@ function RunSheetRow({ o, lang, onOpen, onAdvance, hasPhoto }: RowProps) {
   const zone = findDeliveryZoneByZip(f.address.zip);
   const addons = addonsLine(o);
   const done = o.status === "delivered";
+  const pay = paymentFace(o);
+  const payText = pay.state === "paid" || pay.state === "refunded" ? to("payment_status." + pay.state)
+    : pay.state === "account" ? to("on_account_short")
+    : t("collect_amount", { amount: money(pay.dueCents) });
+  // A finished delivery steps back in a softer ink, never with opacity: it must still read.
+  const ink = done ? "text-mute-600" : "text-ink";
   return (
-    <li className={`rounded-lg border border-ink/10 bg-white p-3 text-sm shadow-sm ${done ? "opacity-60" : ""}`}>
-      <div className="flex items-start gap-2">
-        <div className="flex-1 cursor-pointer" onClick={() => onOpen(o.id)}>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-semibold">{f.recipient.name}</span>
-            <span className="text-xs text-ink/40">#{o.id.slice(-6)}</span>
-            {f.window.time && (
-              <span className="rounded bg-ink/10 px-1.5 py-0.5 text-[10px] font-semibold text-ink/80 tabular-nums">
-                🕐 {formatClock(f.window.time, lang)}
-              </span>
+    <li>
+      <Card
+        className="p-0 sm:p-0"
+        footer={
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <AdminButton variant="secondary" icon={NavigationArrow} href={mapsDirectionsUrl(f.address)} target="_blank" rel="noreferrer"
+              className={f.recipient.phone ? "" : "col-span-2 sm:col-auto"}>{t("action_directions")}</AdminButton>
+            {f.recipient.phone && (
+              <AdminButton variant="secondary" icon={Phone} href={`tel:${f.recipient.phone}`} className="min-w-0 [overflow-wrap:anywhere]">{f.recipient.phone}</AdminButton>
             )}
-            {zone && (
-              <span className="rounded bg-ink/10 px-1.5 py-0.5 text-[10px] text-ink/70">{zone.label[lang]}</span>
+            {!done && o.status !== "out-for-delivery" && (
+              <AdminButton variant="secondary" icon={Truck} className="col-span-2 sm:ml-auto" onClick={() => onAdvance(o.id, "out-for-delivery")}>{t("action_en_route")}</AdminButton>
             )}
-            <span className={`rounded px-1.5 py-0.5 text-[10px] ${o.paymentStatus === "paid" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-              {o.paymentStatus === "paid" ? to("payment_status.paid")
-                : (o.amountPaidCents ?? 0) > 0 ? t("collect_amount", { amount: money(o.totals.totalCents - (o.amountPaidCents ?? 0)) })
-                : t("collect")}
-            </span>
-            {done && hasPhoto && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] text-sky-800">
-                <Camera size={11} weight="bold" /> {tp("photo_badge")}
-              </span>
+            {!done && (
+              <AdminButton variant="primary" icon={CheckCircle} className={`col-span-2 ${o.status === "out-for-delivery" ? "sm:ml-auto" : ""}`} onClick={() => onAdvance(o.id, "delivered")}>{t("action_delivered")}</AdminButton>
             )}
-            <span className="text-xs text-ink/60 sm:ml-auto">{to("fulfillment_status." + o.status)} · {money(o.totals.totalCents)}</span>
           </div>
-          <div className="mt-1 text-ink/80">
-            {f.address.street1}, {f.address.city} {f.address.zip}
+        }
+      >
+        <div onClick={() => onOpen(o.id)} className="flex cursor-pointer flex-wrap gap-x-4 gap-y-3 px-4 py-4 sm:flex-nowrap sm:px-5">
+          <div className="flex w-full items-baseline gap-2.5 sm:block sm:w-[104px] sm:shrink-0">
+            <p data-testid="delivery-time" className={`font-display text-[22px] leading-tight ${ink}`}>
+              {formatClock(f.window.time, lang) ?? to("slot." + f.window.slot)}
+            </p>
+            {zone && <p className="text-[13px] text-mute-500 sm:mt-1">{zone.label[lang]}</p>}
           </div>
-          <div className="mt-0.5 text-xs text-ink/60">{itemsLine(o)}</div>
-          {addons.length > 0 && <div className="text-xs text-emerald-700">+ {addons.join(", ")}</div>}
-          {f.cardMessage && (
-            <div className="mt-1 flex items-start gap-1.5 rounded bg-ink/5 p-1.5 text-xs italic">
-              <NoteBlank size={14} weight="bold" className="mt-0.5 flex-shrink-0" />
-              <span>&quot;{f.cardMessage}&quot;</span>
+          <OrderThumb src={firstThumb(o)} size="md" className={done ? "opacity-60" : ""} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h3 className={`min-w-0 text-lg font-bold leading-snug ${ink}`}>
+                {/* No handler of its own: the press bubbles up to the card, which opens the order. */}
+                <button type="button" className="-my-2 min-h-11 text-left [overflow-wrap:anywhere] hover:underline">{f.recipient.name}</button>
+              </h3>
+              <span className="text-[13px] text-mute-500">#{o.id.slice(-6)}</span>
             </div>
-          )}
+            <p className={`text-[15px] [overflow-wrap:anywhere] ${ink}`}>{f.address.street1}, {f.address.city} {f.address.zip}</p>
+            <p className="mt-0.5 text-sm text-mute-600 [overflow-wrap:anywhere]">
+              {itemsLine(o)}
+              {addons.length > 0 && <span className="text-admin-good-ink"> + {addons.join(", ")}</span>}
+            </p>
+            {f.cardMessage && (
+              <p className="mt-2 rounded-xl bg-admin-soft px-3 py-2 text-sm italic text-mute-600 [overflow-wrap:anywhere]">&quot;{f.cardMessage}&quot;</p>
+            )}
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:w-auto sm:shrink-0 sm:flex-col sm:items-end">
+            <StatusTag tone={FULFILLMENT_TONE[o.status]}>{to("fulfillment_status." + o.status)}</StatusTag>
+            <span className={`text-sm font-bold ${TONE_TEXT[pay.tone]}`}>{payText}</span>
+            {done && hasPhoto && (
+              <span className="inline-flex items-center gap-1 text-[13px] text-mute-600"><Camera size={15} aria-hidden /> {tp("photo_badge")}</span>
+            )}
+            <span className={`ml-auto font-display text-xl leading-tight ${ink}`}>{money(o.totals.totalCents)}</span>
+          </div>
         </div>
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 border-t border-ink/5 pt-2 sm:flex sm:flex-wrap">
-        <AdminButton variant="secondary" icon={NavigationArrow} href={mapsDirectionsUrl(f.address)} target="_blank" rel="noreferrer" onClick={(e: React.MouseEvent) => e.stopPropagation()}>{t("action_directions")}</AdminButton>
-        <AdminButton variant="secondary" icon={Phone} href={`tel:${f.recipient.phone}`} onClick={(e) => e.stopPropagation()}>{f.recipient.phone}</AdminButton>
-        {o.status !== "delivered" && o.status !== "out-for-delivery" && (
-          <AdminButton variant="secondary" icon={Truck} className="col-span-2 sm:col-auto" onClick={() => onAdvance(o.id, "out-for-delivery")}>{t("action_en_route")}</AdminButton>
-        )}
-        {o.status !== "delivered" && (
-          <AdminButton variant="primary" icon={CheckCircle} className="col-span-2 sm:col-auto" onClick={() => onAdvance(o.id, "delivered")}>{t("action_delivered")}</AdminButton>
-        )}
-      </div>
+      </Card>
     </li>
   );
 }
@@ -145,19 +161,17 @@ export default function RunSheetList({ orders, locale, view = "time", photoOrder
       })).filter((g) => g.orders.length > 0);
 
   return (
-    <>
+    <div className="space-y-7">
       {groups.map((group) => (
-        <section key={group.key} className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">
-            {group.title} · {group.orders.length}
-          </h2>
-          <ul className="space-y-2">
+        <section key={group.key} className="space-y-3">
+          <SectionTitle large title={group.title} note={t("deliveries_n", { count: group.orders.length })} />
+          <ul className="space-y-3">
             {group.orders.map((o) => (
               <RunSheetRow key={o.id} o={o} lang={lang} onOpen={onOpen} onAdvance={onAdvance} hasPhoto={photoOrderIds.includes(o.id)} />
             ))}
           </ul>
         </section>
       ))}
-    </>
+    </div>
   );
 }

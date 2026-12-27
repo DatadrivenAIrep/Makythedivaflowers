@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import type { Order } from "@/types/order";
@@ -38,7 +38,17 @@ function wrap() {
   );
 }
 
-const headers = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+/** Each group's name with the count that sits beside it. */
+const groups = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => [h.textContent, h.nextElementSibling?.textContent]);
+
+const reply = (list: Order[], status = 200) =>
+  new Response(JSON.stringify({ date: "2026-07-04", orders: list, photoOrderIds: [] }), { status });
+
+function pending() {
+  let resolve!: (r: Response) => void;
+  const promise = new Promise<Response>((r) => { resolve = r; });
+  return { promise, resolve };
+}
 
 describe("RunSheetView view toggle", () => {
   beforeEach(() => {
@@ -56,22 +66,22 @@ describe("RunSheetView view toggle", () => {
     const byTime = screen.getByRole("button", { name: "Por hora" });
     const byZone = screen.getByRole("button", { name: "Por zona" });
     expect(byTime.getAttribute("aria-pressed")).toBe("true");
-    expect(headers()).toEqual(["Mediodía · 2"]);
+    expect(groups()).toEqual([["Mediodía", "2 entregas"]]);
 
     fireEvent.click(byZone);
     expect(byZone.getAttribute("aria-pressed")).toBe("true");
-    expect(headers()).toEqual(["Albertson · 1", "Roslyn · 1"]);
+    expect(groups()).toEqual([["Albertson", "1 entrega"], ["Roslyn", "1 entrega"]]);
     expect(localStorage.getItem(RUN_SHEET_VIEW_KEY)).toBe("zone");
 
     fireEvent.click(byTime);
-    expect(headers()).toEqual(["Mediodía · 2"]);
+    expect(groups()).toEqual([["Mediodía", "2 entregas"]]);
     expect(localStorage.getItem(RUN_SHEET_VIEW_KEY)).toBe("time");
   });
 
   it("restores the remembered by-zone view on mount", async () => {
     localStorage.setItem(RUN_SHEET_VIEW_KEY, "zone");
     wrap();
-    await waitFor(() => expect(headers()).toEqual(["Albertson · 1", "Roslyn · 1"]));
+    await waitFor(() => expect(groups()).toEqual([["Albertson", "1 entrega"], ["Roslyn", "1 entrega"]]));
     expect(screen.getByRole("button", { name: "Por zona" }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -81,9 +91,9 @@ describe("RunSheetView view toggle", () => {
     try {
       wrap();
       await waitFor(() => expect(screen.getByText("Reci Ros")).toBeDefined());
-      expect(headers()).toEqual(["Mediodía · 2"]);
+      expect(groups()).toEqual([["Mediodía", "2 entregas"]]);
       fireEvent.click(screen.getByRole("button", { name: "Por zona" }));
-      expect(headers()).toEqual(["Albertson · 1", "Roslyn · 1"]);
+      expect(groups()).toEqual([["Albertson", "1 entrega"], ["Roslyn", "1 entrega"]]);
     } finally {
       spy.mockRestore();
       setSpy.mockRestore();
@@ -105,5 +115,58 @@ describe("RunSheetView deliver", () => {
     expect(screen.getByRole("dialog", { name: "Entregar pedido" })).toBeDefined();
     const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
     expect(calls.some((u) => u.includes("/fulfillment"))).toBe(false);
+  });
+});
+
+describe("RunSheetView days and failures", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn(async () => reply(orders)));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["the server fails", () => Promise.resolve(new Response("{}", { status: 500 }))],
+    ["there is no connection", () => Promise.reject(new TypeError("offline"))],
+  ])("when %s it says so and can try again", async (_name, fail) => {
+    const f = vi.fn<() => Promise<Response>>(fail);
+    vi.stubGlobal("fetch", f);
+    wrap();
+    expect((await screen.findByRole("alert")).textContent).toContain("No se pudieron cargar las entregas.");
+    expect(screen.queryByText("Sin entregas para esta fecha.")).toBeNull();
+    f.mockImplementation(async () => reply(orders));
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Reci Ros")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a late answer for another day never shows under the new date", async () => {
+    const today = pending(), tomorrow = pending();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValueOnce(today.promise).mockReturnValueOnce(tomorrow.promise));
+    wrap();
+    fireEvent.click(screen.getByRole("button", { name: "Día siguiente" }));
+    await act(async () => tomorrow.resolve(reply([deliveryOrder("m", "De Mañana", "11576")])));
+    await act(async () => today.resolve(reply([deliveryOrder("h", "De Hoy", "11576")])));
+    expect(await screen.findByText("De Mañana")).toBeDefined();
+    expect(screen.queryByText("De Hoy")).toBeNull();
+  });
+
+  it("clearing the date field changes nothing", async () => {
+    wrap();
+    await screen.findByText("Reci Ros");
+    const calls = vi.mocked(fetch).mock.calls.length;
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: "" } });
+    expect(vi.mocked(fetch).mock.calls.length).toBe(calls);
+    expect(screen.getByText("Reci Ros")).toBeDefined();
+  });
+
+  it("shows progress in words, and is only titled «Entregas hoy» today", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply([{ ...orders[0], status: "delivered" }, orders[1]])));
+    wrap();
+    expect((await screen.findByTestId("deliveries-progress")).textContent).toBe("1 de 2 entregas completadas");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Entregas hoy");
+    fireEvent.click(screen.getByRole("button", { name: "Día anterior" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Entregas");
+    await screen.findByTestId("deliveries-progress");
   });
 });

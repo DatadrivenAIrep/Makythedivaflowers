@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import RunSheetList from "@/components/admin/dashboard/RunSheetList";
@@ -29,6 +29,10 @@ function deliveryOrder(id: string, name: string, zip: string): Order {
     createdAt: "2026-07-04T00:00:00Z", updatedAt: "2026-07-04T00:00:00Z",
   };
 }
+
+const handlers = { onOpen: () => {}, onAdvance: () => {} };
+/** Each group's name with the count that sits beside it. */
+const groups = () => screen.getAllByRole("heading", { level: 2 }).map((h) => [h.textContent, h.nextElementSibling?.textContent]);
 
 describe("RunSheetList", () => {
   it("orders deliveries within a slot by zone (nearer first), even if given farther-first", () => {
@@ -86,15 +90,14 @@ describe("RunSheetList", () => {
       deliveryOrder("r2", "Reci Ros2", "11577"),
     ];
     wrap(<RunSheetList orders={orders} locale="es" view="zone" onOpen={() => {}} onAdvance={() => {}} />);
-    const headers = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headers).toEqual(["Albertson · 1", "Roslyn · 2", "Sin zona · 1"]);
+    expect(groups()).toEqual([["Albertson", "1 entrega"], ["Roslyn", "2 entregas"], ["Sin zona", "1 entrega"]]);
     // rows are the same cards with their actions
     expect(screen.getAllByRole("link", { name: /Cómo llegar/i })).toHaveLength(4);
   });
 
   it("by time (default): keeps slot headers", () => {
     wrap(<RunSheetList orders={[deliveryOrder("d", "Reci Dos", "11507")]} locale="es" onOpen={() => {}} onAdvance={() => {}} />);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Mediodía · 1"]);
+    expect(groups()).toEqual([["Mediodía", "1 entrega"]]);
   });
 
   it("shows the photo badge on delivered rows that have a photo", () => {
@@ -103,9 +106,30 @@ describe("RunSheetList", () => {
     expect(screen.getByText("Con foto")).toBeDefined();
   });
 
-  it("makes En camino and Entregada full-width on phones", () => {
-    wrap(<RunSheetList orders={[deliveryOrder("d", "Reci Dos", "11507")]} locale="es" onOpen={() => {}} onAdvance={() => {}} />);
-    expect(screen.getByRole("button", { name: "En camino" }).className).toContain("col-span-2");
-    expect(screen.getByRole("button", { name: "Entregada" }).className).toContain("col-span-2");
+  it("only tells the driver to collect when there is something to collect", () => {
+    const base = deliveryOrder("a", "Ana", "11576");
+    wrap(<RunSheetList {...handlers} locale="es" orders={[
+      { ...base, id: "1", paymentStatus: "pending" },
+      { ...base, id: "2", paymentStatus: "pending", houseAccountId: "ha_1" },
+      { ...base, id: "3", paymentStatus: "refunded" },
+    ]} />);
+    expect(screen.getAllByText(/^Cobrar/).map((e) => e.textContent)).toEqual(["Cobrar $60.00"]);
+    expect(screen.getByText("A cuenta")).toBeDefined();
+    expect(screen.getByText("Reembolsado")).toBeDefined();
+  });
+
+  it("without a phone there is no call button; without an exact time, the slot shows", () => {
+    const o = deliveryOrder("a", "Ana", "11576");
+    o.fulfillment.recipient.phone = "";
+    const { container } = wrap(<RunSheetList {...handlers} locale="es" orders={[o]} />);
+    expect(container.querySelector("a[href^='tel:']")).toBeNull();
+    expect(screen.getByTestId("delivery-time").textContent).toBe("Mediodía");
+  });
+
+  it("the name opens the order, from the keyboard too", () => {
+    const onOpen = vi.fn();
+    wrap(<RunSheetList {...handlers} onOpen={onOpen} locale="es" orders={[deliveryOrder("a", "Ana", "11576")]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ana" }));
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("a");
   });
 });

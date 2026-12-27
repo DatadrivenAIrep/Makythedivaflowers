@@ -8,7 +8,8 @@ const FACTORY =
 /** Files already redesigned; grows with each delivery. */
 const REDESIGNED = [
   ...["AdminButton", "BandejaView", "PendingCard", "SmsInboxWidget", "ReceivablesSection", "NewRequests", "ActivityFeed",
-    "OrderActions", "OrderDetailDrawer", "OrderEditForm", "OrderHistoryList", "DigitalCardSection", "InvoiceSendPanel", "DeliverSheet"]
+    "OrderActions", "OrderDetailDrawer", "OrderEditForm", "OrderHistoryList", "DigitalCardSection", "InvoiceSendPanel", "DeliverSheet",
+    "RunSheetView", "RunSheetList"]
     .map((f) => `components/admin/dashboard/${f}.tsx`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];

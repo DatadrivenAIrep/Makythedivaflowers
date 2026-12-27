@@ -1,12 +1,12 @@
 "use client";
-import Image from "next/image";
 import type { Icon } from "@phosphor-icons/react";
 import {
   WhatsappLogo, ArrowsClockwise, Check, CheckCircle,
-  Package, Truck, ArrowRight, Phone, Clock, MapPin, Flower,
+  Package, Truck, ArrowRight, Phone, Clock, MapPin,
 } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations, useLocale } from "next-intl";
 import Card from "@/components/admin/ui/Card";
+import OrderThumb from "@/components/admin/ui/OrderThumb";
 import StatusTag from "@/components/admin/ui/StatusTag";
 import { PAYMENT_TONE, PENDING_REASON_TONE, TONE_TEXT } from "@/components/admin/ui/status-tones";
 import { resolveLine, firstThumb } from "./product-lookup";
@@ -106,13 +106,7 @@ export default function PendingCard({ order, reason, onOpen, onAction }: Props) 
     >
       <div data-testid="pending-card-body" onClick={() => onOpen(order.id)}
         className="flex cursor-pointer flex-wrap gap-x-4 gap-y-3 px-4 py-4 sm:px-5 sm:py-[18px]">
-        {thumb ? (
-          <Image src={thumb} alt="" width={136} height={168} className="h-[84px] w-[68px] shrink-0 rounded-xl object-cover" />
-        ) : (
-          <span data-testid="no-photo" className="grid h-[84px] w-[68px] shrink-0 place-items-center rounded-xl bg-admin-neutral text-mute-500">
-            <Flower size={26} aria-hidden />
-          </span>
-        )}
+        <OrderThumb src={thumb} size="lg" />
         <div className="min-w-0 flex-1 basis-44">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-mute-500">
             <StatusTag tone={PENDING_REASON_TONE[reason]}>{t(`reason_${reasonKey}`)}</StatusTag>
