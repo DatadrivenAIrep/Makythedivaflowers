@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
@@ -146,5 +146,33 @@ describe("adding and removing a date", () => {
   it("a date is removed by name", () => {
     wrap(<ImportantDates customerId="c1" initial={dates} locale="es" />);
     expect(screen.getByRole("button", { name: "Quitar Cumpleaños · esposa María" })).toBeInTheDocument();
+  });
+});
+
+describe("a save that fails is told next to what was tapped", () => {
+  const withPrefs = dates.map((d) => ({ ...d, prefs: { flowers: [], colors: [], avoid: [] } }));
+  const suggestion = { key: "k1", recipientName: "Rosa", recipientPhone: "5165559999", month: 6, day: 20, years: [2025, 2026] };
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+    wrap(<ImportantDates customerId="c1" initial={withPrefs} showPrefs initialSuggestions={[suggestion]} locale="es" />);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const row = () => screen.getAllByRole("listitem")[1];
+
+  it("removing a date: in its row", async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Quitar Aniversario" }));
+    expect(row()).toContainElement(await screen.findByRole("alert"));
+  });
+
+  it("its likes: in its row", async () => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Editar gustos" })[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(row()).toContainElement(await screen.findByRole("alert"));
+  });
+
+  it("a suggestion: in its row", async () => {
+    const button = screen.getByRole("button", { name: "Descartar" });
+    fireEvent.click(button);
+    expect(button.closest("li")).toContainElement(await screen.findByRole("alert"));
   });
 });

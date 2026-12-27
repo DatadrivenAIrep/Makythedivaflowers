@@ -92,3 +92,24 @@ it("the filters have names", () => {
   expect(screen.getByRole("combobox", { name: "Etiqueta" })).toBeInTheDocument();
   expect(within(screen.getByRole("group", { name: "Segmento" })).getAllByRole("button", { pressed: true })).toHaveLength(1);
 });
+
+it("while a search is on its way, «Cargar más» can't bring another list's page", async () => {
+  renderList("c2");
+  const more = () => screen.getByRole("button", { name: "Cargar más" });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zoe" } });
+  expect(more()).toBeDisabled();
+  await search("zoe");
+  fireEvent.click(more());
+  expect(calls).toEqual(["q=zoe"]);
+  await answer("q=zoe", { ...page("Zoe Lin"), nextCursor: "c9" });
+  expect(names()).toEqual(["Zoe Lin"]);
+  fireEvent.click(more());
+  expect(calls).toEqual(["q=zoe", "q=zoe&cursor=c9"]);
+});
+
+it("after a failed search, only that search can be tried again", async () => {
+  renderList("c2");
+  await search("bob"); await answer("q=bob", new TypeError("offline"));
+  expect(screen.getByRole("button", { name: "Cargar más" })).toBeDisabled();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+});

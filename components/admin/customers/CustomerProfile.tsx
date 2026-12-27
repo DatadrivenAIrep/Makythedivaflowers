@@ -24,6 +24,7 @@ import RecipientList from "./RecipientList";
 
 type Props = { locale: string; initial: CustomerProfileData; suggestions: PreferencesMap };
 type Block = "load" | "header" | "notes" | "exempt";
+type Flags = Partial<Record<Block, boolean>>;
 
 function addressText(a: Address): string {
   return `${a.street1}${a.street2 ? `, ${a.street2}` : ""}, ${a.city}, ${a.state} ${a.zip}`;
@@ -36,10 +37,10 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
   const [notesDraft, setNotesDraft] = useState(initial.customer.notes ?? "");
   const [exemptDraft, setExemptDraft] = useState<TaxExemption>(initial.customer.taxExemption);
   const [certMissing, setCertMissing] = useState(false);
-  const [saving, setSaving] = useState<Block | null>(null);
-  const [saved, setSaved] = useState<Block | null>(null);
+  const [saving, setSaving] = useState<Flags>({});
+  const [saved, setSaved] = useState<Flags>({});
   /** Which blocks could not do their last job; each tells it in its own card. */
-  const [failed, setFailed] = useState<Partial<Record<Block, boolean>>>({});
+  const [failed, setFailed] = useState<Flags>({});
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
 
   const { customer, metrics } = data;
@@ -80,28 +81,28 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
   }
 
   async function saveNotes() {
-    setSaving("notes");
-    setSaved(null);
+    setSaving((s) => ({ ...s, notes: true }));
+    setSaved((s) => ({ ...s, notes: false }));
     const next = await patch("notes", { notes: notesDraft });
     if (next && next !== "refused") {
       setData((d) => ({ ...d, customer: next }));
-      setSaved("notes");
+      setSaved((s) => ({ ...s, notes: true }));
     }
-    setSaving(null);
+    setSaving((s) => ({ ...s, notes: false }));
   }
 
   async function saveExempt() {
-    setSaving("exempt");
-    setSaved(null);
+    setSaving((s) => ({ ...s, exempt: true }));
+    setSaved((s) => ({ ...s, exempt: false }));
     setCertMissing(false);
     const next = await patch("exempt", { taxExemption: exemptDraft });
     if (next === "refused") setCertMissing(true);
     else if (next) {
       setData((d) => ({ ...d, customer: next }));
       setExemptDraft(next.taxExemption);
-      setSaved("exempt");
+      setSaved((s) => ({ ...s, exempt: true }));
     }
-    setSaving(null);
+    setSaving((s) => ({ ...s, exempt: false }));
   }
 
   /** Correcting the name on a record — the CRM used to file a web buyer under
@@ -177,8 +178,8 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
           </div>
 
           <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <CustomerNotes value={notesDraft} onChange={(v) => { setNotesDraft(v); setSaved(null); }}
-              saving={saving === "notes"} saved={saved === "notes"} failed={Boolean(failed.notes)} onSave={() => void saveNotes()} />
+            <CustomerNotes value={notesDraft} onChange={(v) => { setNotesDraft(v); setSaved((s) => ({ ...s, notes: false })); }}
+              saving={Boolean(saving.notes)} saved={Boolean(saved.notes)} failed={Boolean(failed.notes)} onSave={() => void saveNotes()} />
 
             <PreferenceChips customerId={customer.id} initial={data.preferences} suggestions={suggestions} />
 
@@ -203,10 +204,10 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
             </ProfileCard>
 
             <ProfileCard title={tx("title")} error={certMissing ? tx("cert_required") : failed.exempt && t("error_save")}>
-              <TaxExemptFields value={exemptDraft} onChange={(v) => { setExemptDraft(v); setSaved(null); setCertMissing(false); }} today={localYmd()} idPrefix="crm" />
+              <TaxExemptFields value={exemptDraft} onChange={(v) => { setExemptDraft(v); setSaved((s) => ({ ...s, exempt: false })); setCertMissing(false); }} today={localYmd()} idPrefix="crm" />
               <div className="mt-3 flex items-center gap-3">
-                <AdminButton variant="primary" disabled={saving === "exempt"} onClick={() => void saveExempt()}>{tx("save")}</AdminButton>
-                <span role="status" className="text-sm font-medium text-admin-good-ink">{saved === "exempt" && tx("saved")}</span>
+                <AdminButton variant="primary" disabled={saving.exempt} onClick={() => void saveExempt()}>{tx("save")}</AdminButton>
+                <span role="status" className="text-sm font-medium text-admin-good-ink">{saved.exempt && tx("saved")}</span>
               </div>
             </ProfileCard>
           </div>

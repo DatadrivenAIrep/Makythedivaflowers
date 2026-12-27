@@ -29,3 +29,17 @@ it.each([[true, ""], [false, "novia"]])("saved=%s leaves «%s» in the field", a
   await waitFor(() => expect(box).toBeEnabled());
   expect(box).toHaveValue(left);
 });
+
+it("several can be typed in a row: the field keeps the focus while one is saved", async () => {
+  let done = (_: boolean) => {};
+  render(<ChipEditor label="Colores" items={[]} addLabel="Añadir" placeholder="nuevo" removeLabel={(i) => i} onAdd={() => new Promise<boolean>((r) => { done = r; })} onRemove={async () => true} />);
+  const box = screen.getByRole("textbox", { name: "Colores" });
+  expect(box).not.toHaveAttribute("readonly");
+  box.focus();
+  add(box, "rojo");
+  expect(box).toBeEnabled(); // a disabled field drops the focus, and the phone's keyboard with it
+  expect(box).toHaveAttribute("readonly");
+  done(true);
+  await waitFor(() => expect(box).toHaveValue(""));
+  expect(box).toHaveFocus();
+});

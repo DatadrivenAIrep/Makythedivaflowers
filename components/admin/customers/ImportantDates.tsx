@@ -55,8 +55,9 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
     setDatesState(next);
     onDatesChange?.(next.map((d) => ({ ...d, prefs: prefs[d.id] ?? EMPTY_PREFS })));
   }
-  /** Where the last save failed, so it is told next to it. */
-  const [error, setError] = useState<"list" | "form" | null>(null);
+  /** What could not be saved, so it is told next to it: the form, a date's id or a suggestion's key. */
+  const [error, setError] = useState<string | null>(null);
+  const failure = <Notice>{t("error_save")}</Notice>;
 
   async function add(d: NewDate): Promise<boolean> {
     try {
@@ -88,7 +89,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
       setSuggestions(out.dateSuggestions);
       setError(null);
     } catch {
-      setError("list");
+      setError(key);
     }
   }
 
@@ -106,7 +107,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
       setEditing(null);
       setError(null);
     } catch {
-      setError("list");
+      setError(editing.id);
     }
   }
 
@@ -125,12 +126,12 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
       setDates(((await res.json()) as { dates: ImportantDate[] }).dates);
       setError(null);
     } catch {
-      setError("list");
+      setError(id);
     }
   }
 
   return (
-    <ProfileCard title={t("dates_section")} error={error === "list" && t("error_save")}>
+    <ProfileCard title={t("dates_section")}>
       {dates.length === 0 ? <EmptyState>{t("no_dates")}</EmptyState> : (
         <ul className="-my-1 divide-y divide-admin-line">
           {dates.map((d) => {
@@ -194,6 +195,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
                     </button>
                   </div>
                 )}
+                {error === d.id && editing?.id !== d.id && <div className="mt-2">{failure}</div>}
                 {showPrefs && editing?.id === d.id && (
                   // The picker is the public site's own; here its buttons only grow to a finger's size.
                   <div className="mt-2 rounded-xl border border-admin-line bg-admin-soft p-3 [&_[aria-pressed]]:min-h-11">
@@ -202,6 +204,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
                       onChange={(value) => setEditing({ id: d.id, value })}
                       locale={locale as Locale}
                     />
+                    {error === d.id && <div className="mt-4">{failure}</div>}
                     <div className="mt-4 flex gap-2">
                       <AdminButton variant="primary" onClick={() => void savePrefs()}>{t("date_prefs_save")}</AdminButton>
                       <AdminButton onClick={() => setEditing(null)}>{t("date_prefs_cancel")}</AdminButton>
@@ -234,13 +237,14 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
                   <AdminButton onClick={() => void resolveSuggestion(s.key, "anniversary")}>{t("date_suggestion_anniversary")}</AdminButton>
                   <AdminButton variant="ghost" onClick={() => void resolveSuggestion(s.key, "dismiss")}>{t("date_suggestion_dismiss")}</AdminButton>
                 </span>
+                {error === s.key && <div className="w-full">{failure}</div>}
               </li>
             ))}
           </ul>
         </div>
       )}
       <div className="mt-4 border-t border-admin-line pt-4">
-        {error === "form" && <div className="mb-3"><Notice>{t("error_save")}</Notice></div>}
+        {error === "form" && <div className="mb-3">{failure}</div>}
         <DateAddForm locale={locale} onAdd={add} />
       </div>
     </ProfileCard>

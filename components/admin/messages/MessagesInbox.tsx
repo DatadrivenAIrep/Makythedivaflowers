@@ -61,11 +61,9 @@ export default function MessagesInbox({ locale }: { locale: string }) {
     loadSeqRef.current++; // whatever list load is in flight predates this read
     setConversations((list) => list.map((c) => (c.key === key ? { ...c, unread: 0 } : c)));
     fetch(`/api/admin/messages/${encodeURIComponent(key)}/read`, { method: "POST" })
-      .then(() => {
-        window.dispatchEvent(new Event(SMS_READ_EVENT));
-        return loadList();
-      })
-      .catch(() => {});
+      .then(() => window.dispatchEvent(new Event(SMS_READ_EVENT)), () => {})
+      // Either way: the load dropped above may have been the first one.
+      .then(loadList);
   }, [loadList]);
 
   // Read through a ref so selecting doesn't re-create the callback (and re-run the deep link) on every list poll.

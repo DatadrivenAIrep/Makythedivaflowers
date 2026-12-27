@@ -69,3 +69,18 @@ it("a tag that is saved leaves its field empty for the next one", async () => {
   expect(await screen.findByText("vecina")).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Etiquetas" })).toHaveValue("");
 });
+
+it("saving the exemption doesn't free the notes button while the notes are still being saved", async () => {
+  let notesDone = () => {};
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    if (String(init.body).includes("notes")) await new Promise<void>((r) => { notesDone = r; });
+    return Response.json({ customer });
+  }));
+  saveNotes();
+  fireEvent.click(card("Impuesto").getByRole("button", { name: "Guardar" }));
+  expect(await card("Impuesto").findByText("Guardado")).toBeInTheDocument();
+  expect(card("Notas").getByRole("button", { name: "Guardar notas" })).toBeDisabled();
+  notesDone();
+  expect(await card("Notas").findByText("Guardado")).toBeInTheDocument();
+  expect(card("Impuesto").getByText("Guardado")).toBeInTheDocument();
+});

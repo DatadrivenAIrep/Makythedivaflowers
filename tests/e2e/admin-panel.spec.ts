@@ -658,7 +658,15 @@ async function expectTextInsideButtons(page: Page) {
   expect(spilled, `text outside its button on ${page.url()}`).toEqual([]);
 }
 
+/** A figure wider than its cell loses its last digits behind the next one. */
+async function expectWholeFigures(page: Page) {
+  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("main dl dd")]
+    .filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent));
+  expect(cut, `figures cut on ${page.url()}`).toEqual([]);
+}
+
 async function expectWell(page: Page) {
+  await expectWholeFigures(page);
   await expectTextInsideButtons(page);
   await expectNoSideScroll(page);
   await expectNoCutControls(page);
@@ -678,6 +686,13 @@ for (const locale of ["es", "en"]) {
         await page.goto(`/${locale}/admin/${route}`);
         await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => {});
         await expectWell(page);
+        if (width === 820) {
+          for (const narrow of [640, 744]) { // small tablets
+            await page.setViewportSize({ width: narrow, height: 1000 });
+            await expectWholeFigures(page);
+          }
+          await page.setViewportSize({ width, height: 844 });
+        }
       }
       await fakeMessages(page);
       await page.goto(`/${locale}/admin/messages`);

@@ -81,3 +81,10 @@ it("a search with no match does not say there are no messages", async () => {
   expect(screen.getByText("no_match")).toBeInTheDocument();
   expect(screen.queryByText("empty")).toBeNull();
 });
+
+it("if marking as read fails, the list is still loaded", async () => {
+  window.history.pushState({}, "", "/?c=ana");
+  failing.add("/api/admin/messages"); failing.add("/api/admin/messages/ana/read");
+  render(<MessagesInbox locale="es" />);
+  expect(await row("Luis")).toBeInTheDocument();
+});

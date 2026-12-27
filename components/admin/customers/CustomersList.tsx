@@ -54,6 +54,8 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
   const [tag, setTag] = useState("");
   const [sort, setSort] = useState<CustomerSort>("last_order");
   const [data, setData] = useState<CustomerListResult>(initial);
+  /** The filters `data` answers to: its next page only makes sense with those same ones. */
+  const [shownQuery, setShownQuery] = useState("");
   /** Which request failed, so «try again» repeats that one. */
   const [failed, setFailed] = useState<"search" | "more" | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -61,25 +63,26 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
   const seqRef = useRef(0);
   const firstRender = useRef(true);
 
-  function query(cursor?: string | null): string {
+  function query(): string {
     const sp = new URLSearchParams();
     if (q.trim()) sp.set("q", q.trim());
     if (segment !== "all") sp.set("segment", segment);
     if (tag) sp.set("tag", tag);
     if (sort !== "last_order") sp.set("sort", sort);
-    if (cursor) sp.set("cursor", cursor);
     return sp.toString();
   }
 
   async function reload() {
     const seq = ++seqRef.current;
+    const asked = query();
     setLoadingMore(false);
     try {
-      const res = await fetch(`/api/admin/customers?${query()}`, { cache: "no-store" });
+      const res = await fetch(`/api/admin/customers?${asked}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()) as CustomerListResult;
       if (seq !== seqRef.current) return;
       setData(next);
+      setShownQuery(asked);
       setFailed(null);
     } catch {
       if (seq === seqRef.current) setFailed("search");
@@ -93,12 +96,15 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, segment, tag, sort]);
 
+  const stale = query() !== shownQuery;
   async function loadMore() {
-    if (!data.nextCursor) return;
+    if (!data.nextCursor || stale) return;
     const seq = ++seqRef.current;
     setLoadingMore(true);
     try {
-      const res = await fetch(`/api/admin/customers?${query(data.nextCursor)}`, { cache: "no-store" });
+      const page = new URLSearchParams(shownQuery);
+      page.set("cursor", data.nextCursor);
+      const res = await fetch(`/api/admin/customers?${page}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()) as CustomerListResult;
       if (seq !== seqRef.current) return;
@@ -199,7 +205,7 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
         {failed === "more" && notice}
         {data.nextCursor && (
           <div className="text-center">
-            <AdminButton onClick={() => void loadMore()} disabled={loadingMore}>{t(loadingMore ? "loading_more" : "load_more")}</AdminButton>
+            <AdminButton onClick={() => void loadMore()} disabled={loadingMore || stale}>{t(loadingMore ? "loading_more" : "load_more")}</AdminButton>
           </div>
         )}
       </div>

@@ -14,3 +14,7 @@ it("nothing in the panel builds the link by hand", () => {
     .filter((f) => /\.tsx?$/.test(f) && readFileSync(`components/admin/${f}`, "utf8").includes("wa.me/"));
   expect(byHand).toEqual([]);
 });
+
+it("a 10-digit number written with another country's code keeps it", () => {
+  expect(whatsappHref("+65 9123 4567")).toBe("https://wa.me/6591234567");
+});

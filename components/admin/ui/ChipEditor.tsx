@@ -51,7 +51,7 @@ export default function ChipEditor({ label, items, tone = "neutral", suggestions
         </ul>
       )}
       <form onSubmit={(e) => void submit(e)} className="flex max-w-sm gap-2">
-        <input id={id} value={draft} onChange={(e) => setDraft(e.target.value)} disabled={busy} placeholder={placeholder}
+        <input id={id} value={draft} onChange={(e) => setDraft(e.target.value)} readOnly={busy} placeholder={placeholder}
           list={suggestions.length > 0 ? `${id}-list` : undefined} className={cn(FIELD, "flex-1")} />
         {suggestions.length > 0 && <datalist id={`${id}-list`}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
         <AdminButton type="submit" icon={Plus} disabled={busy} aria-label={`${addLabel}: ${label}`}>{addLabel}</AdminButton>
