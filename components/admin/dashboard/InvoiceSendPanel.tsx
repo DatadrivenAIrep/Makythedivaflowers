@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import Choices from "@/components/admin/ui/Choices";
+import Field from "@/components/admin/ui/Field";
 import AdminButton from "./AdminButton";
 
 type Channel = "sms" | "email" | "both";
@@ -47,7 +50,7 @@ export default function InvoiceSendPanel({ orderId, defaultPhone, defaultEmail, 
     if (!r) return null;
     const ok = r.status === "sent";
     return (
-      <p className={ok ? "text-success" : "text-error"}>
+      <p className={ok ? "text-admin-good-ink" : "text-admin-urgent-ink"}>
         {label}: {ok ? t("invoice_send_sent") : `${t("invoice_send_not_sent")} — ${reason(r.error)}`}
       </p>
     );
@@ -78,45 +81,27 @@ export default function InvoiceSendPanel({ orderId, defaultPhone, defaultEmail, 
   }
 
   return (
-    <div className="mb-3 rounded border border-ink/15 bg-white p-3 text-xs">
-      <div className="mb-2 font-semibold">{t("invoice_send_title")}</div>
-      <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={t("invoice_send_channel")}>
-        {CHANNELS.map((c) => (
-          <button key={c} type="button" aria-pressed={channel === c} onClick={() => setChannel(c)}
-            className={`rounded-full border px-2.5 py-1 ${channel === c ? "border-ink bg-ink text-bone" : "border-ink/20 bg-white text-ink/70 hover:border-ink"}`}>
-            {t(`invoice_send_ch_${c}`)}
-          </button>
-        ))}
-      </div>
-      <div className="mb-2 grid gap-2 sm:grid-cols-2">
-        {needsPhone && (
-          <label className="flex flex-col gap-1">
-            <span className="text-ink/60">{t("invoice_send_phone")}</span>
-            <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
-              className="rounded border border-ink/20 bg-white px-2 py-1.5 text-sm" />
-          </label>
-        )}
-        {needsEmail && (
-          <label className="flex flex-col gap-1">
-            <span className="text-ink/60">{t("invoice_send_email")}</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              className="rounded border border-ink/20 bg-white px-2 py-1.5 text-sm" />
-          </label>
-        )}
+    <Card className="space-y-3 text-[15px] text-ink">
+      <h3 className="font-display text-lg font-medium leading-tight">{t("invoice_send_title")}</h3>
+      <Choices label={t("invoice_send_channel")} value={channel} onChange={setChannel}
+        options={CHANNELS.map((id) => ({ id, label: t(`invoice_send_ch_${id}`) }))} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {needsPhone && <Field label={t("invoice_send_phone")} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
+        {needsEmail && <Field label={t("invoice_send_email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
       </div>
       {resp && (
-        <div className="mb-2 space-y-0.5">
-          {resp.error && <p className="text-error">{resp.error}</p>}
+        <div role="status" className="space-y-0.5 text-sm">
+          {resp.error && <p className="text-admin-urgent-ink">{resp.error}</p>}
           {line("SMS", resp.sms)}
           {line("Email", resp.email)}
         </div>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <AdminButton variant="primary" icon={PaperPlaneTilt} disabled={!canSend} onClick={send}>
           {busy ? t("invoice_send_sending") : t("invoice_send_submit")}
         </AdminButton>
         <AdminButton variant="secondary" disabled={busy} onClick={onClose}>{t("back")}</AdminButton>
       </div>
-    </div>
+    </Card>
   );
 }

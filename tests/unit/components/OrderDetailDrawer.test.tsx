@@ -34,7 +34,7 @@ it("fetches the order and renders the timeline + customer info", async () => {
   await waitFor(() => expect(screen.getAllByText(/Maria Lopez/).length).toBeGreaterThan(0));
   expect(screen.getByText(/Feliz cumple/)).toBeInTheDocument();
   expect(screen.getByText(/Albertson/)).toBeInTheDocument();
-  expect(screen.getByText(/\$118\.80/)).toBeInTheDocument();
+  expect(screen.getAllByText(/\$118\.80/)).toHaveLength(2); // the header and the totals
 });
 
 it("calls /ack for unacknowledged web orders", async () => {
@@ -84,4 +84,27 @@ it("closes on Esc", async () => {
   await waitFor(() => expect(screen.getAllByText(/Maria Lopez/).length).toBeGreaterThan(0));
   fireEvent.keyDown(document, { key: "Escape" });
   expect(onClose).toHaveBeenCalled();
+});
+
+it("the header says whose it is, where it stands and how much", async () => {
+  render(<OrderDetailDrawer orderId="o1" onClose={() => {}} onChanged={() => {}} />);
+  const amount = await screen.findByTestId("order-amount");
+  expect(amount).toHaveTextContent("$118.80");
+  const tones = [...document.querySelectorAll("header [data-tone]")].map((e) => [e.textContent, e.getAttribute("data-tone")]);
+  expect(tones).toEqual([["fulfillment_status.pending", "neutral"], ["payment_pending_dot", "attention"]]);
+});
+
+it("the detail reads in order, each block under its own heading", async () => {
+  render(<OrderDetailDrawer orderId="o1" onClose={() => {}} onChanged={() => {}} />);
+  await screen.findByTestId("order-amount");
+  expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(
+    ["contact", "delivery_section", "digital_card_title", "items", "totals", "status", "messages", "internal_notes", "history"]);
+});
+
+it("the edit form names its fields", async () => {
+  render(<OrderDetailDrawer orderId="o1" onClose={() => {}} onChanged={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "edit" }));
+  expect(screen.getAllByLabelText("phone")[0]).toHaveValue("5165550100");
+  expect(screen.getAllByLabelText("email")[0]).toHaveValue("maria@example.com");
+  expect(screen.getByRole("button", { name: "save_changes" })).toHaveAttribute("data-variant", "primary");
 });

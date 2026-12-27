@@ -34,13 +34,13 @@ export default function AccountSearch({ value, onSelect, autoFocus }: Props) {
   return (
     <div>
       <input autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("account_search_placeholder")}
-        aria-label={t("account_search_placeholder")} className="w-full rounded-lg border border-mute-200 bg-white px-3 py-2 text-sm" />
+        aria-label={t("account_search_placeholder")} className="min-h-11 w-full rounded-lg border border-mute-200 bg-white px-3 text-base sm:text-sm" />
       {q.trim().length >= 2 && (
         <ul className="mt-1 divide-y divide-ink/10 rounded-lg border border-ink/10 bg-white text-sm">
           {hits.length === 0 && <li className="px-3 py-2 text-ink/50">{t("account_no_results")}</li>}
           {hits.map((h) => (
             <li key={h.id}>
-              <button type="button" onClick={() => { onSelect(h); setQ(""); }} className="w-full px-3 py-2 text-left hover:bg-ink/5">{h.name}</button>
+              <button type="button" onClick={() => { onSelect(h); setQ(""); }} className="min-h-11 w-full px-3 text-left hover:bg-ink/5">{h.name}</button>
             </li>
           ))}
         </ul>

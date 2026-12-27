@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import Card from "@/components/admin/ui/Card";
+import Field from "@/components/admin/ui/Field";
+import AdminButton from "./AdminButton";
 import type { Order, CartLine, OrderTotals } from "@/types/order";
 import FulfillmentBlock, { type FulfillmentState, toOrderFulfillment } from "@/components/admin/intake/FulfillmentBlock";
 import ProductPicker from "@/components/admin/intake/ProductPicker";
@@ -86,21 +89,21 @@ export default function OrderEditForm({
 
   return (
     <div className="space-y-4">
-      <section className="rounded border border-ink/10 p-3 text-sm">
-        <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("contact")}</div>
-        <div className="grid grid-cols-2 gap-2">
-          <input value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} placeholder={t("phone")} className="rounded border border-ink/15 px-2 py-1" />
-          <input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} placeholder={t("name")} className="rounded border border-ink/15 px-2 py-1" />
+      <Card className="space-y-3">
+        <h3 className="font-display text-lg font-medium leading-tight text-ink">{t("contact")}</h3>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t("phone")} type="tel" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} />
+          <Field label={t("name")} value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} />
         </div>
-        <input value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} placeholder={t("email")} className="mt-2 w-full rounded border border-ink/15 px-2 py-1" />
-      </section>
+        <Field label={t("email")} inputMode="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
+      </Card>
 
       <FulfillmentBlock value={fulfillment} onChange={setFulfillment} />
 
       <ProductPicker products={products} onAdd={addLine} />
       <CartLines lines={lines} onChangeLines={setLines} />
       <TaxExemptToggle fallback={exemptFallback} value={taxExempt} onChange={(v) => { setTaxExempt(v); setCertError(false); }} />
-      {certError && <p className="text-sm text-error">{tx("cert_required")}</p>}
+      {certError && <p role="alert" className="text-sm font-medium text-admin-urgent-ink">{tx("cert_required")}</p>}
       <CartTotals
         lines={lines}
         fulfillmentMethod={fulfillment.method}
@@ -114,12 +117,10 @@ export default function OrderEditForm({
       />
 
       <div className="flex gap-2">
-        <button type="button" disabled={busy || lines.length === 0} onClick={submit}
-          className="rounded-full bg-ink px-5 py-2 text-bone disabled:opacity-40">
+        <AdminButton variant="primary" disabled={busy || lines.length === 0} onClick={submit}>
           {busy ? t("saving") : t("save_changes")}
-        </button>
-        <button type="button" disabled={busy} onClick={onCancel}
-          className="rounded-full border border-ink/20 px-4 py-2">{t("cancel")}</button>
+        </AdminButton>
+        <AdminButton disabled={busy} onClick={onCancel}>{t("cancel")}</AdminButton>
       </div>
     </div>
   );

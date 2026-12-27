@@ -136,7 +136,7 @@ export default function DeliverSheet({ order, onDelivered, onClose, prepare = pr
       onClose={close}
       dismissible={!busy}
     >
-      {f && <p className="mb-3 text-sm text-ink/70">{f.recipient.name} · {f.address.street1}</p>}
+      {f && <p className="mb-3 text-[15px] text-mute-600">{f.recipient.name} · {f.address.street1}</p>}
 
       <input
         ref={inputRef}
@@ -150,18 +150,18 @@ export default function DeliverSheet({ order, onDelivered, onClose, prepare = pr
 
       {previewUrl && phase.kind !== "choose" && (
         // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-        <img src={previewUrl} alt="" className="mb-3 max-h-72 w-full rounded-lg bg-ink/5 object-contain" />
+        <img src={previewUrl} alt="" className="mb-3 max-h-72 w-full rounded-xl bg-admin-soft object-contain" />
       )}
 
-      {phase.kind === "uploading" && <p className="mb-3 text-sm text-ink/70">{t("uploading")}</p>}
-      {phase.kind === "delivering" && <p className="mb-3 text-sm text-ink/70">{t("delivering")}</p>}
-      {phase.kind === "error" && <p className="mb-3 text-sm text-error">{t(phase.message)}</p>}
+      {phase.kind === "uploading" && <p className="mb-3 text-[15px] text-mute-600">{t("uploading")}</p>}
+      {phase.kind === "delivering" && <p className="mb-3 text-[15px] text-mute-600">{t("delivering")}</p>}
+      {phase.kind === "error" && <p role="alert" className="mb-3 text-[15px] font-medium text-admin-urgent-ink">{t(phase.message)}</p>}
 
       <div className="flex flex-col gap-2">
         {phase.kind === "choose" && (
           <>
             <AdminButton variant="primary" icon={Camera} className="w-full" onClick={() => inputRef.current?.click()}>{t("take_photo")}</AdminButton>
-            <p className="text-center text-xs text-ink/50">{t("photo_hint")}</p>
+            <p className="text-center text-[13px] text-mute-500">{t("photo_hint")}</p>
             <AdminButton variant="secondary" className="w-full" onClick={() => void deliverWithoutPhoto()}>{t("without_photo")}</AdminButton>
             <AdminButton variant="secondary" className="w-full" onClick={close}>{t("cancel")}</AdminButton>
           </>

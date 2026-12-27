@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Copy, QrCode, Sparkle } from "@phosphor-icons/react/dist/ssr";
+import Card from "@/components/admin/ui/Card";
+import { FIELD } from "@/components/admin/ui/Field";
+import StatusTag from "@/components/admin/ui/StatusTag";
 import AdminButton from "./AdminButton";
 import type { DigitalCardView } from "@/types/digital-card";
 
@@ -68,10 +71,10 @@ export default function DigitalCardSection({ orderId, initial, paid = false }: P
   const inputId = `digital-card-url-${orderId}`;
 
   return (
-    <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
-      <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("digital_card_title")}</div>
+    <Card className="space-y-2 text-[15px] text-ink">
+      <h3 className="font-display text-lg font-medium leading-tight">{t("digital_card_title")}</h3>
       {paid && (
-        <div className="mb-2 rounded border border-rouge/30 bg-rouge/5 px-2 py-1.5 text-xs text-rouge">
+        <div className="rounded-xl bg-admin-brand px-3 py-2 text-sm text-admin-brand-ink">
           {t("digital_card_paid")}
         </div>
       )}
@@ -80,32 +83,28 @@ export default function DigitalCardSection({ orderId, initial, paid = false }: P
           <AdminButton variant="secondary" icon={Sparkle} disabled={busy} onClick={activate}>
             {t("digital_card_activate")}
           </AdminButton>
-          {error && <div role="alert" className="text-xs text-error">{error}</div>}
+          {error && <div role="alert" className="text-sm font-medium text-admin-urgent-ink">{error}</div>}
         </div>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-                card.targetUrl ? "bg-green-50 text-green-800" : "bg-ink/10 text-ink/70"
-              }`}
-            >
+            <StatusTag tone={card.targetUrl ? "good" : "neutral"}>
               {card.targetUrl ? t("digital_card_ready") : t("digital_card_preparing")}
-            </span>
-            <a href={card.shortUrl} target="_blank" rel="noreferrer" className="min-w-0 truncate underline">
+            </StatusTag>
+            <a href={card.shortUrl} target="_blank" rel="noreferrer" className="min-w-0 truncate py-2.5 underline decoration-ink/30 underline-offset-2">
               {card.shortUrl}
             </a>
             <button
               type="button"
               onClick={copy}
               aria-label={t("digital_card_copy")}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-ink/5"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-mute-600 hover:bg-mute-100/60"
             >
-              <Copy size={16} weight="bold" />
+              <Copy size={18} aria-hidden />
             </button>
-            {copied && <span className="text-xs text-ink/60">{t("digital_card_copied")}</span>}
+            {copied && <span role="status" className="text-[13px] text-mute-600">{t("digital_card_copied")}</span>}
           </div>
-          <label htmlFor={inputId} className="block text-xs text-ink/60">{t("digital_card_url_label")}</label>
+          <label htmlFor={inputId} className="block text-[13px] font-medium text-mute-600">{t("digital_card_url_label")}</label>
           <div className="flex gap-2">
             <input
               id={inputId}
@@ -114,17 +113,17 @@ export default function DigitalCardSection({ orderId, initial, paid = false }: P
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://tarjetas.makythedivaflowers.com/i/…"
-              className="min-h-11 min-w-0 flex-1 rounded-lg border border-ink/20 bg-white px-3 text-sm"
+              className={FIELD}
             />
             <AdminButton variant="primary" disabled={busy} onClick={save}>{t("digital_card_save")}</AdminButton>
           </div>
-          {error && <div role="alert" className="text-xs text-error">{error}</div>}
+          {error && <div role="alert" className="text-sm font-medium text-admin-urgent-ink">{error}</div>}
           <AdminButton variant="secondary" icon={QrCode} href={`${endpoint}/qr`} download>
             {t("digital_card_download_qr")}
           </AdminButton>
-          <p className="text-xs text-ink/60">{t("digital_card_reprint_hint")}</p>
+          <p className="text-[13px] text-mute-500">{t("digital_card_reprint_hint")}</p>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
