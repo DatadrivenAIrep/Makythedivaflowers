@@ -5,13 +5,13 @@ import EmptyState from "@/components/admin/ui/EmptyState";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import type { AttentionItem } from "@/lib/attention";
 
-export default function NewRequests({ items, onOpen }: { items: AttentionItem[]; onOpen: (id: string) => void }) {
+export default function NewRequests({ items, loaded, onOpen }: { items: AttentionItem[]; loaded: boolean; onOpen: (id: string) => void }) {
   const t = useTranslations("admin_dashboard");
   return (
     <section>
       <Card className="space-y-2">
-        <SectionTitle title={t("new_requests")} note={items.length} />
-        {items.length === 0 ? <EmptyState>{t("no_new_requests")}</EmptyState> : (
+        <SectionTitle title={t("new_requests")} note={loaded ? items.length : undefined} />
+        {items.length === 0 ? <EmptyState loaded={loaded}>{t("no_new_requests")}</EmptyState> : (
           <ul className="space-y-2">
             {items.map((item) => (
               <li key={item.id}>

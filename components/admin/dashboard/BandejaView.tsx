@@ -14,6 +14,7 @@ import DeliverSheet from "./DeliverSheet";
 import PendingCard, { type PendingActionId } from "./PendingCard";
 import NewRequests from "./NewRequests";
 import ActivityFeed from "./ActivityFeed";
+import { money } from "@/components/admin/ui/money";
 import AdminButton from "./AdminButton";
 import AttentionDrawer from "./AttentionDrawer";
 import SmsInboxWidget from "./SmsInboxWidget";
@@ -27,8 +28,6 @@ function timeOf(ts: string): string {
   const d = new Date(ts);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 export default function BandejaView({ locale }: { locale: string }) {
   const t = useTranslations("admin_dashboard");
@@ -88,6 +87,7 @@ export default function BandejaView({ locale }: { locale: string }) {
   const unreadSms = (attention?.items ?? []).filter((item) => item.kind === "sms");
 
   const smsTotal = unreadSmsTotal(attention);
+  const loaded = lastUpdated !== null;
 
   function unlockAudio() {
     if (audioUnlockedRef.current) return;
@@ -175,7 +175,7 @@ export default function BandejaView({ locale }: { locale: string }) {
               }
             />
             <StatBand items={[
-              { id: "pending", label: t("pending"), value: lastUpdated ? String(queue.length) : "—" },
+              { id: "pending", label: t("pending"), value: loaded ? String(queue.length) : "—" },
               { id: "deliveries", label: t("nav_run_sheet"), value: String(deliveriesToday ?? "—") },
               { id: "receivables", label: t("receivables"), value: owedCents === null ? "—" : money(owedCents) },
               { id: "messages", label: t("stat_messages"), value: attention ? String(smsTotal) : "—", highlight: smsTotal > 0 },
@@ -186,7 +186,7 @@ export default function BandejaView({ locale }: { locale: string }) {
             <section className="space-y-3">
               <SectionTitle large title={t("pending")} note={queue.length > 0 ? `${queue.length} · ${t("pending_hint")}` : undefined} />
               {queue.length === 0 ? (
-                <Card><EmptyState icon={CheckCircle}>{t("all_caught_up")}</EmptyState></Card>
+                <Card><EmptyState icon={CheckCircle} loaded={loaded}>{t("all_caught_up")}</EmptyState></Card>
               ) : (
                 <ul className="space-y-3">
                   {queue.map((item) => (
@@ -204,10 +204,10 @@ export default function BandejaView({ locale }: { locale: string }) {
             </section>
 
             <div className="min-w-0 space-y-4">
-              <SmsInboxWidget locale={locale} items={unreadSms} />
-              <NewRequests items={newRequests} onOpen={setAttnId} />
+              <SmsInboxWidget locale={locale} items={unreadSms} loaded={loaded} />
+              <NewRequests items={newRequests} loaded={loaded} onOpen={setAttnId} />
               <ReceivablesSection locale={locale} version={receivablesVersion} onOpen={(id) => setDrawerOrderId(id)} onTotal={setOwedCents} />
-              <ActivityFeed events={feed} timeOf={timeOf} onOpen={setDrawerOrderId} />
+              <ActivityFeed events={feed} loaded={loaded} timeOf={timeOf} onOpen={setDrawerOrderId} />
             </div>
           </div>
         </div>

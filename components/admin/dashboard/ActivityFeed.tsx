@@ -4,15 +4,15 @@ import EmptyState from "@/components/admin/ui/EmptyState";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import type { FeedEvent } from "./useDashboardPolling";
 
-type Props = { events: FeedEvent[]; timeOf: (iso: string) => string; onOpen: (orderId: string) => void };
+type Props = { events: FeedEvent[]; loaded: boolean; timeOf: (iso: string) => string; onOpen: (orderId: string) => void };
 
-export default function ActivityFeed({ events, timeOf, onOpen }: Props) {
+export default function ActivityFeed({ events, loaded, timeOf, onOpen }: Props) {
   const t = useTranslations("admin_dashboard");
   return (
     <section>
       <Card className="space-y-1">
-        <SectionTitle title={t("feed")} note={`${events.length} ${t("events")}`} />
-        {events.length === 0 ? <EmptyState>{t("no_recent_activity")}</EmptyState> : (
+        <SectionTitle title={t("feed")} note={loaded ? `${events.length} ${t("events")}` : undefined} />
+        {events.length === 0 ? <EmptyState loaded={loaded}>{t("no_recent_activity")}</EmptyState> : (
           <ul className="divide-y divide-admin-line">
             {events.map((e, i) => (
               <li key={`${e.orderId}-${e.kind}-${i}`}>

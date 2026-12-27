@@ -176,3 +176,88 @@ test("on a sideways phone, the materials bar doesn't cover «Más»", async ({ p
   await page.locator("header").getByRole("link", { name: "Campañas" }).click({ timeout: 5_000 });
   await page.waitForURL((url) => url.pathname === "/es/admin/campaigns");
 });
+
+// ─── Bandeja and order detail ────────────────────────────────────────────────
+
+const LONG_NAME = "Alejandra Guadalupe Montenegro de la Torre y Villavicencio H";
+const LONG_TITLE = "Centro monumental de rosas, peonías y hortensias para salones";
+
+/** Three deliveries for today: one unpaid with its photo, one made to measure without a phone, one paid. */
+let queueSeeded: Promise<void> | undefined;
+function seedQueue(page: Page) {
+  queueSeeded ??= (async () => {
+    const today = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
+    const delivery = (name: string) => ({
+      method: "delivery", recipient: { name, phone: "5165550142" }, window: { date: today, slot: "afternoon" },
+      address: { street1: "12 Main Street", city: "Roslyn", state: "NY", zip: "11576", country: "US" },
+      cardMessage: "Feliz cumpleaños, con todo nuestro cariño.",
+    });
+    const photo = [{ kind: "catalog", productId: "p-arr-m01", variantId: "standard", addOnIds: [], qty: 1 }];
+    await seedOrder(page, { fulfillment: delivery("Carolina Méndez"), lines: photo });
+    await seedOrder(page, { fulfillment: delivery("Daniela Ortiz"), lines: photo, payment: { status: "paid", method: "zelle" } });
+    await seedOrder(page, { fulfillment: delivery(LONG_NAME), lines: [{ kind: "custom", title: LONG_TITLE, priceCents: 119315, qty: 1 }] });
+    const { items } = await (await page.request.get(`/api/admin/orders/queue?date=${today}`)).json();
+    const long = items.find((i: { order: { fulfillment: { recipient: { name: string } } } }) => i.order.fulfillment.recipient.name === LONG_NAME);
+    const res = await page.request.patch(`/api/admin/orders/${long.orderId}`, { data: { recipient: { name: LONG_NAME, phone: "" } } });
+    expect(res.ok()).toBe(true);
+  })();
+  return queueSeeded;
+}
+
+/** Buttons a finger could miss, inside `scope`. */
+async function expectTouchSize(page: Page, scope: string) {
+  const small = await page.evaluate((sel) =>
+    [...document.querySelectorAll<HTMLElement>(`${sel} button, ${sel} a[data-variant]`)]
+      .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent, h: el.getBoundingClientRect().height }))
+      .filter((b) => b.h > 0 && b.h < 43.5), scope);
+  expect(small, `small buttons in ${scope}`).toEqual([]);
+}
+
+for (const locale of ["es", "en"]) {
+  for (const width of [390, 820, 1280]) {
+    test(`${locale} at ${width}px: Bandeja and the open order read well and fit`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 844 });
+      await login(page, `/${locale}/admin/dashboard`);
+      await seedQueue(page);
+      await page.reload();
+      const name = page.getByRole("button", { name: LONG_NAME, exact: true }).first();
+      await expect(name).toBeVisible();
+      await expect(page.getByTestId("stat-receivables")).not.toHaveText("—");
+      await expect(page.getByTestId("no-photo").first()).toBeVisible();
+      await expectNoSideScroll(page);
+      await expectNoCutControls(page);
+      await expectTouchSize(page, "main");
+      expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+
+      await name.click();
+      const panel = page.getByRole("dialog");
+      await expect(panel.getByTestId("order-amount")).toBeVisible();
+      await expectNoSideScroll(page);
+      const wide = await panel.evaluate((el) => [...el.children].filter((c) => c.scrollWidth > c.clientWidth + 1).length);
+      expect(wide, "side scroll inside the panel").toBe(0);
+      await expectTouchSize(page, "[role=dialog]");
+      if (width < 640) expect((await panel.locator("footer").boundingBox())!.height).toBeLessThanOrEqual(844 * 0.4 + 1);
+      expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+    });
+  }
+}
+
+test("an order opens, is walked through and closes with the keyboard alone", async ({ page }) => {
+  await login(page, "/es/admin/dashboard");
+  await seedQueue(page);
+  await page.reload();
+  const name = page.getByRole("button", { name: LONG_NAME, exact: true }).first();
+  await name.focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByTestId("order-amount")).toBeVisible();
+  for (let i = 0; i < 45; i++) {
+    await page.keyboard.press("Tab");
+    expect(await panel.evaluate((el) => el.contains(document.activeElement)), `Tab ${i + 1} left the panel`).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(name).toBeFocused();
+});

@@ -79,3 +79,9 @@ it("opens once from the recipient's name, which the keyboard can reach", () => {
   fireEvent.click(screen.getByRole("button", { name: "Maria Lopez" }));
   expect(onOpen).toHaveBeenCalledTimes(1);
 });
+
+it("writes thousands with their comma", () => {
+  const big = { ...baseOrder, totals: { ...baseOrder.totals, totalCents: 119315 } };
+  render(<PendingCard order={big as never} reason="web_unacknowledged" onAction={() => {}} onOpen={() => {}} />);
+  expect(screen.getByText("$1,193.15")).toBeInTheDocument();
+});

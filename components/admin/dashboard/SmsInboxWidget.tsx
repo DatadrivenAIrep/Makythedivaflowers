@@ -13,7 +13,7 @@ const MAX_SHOWN = 5;
  * Bandeja already polls, so it adds no request of its own. The empty state is
  * deliberate: "Sin mensajes nuevos" tells the shop the inbox is being watched.
  */
-export default function SmsInboxWidget({ locale, items }: { locale: string; items: AttentionItem[] }) {
+export default function SmsInboxWidget({ locale, items, loaded = true }: { locale: string; items: AttentionItem[]; loaded?: boolean }) {
   const t = useTranslations("admin_dashboard");
   const inbox = `/${locale}/admin/messages`;
   const total = items.reduce((n, i) => n + (i.count ?? 1), 0);
@@ -71,7 +71,7 @@ export default function SmsInboxWidget({ locale, items }: { locale: string; item
           ))}
         </ul>
       ) : (
-        <EmptyState icon={CheckCircle}>{t("sms_widget_empty")}</EmptyState>
+        <EmptyState icon={CheckCircle} loaded={loaded}>{t("sms_widget_empty")}</EmptyState>
       )}
       {extra > 0 && <p className="mt-1 text-[13px] text-mute-500">{t("sms_widget_more", { count: extra })}</p>}
     </section>

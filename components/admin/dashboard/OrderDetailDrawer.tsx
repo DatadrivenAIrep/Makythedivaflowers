@@ -15,6 +15,7 @@ import { FIELD } from "@/components/admin/ui/Field";
 import SidePanel from "@/components/admin/ui/SidePanel";
 import StatusTag from "@/components/admin/ui/StatusTag";
 import { FULFILLMENT_TONE, PAYMENT_TONE, TONE_FILL } from "@/components/admin/ui/status-tones";
+import { money } from "@/components/admin/ui/money";
 import AdminButton from "./AdminButton";
 import OrderActions, { DEPOSIT_METHOD_LABEL, type DepositMethod } from "./OrderActions";
 import OrderEditForm from "./OrderEditForm";
@@ -49,8 +50,6 @@ type Props = {
   onClose: () => void;
   onChanged: () => void; // parent refreshes lists
 };
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 const SETTLE_METHODS = ["cash", "zelle", "card-terminal", "ach", "check"] as const;
 type SettleMethod = (typeof SETTLE_METHODS)[number];

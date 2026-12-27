@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import AccountSearch from "@/components/admin/accounts/AccountSearch";
 import Choices from "@/components/admin/ui/Choices";
 import Field, { FIELD } from "@/components/admin/ui/Field";
+import { money } from "@/components/admin/ui/money";
 import AdminButton from "./AdminButton";
 import type { Order } from "@/types/order";
 
@@ -38,8 +39,6 @@ type Props = {
   onRequestReview: () => Promise<{ ok: boolean; text: string }>;
   onCancel: (c: { refund: boolean; reason?: string }) => Promise<void>;
 };
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 const FORM = "scroll-mt-3 space-y-3 rounded-xl p-3 text-sm";
 

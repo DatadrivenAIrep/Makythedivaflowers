@@ -105,3 +105,12 @@ it("an activity row opens that order", async () => {
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/api/admin/orders/do_feed"))).toBe(true);
 });
+
+it("never says all is well before it has been able to look", async () => {
+  mockRoutes({ "/orders/queue": failed });
+  render(<BandejaView locale="es" />);
+  await screen.findByRole("alert");
+  for (const calm of ["all_caught_up", "sms_widget_empty", "no_new_requests", "no_recent_activity"]) {
+    expect(screen.queryByText(calm)).toBeNull();
+  }
+});

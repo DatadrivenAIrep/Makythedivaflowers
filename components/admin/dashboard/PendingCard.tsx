@@ -11,6 +11,7 @@ import StatusTag from "@/components/admin/ui/StatusTag";
 import { PAYMENT_TONE, PENDING_REASON_TONE, TONE_TEXT } from "@/components/admin/ui/status-tones";
 import { resolveLine, firstThumb } from "./product-lookup";
 import { formatClock } from "@/lib/format";
+import { money } from "@/components/admin/ui/money";
 import AdminButton from "./AdminButton";
 import type { Order } from "@/types/order";
 import type { PendingReason } from "@/lib/order-queue";
@@ -28,10 +29,6 @@ type Props = {
   onOpen: (orderId: string) => void;
   onAction: (orderId: string, action: PendingActionId) => void;
 };
-
-function money(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
-}
 
 function recipientText(o: Order, t: Translator): string {
   if (o.fulfillment.method === "delivery") return `${o.fulfillment.address.city} ${o.fulfillment.address.zip}`;

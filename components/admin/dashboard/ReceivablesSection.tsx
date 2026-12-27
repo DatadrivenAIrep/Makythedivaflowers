@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Card from "@/components/admin/ui/Card";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
+import { money } from "@/components/admin/ui/money";
 import AdminButton from "./AdminButton";
 
 type Receivable = {
@@ -30,8 +31,6 @@ const METHOD_KEY: Record<(typeof METHODS)[number], string> = {
 // Marking a pending order paid takes no cheque (markPaidManual's methods);
 // settling the leftover of a paid order does, same as the order drawer.
 const PAY_METHODS = METHODS.filter((m) => m !== "check");
-
-function money(c: number) { return `$${(c / 100).toFixed(2)}`; }
 
 type Props = {
   locale: string;
