@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -69,5 +70,21 @@ describe("FulfillmentBlock dictation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Detener" }));
     expect(screen.getByRole("button", { name: "Dictar" })).toBeDefined();
+  });
+
+  it("a dictated phrase keeps what was typed meanwhile", () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    function Live() {
+      const [v, setV] = useState({ ...value, cardMessage: "Hola" });
+      return <FulfillmentBlock value={v} onChange={(next) => setV({ ...next, cardMessage: next.cardMessage })} />;
+    }
+    wrap(<Live />);
+    fireEvent.click(screen.getByRole("button", { name: "Dictar" }));
+    const box = screen.getByLabelText("Mensaje en tarjeta");
+    fireEvent.change(box, { target: { value: "Hola mamá" } });
+    act(() => {
+      last!.onresult!({ resultIndex: 0, results: { length: 1, 0: { isFinal: true, 0: { transcript: "te quiero" } } } });
+    });
+    expect(box).toHaveValue("Hola mamá te quiero");
   });
 });

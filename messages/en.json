@@ -1318,6 +1318,7 @@
     "slot_midday": "Midday (12 – 2)",
     "slot_afternoon": "Afternoon (12 – 4)",
     "slot_evening": "Evening (4 – 7)",
+    "delivery_date_label": "Date",
     "delivery_time_label": "Exact time (optional)",
     "slot_flexible_label": "Or choose a window",
     "slot_from_time_label": "Window (from the time)",

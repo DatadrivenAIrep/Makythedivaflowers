@@ -1318,6 +1318,7 @@
     "slot_midday": "Mediodía (12 – 2)",
     "slot_afternoon": "Tarde (12 – 4)",
     "slot_evening": "Noche (4 – 7)",
+    "delivery_date_label": "Fecha",
     "delivery_time_label": "Hora exacta (opcional)",
     "slot_flexible_label": "O elige una franja",
     "slot_from_time_label": "Franja (según la hora)",

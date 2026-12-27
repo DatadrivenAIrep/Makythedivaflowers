@@ -41,7 +41,7 @@ describe("IntakeForm drafts wiring", () => {
     );
     render(<IntakeForm products={[]} />);
 
-    fireEvent.change(screen.getByPlaceholderText("fulfillment_recipient_name_placeholder"), {
+    fireEvent.change(screen.getByLabelText("fulfillment_recipient_name_placeholder"), {
       target: { value: "Lola" },
     });
     const saveDraft = screen.getByRole("button", { name: "action_save_draft" });
@@ -78,7 +78,7 @@ describe("IntakeForm drafts wiring", () => {
     fireEvent.click(screen.getByRole("button", { name: "draft_resume" }));
 
     await waitFor(() =>
-      expect((screen.getByPlaceholderText("fulfillment_recipient_name_placeholder") as HTMLInputElement).value).toBe("Lola Resumed"),
+      expect((screen.getByLabelText("fulfillment_recipient_name_placeholder") as HTMLInputElement).value).toBe("Lola Resumed"),
     );
     expect((screen.getByPlaceholderText("card_message_placeholder") as HTMLTextAreaElement).value).toBe("resumed msg");
   });
@@ -87,7 +87,7 @@ describe("IntakeForm drafts wiring", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     render(<IntakeForm products={[]} />);
     expect((screen.getByRole("button", { name: "action_save_draft" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByPlaceholderText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
+    fireEvent.change(screen.getByLabelText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
     expect((screen.getByRole("button", { name: "action_save_draft" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -103,7 +103,7 @@ describe("IntakeForm drafts wiring", () => {
       return new Response("{}", { status: 200 });
     });
     render(<IntakeForm products={[]} />);
-    fireEvent.change(screen.getByPlaceholderText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
+    fireEvent.change(screen.getByLabelText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
     fireEvent.click(screen.getByRole("button", { name: "action_save_draft" }));
     await waitFor(() => expect(screen.getByText("draft_saved")).toBeDefined());
     fireEvent.click(screen.getByRole("button", { name: "action_save_draft" }));
@@ -116,7 +116,7 @@ describe("IntakeForm drafts wiring", () => {
   it("shows an error when saving the draft fails", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 500 }));
     render(<IntakeForm products={[]} />);
-    fireEvent.change(screen.getByPlaceholderText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
+    fireEvent.change(screen.getByLabelText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
     fireEvent.click(screen.getByRole("button", { name: "action_save_draft" }));
     await waitFor(() => expect(screen.getByText("draft_save_failed")).toBeDefined());
   });
@@ -139,7 +139,7 @@ describe("IntakeForm drafts wiring", () => {
       return new Response("{}", { status: 200 });
     });
     render(<IntakeForm products={[]} />);
-    fireEvent.change(screen.getByPlaceholderText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
+    fireEvent.change(screen.getByLabelText("fulfillment_recipient_name_placeholder"), { target: { value: "Lola" } });
 
     // first save -> POST -> binds dr_old
     fireEvent.click(screen.getByRole("button", { name: "action_save_draft" }));

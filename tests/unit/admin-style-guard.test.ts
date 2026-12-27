@@ -12,7 +12,8 @@ const REDESIGNED = [
     "RunSheetView", "RunSheetList", "CashCloseView", "CashCollected", "CashCount", "AmountRow",
     "LedgerFilters", "MoreSections", "LedgerView", "LedgerRow", "LedgerBulkBar"]
     .map((f) => `components/admin/dashboard/${f}.tsx`),
-  ...["CustomerBlock", "ChannelPicker", "LanguagePicker", "AddressAutocomplete"].map((f) => `components/admin/intake/${f}.tsx`),
+  ...["CustomerBlock", "ChannelPicker", "LanguagePicker", "AddressAutocomplete",
+    "FulfillmentBlock", "FuneralHomePicker", "CardMessageField"].map((f) => `components/admin/intake/${f}.tsx`),
   ...readdirSync("components/admin/ui").map((f) => `components/admin/ui/${f}`),
 ];
 

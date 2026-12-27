@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { X } from "@phosphor-icons/react/dist/ssr";
+import { Check, X } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Field, { LABEL } from "@/components/admin/ui/Field";
 import { sameAddress } from "@/lib/address-key";
 import type { Address } from "@/types/address";
+import { optionRow } from "./option-row";
 import type { FuneralAddress, FuneralHome } from "@/lib/funeral-homes";
 
 type Snapshot = { homes: FuneralHome[]; recent: FuneralAddress[] };
@@ -72,81 +75,65 @@ export default function FuneralHomePicker({ address, onPick }: Props) {
 
   const hasStreet = address.street1.trim().length >= 3 && address.city.trim().length >= 2 && /^\d{5}/.test(address.zip);
   const isSaved = data.homes.some((h) => sameAddress(h.address, address));
-  const chip = (selected: boolean) =>
-    `flex items-center gap-2 text-left px-3 py-2 rounded-xl border transition ${
-      selected ? "border-ink bg-white shadow-sm" : "border-mute-200 bg-white hover:border-ink/40"
-    }`;
 
   return (
-    <div className="mt-2 rounded-xl border border-mute-200 bg-white/60 p-3">
-      <div className="text-[11px] uppercase tracking-widest text-mute-400 mb-1.5">{t("funeral_homes_label")}</div>
-      {data.homes.length === 0 && data.recent.length === 0 && (
-        <p className="text-xs text-mute-400 mb-2">{t("funeral_homes_empty")}</p>
-      )}
+    <div className="space-y-3 rounded-xl border border-admin-line bg-admin-soft p-3">
+      <div>
+        <div className="text-[15px] font-medium text-ink">{t("funeral_homes_label")}</div>
+        {data.homes.length === 0 && data.recent.length === 0 && (
+          <p className="mt-1 text-[13px] text-mute-600">{t("funeral_homes_empty")}</p>
+        )}
+      </div>
       {data.homes.length > 0 && (
-        <div className="grid gap-1.5 mb-2">
-          {data.homes.map((h) => {
-            const selected = sameAddress(h.address, address);
-            return (
-              <div key={h.id} className={chip(selected)}>
-                <button type="button" onClick={() => onPick({ ...h.address })} className="min-w-0 flex-1 text-left" aria-pressed={selected}>
-                  <span className="block text-sm text-ink truncate">{selected ? "✓ " : ""}{h.name}</span>
-                  <span className="block text-[11px] text-mute-500 truncate">
-                    {h.address.street1}, {h.address.city}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => remove(h)}
-                  aria-label={t("funeral_home_remove", { name: h.name })}
-                  className="shrink-0 text-mute-400 hover:text-ink"
-                >
-                  <X size={14} weight="bold" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
+        <ul className="grid gap-2">
+          {data.homes.map((h) => (
+            <li key={h.id} className="flex items-center gap-2">
+              <Place name={h.name} detail={`${h.address.street1}, ${h.address.city}`} selected={sameAddress(h.address, address)} onPick={() => onPick({ ...h.address })} />
+              <button
+                type="button"
+                onClick={() => remove(h)}
+                aria-label={t("funeral_home_remove", { name: h.name })}
+                className="grid size-11 shrink-0 place-items-center rounded-full text-mute-500 transition-colors hover:bg-ink/5 hover:text-ink"
+              >
+                <X size={16} weight="bold" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {data.recent.length > 0 && (
-        <>
-          <div className="text-[11px] text-mute-400 mb-1">{t("funeral_homes_recent")}</div>
-          <div className="grid gap-1.5 mb-2">
-            {data.recent.map((r) => {
-              const selected = sameAddress(r.address, address);
-              return (
-                <button key={`${r.address.street1}|${r.address.zip}`} type="button" onClick={() => onPick({ ...r.address })} className={chip(selected)} aria-pressed={selected}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-ink truncate">{selected ? "✓ " : ""}{r.address.street1}</span>
-                    <span className="block text-[11px] text-mute-500">{r.address.city}, {r.address.state} {r.address.zip}</span>
-                  </span>
-                  <span className="shrink-0 text-[11px] text-mute-500">×{r.orderCount}</span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {hasStreet && !isSaved && (
-        <div className="flex gap-2 items-center">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("funeral_home_name_placeholder")}
-            aria-label={t("funeral_home_name_placeholder")}
-            className="min-w-0 flex-1 p-2.5 rounded-lg bg-admin-soft border border-mute-200 text-sm outline-none focus:border-ink focus:bg-white"
-          />
-          <button
-            type="button"
-            disabled={busy || name.trim().length < 2}
-            onClick={() => void save()}
-            className="shrink-0 px-3 py-2 rounded-lg border border-ink/30 text-sm text-ink disabled:opacity-40"
-          >
-            {t("funeral_home_save")}
-          </button>
+        <div>
+          <div className={LABEL}>{t("funeral_homes_recent")}</div>
+          <ul className="grid gap-2">
+            {data.recent.map((r) => (
+              <li key={`${r.address.street1}|${r.address.zip}`} className="flex">
+                <Place name={r.address.street1} detail={`${r.address.city}, ${r.address.state} ${r.address.zip}`} note={`×${r.orderCount}`}
+                  selected={sameAddress(r.address, address)} onPick={() => onPick({ ...r.address })} />
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-      {error && <p className="mt-1.5 text-xs text-error">{t("funeral_homes_error")}</p>}
+      {hasStreet && !isSaved && (
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={t("funeral_home_name_placeholder")} value={name} onChange={(e) => setName(e.target.value)} className="flex-[1_1_12rem]" />
+          <AdminButton type="button" disabled={busy || name.trim().length < 2} onClick={() => void save()}>{t("funeral_home_save")}</AdminButton>
+        </div>
+      )}
+      {error && <p role="alert" className="text-[13px] text-admin-urgent-ink">{t("funeral_homes_error")}</p>}
     </div>
+  );
+}
+
+function Place({ name, detail, note, selected, onPick }: { name: string; detail: string; note?: string; selected: boolean; onPick: () => void }) {
+  return (
+    <button type="button" onClick={onPick} aria-pressed={selected} className={optionRow(selected)}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium leading-tight text-ink [overflow-wrap:anywhere]">{name}</span>
+        <span className="block text-[13px] text-mute-600 [overflow-wrap:anywhere]">{detail}</span>
+      </span>
+      {note && <span className="shrink-0 text-[13px] text-mute-600">{note}</span>}
+      {selected && <Check size={16} weight="bold" aria-hidden className="shrink-0 text-ink" />}
+    </button>
   );
 }

@@ -16,6 +16,8 @@ import { usePricedProducts } from "@/components/catalog/PricedCatalog";
 import type { OrderEditPatch } from "@/lib/order-edit";
 import { localYmd } from "@/lib/format-datetime";
 
+const TITLE = "font-display text-lg font-medium leading-tight text-ink";
+
 function orderToFulfillmentState(o: Order): FulfillmentState {
   const f = o.fulfillment;
   return {
@@ -40,6 +42,7 @@ export default function OrderEditForm({
 }) {
   const products = usePricedProducts();
   const t = useTranslations("admin_orders");
+  const ti = useTranslations("admin_intake");
   const tx = useTranslations("admin_tax_exempt");
   const [contact, setContact] = useState({
     name: order.contact.name ?? "", email: order.contact.email ?? "", phone: order.contact.phone,
@@ -90,7 +93,7 @@ export default function OrderEditForm({
   return (
     <div className="space-y-4">
       <Card className="space-y-3">
-        <h3 className="font-display text-lg font-medium leading-tight text-ink">{t("contact")}</h3>
+        <h3 className={TITLE}>{t("contact")}</h3>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("phone")} type="tel" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} />
           <Field label={t("name")} value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} />
@@ -98,23 +101,33 @@ export default function OrderEditForm({
         <Field label={t("email")} inputMode="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
       </Card>
 
-      <FulfillmentBlock value={fulfillment} onChange={setFulfillment} />
+      <Card overflow="visible" className="space-y-3">
+        <h3 className={TITLE}>{ti("section_fulfillment")}</h3>
+        <FulfillmentBlock value={fulfillment} onChange={setFulfillment} />
+      </Card>
 
-      <ProductPicker products={products} onAdd={addLine} />
-      <CartLines lines={lines} onChangeLines={setLines} />
-      <TaxExemptToggle fallback={exemptFallback} value={taxExempt} onChange={(v) => { setTaxExempt(v); setCertError(false); }} />
-      {certError && <p role="alert" className="text-sm font-medium text-admin-urgent-ink">{tx("cert_required")}</p>}
-      <CartTotals
-        lines={lines}
-        fulfillmentMethod={fulfillment.method}
-        deliveryZip={fulfillment.address.zip}
-        deliveryCity={fulfillment.address.city}
-        override={override}
-        onOverride={setOverride}
-        taxExempt={exemptOn}
-        baseDiscountCents={order.totals.discountCents}
-        baseTipCents={order.totals.tipCents}
-      />
+      <Card className="space-y-3">
+        <h3 className={TITLE}>{ti("section_products")}</h3>
+        <ProductPicker products={products} onAdd={addLine} />
+        <CartLines lines={lines} onChangeLines={setLines} />
+      </Card>
+
+      <Card className="space-y-3">
+        <h3 className={TITLE}>{ti("section_payment")}</h3>
+        <TaxExemptToggle fallback={exemptFallback} value={taxExempt} onChange={(v) => { setTaxExempt(v); setCertError(false); }} />
+        {certError && <p role="alert" className="text-sm font-medium text-admin-urgent-ink">{tx("cert_required")}</p>}
+        <CartTotals
+          lines={lines}
+          fulfillmentMethod={fulfillment.method}
+          deliveryZip={fulfillment.address.zip}
+          deliveryCity={fulfillment.address.city}
+          override={override}
+          onOverride={setOverride}
+          taxExempt={exemptOn}
+          baseDiscountCents={order.totals.discountCents}
+          baseTipCents={order.totals.tipCents}
+        />
+      </Card>
 
       <div className="flex gap-2">
         <AdminButton variant="primary" disabled={busy || lines.length === 0} onClick={submit}>

@@ -41,7 +41,7 @@ describe("FuneralHomePicker", () => {
   it("marks the funeral home already on the order and does not offer to save it again", async () => {
     mockApi({ homes: [{ id: "fh_1", name: "Williams Funeral Home", address: WILLIAMS }], recent: [] });
     wrap(<FuneralHomePicker address={{ ...WILLIAMS, street1: "200 WILLIS AVE." }} onPick={() => {}} />);
-    expect(await screen.findByText("✓ Williams Funeral Home")).toBeDefined();
+    expect(await screen.findByRole("button", { name: /^Williams Funeral Home/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("Guardar funeraria")).toBeNull();
   });
 
@@ -54,7 +54,7 @@ describe("FuneralHomePicker", () => {
     await screen.findByText(/Aún no hay funerarias guardadas/);
     fireEvent.change(screen.getByLabelText("Nombre de la funeraria (para guardarla)"), { target: { value: "Austin F. Knowles" } });
     fireEvent.click(screen.getByText("Guardar funeraria"));
-    await waitFor(() => expect(screen.getByText("✓ Austin F. Knowles")).toBeDefined());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Austin F. Knowles/ })).toHaveAttribute("aria-pressed", "true"));
     const post = fetchSpy.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(JSON.parse(String(post[1]!.body))).toEqual({ name: "Austin F. Knowles", address: ROSLYN });
   });

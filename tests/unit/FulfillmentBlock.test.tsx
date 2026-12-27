@@ -63,6 +63,21 @@ describe("FulfillmentBlock delivery time", () => {
   });
 });
 
+describe("FulfillmentBlock names and choices", () => {
+  it("the date has a name of its own, like the time", () => {
+    wrap(<FulfillmentBlock value={baseValue()} onChange={() => {}} />);
+    expect(screen.getByLabelText("Fecha")).toHaveAttribute("type", "date");
+    expect(screen.getByLabelText("Hora exacta (opcional)")).toHaveAttribute("type", "time");
+  });
+
+  it("the way of delivery and the time slot say which one is on", () => {
+    wrap(<FulfillmentBlock value={baseValue()} onChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "Pickup" })).toHaveAttribute("aria-pressed", "true");
+    const slots = within(screen.getByRole("group", { name: "O elige una franja" }));
+    expect(slots.getAllByRole("button", { pressed: true }).map((b) => b.textContent)).toEqual(["Mediodía"]);
+  });
+});
+
 describe("FulfillmentBlock funeral toggle", () => {
   it("checking 'Es para funeral' sets the flag", () => {
     const onChange = vi.fn();

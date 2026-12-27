@@ -26,7 +26,7 @@ describe("IntakeForm reset", () => {
   it("Descartar clears fulfillment, customer, and channel", () => {
     render(<IntakeForm products={[]} />);
 
-    const recipient = screen.getByPlaceholderText("fulfillment_recipient_name_placeholder") as HTMLInputElement;
+    const recipient = screen.getByLabelText("fulfillment_recipient_name_placeholder") as HTMLInputElement;
     fireEvent.change(recipient, { target: { value: "Lola" } });
     const card = screen.getByPlaceholderText("card_message_placeholder") as HTMLTextAreaElement;
     fireEvent.change(card, { target: { value: "Con cariño" } });
@@ -38,7 +38,7 @@ describe("IntakeForm reset", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "action_discard" }));
 
-    expect((screen.getByPlaceholderText("fulfillment_recipient_name_placeholder") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("fulfillment_recipient_name_placeholder") as HTMLInputElement).value).toBe("");
     expect((screen.getByPlaceholderText("card_message_placeholder") as HTMLTextAreaElement).value).toBe("");
 
     // channel reset to walk-in
@@ -51,7 +51,7 @@ describe("IntakeForm reset", () => {
 
     // pickup makes buyer optional; only a line is required to enable save.
     fireEvent.click(screen.getByRole("button", { name: "fulfillment_pickup" }));
-    const recipient = screen.getByPlaceholderText("fulfillment_recipient_name_placeholder") as HTMLInputElement;
+    const recipient = screen.getByLabelText("fulfillment_recipient_name_placeholder") as HTMLInputElement;
     fireEvent.change(recipient, { target: { value: "Lola" } });
 
     // add one custom line
@@ -65,7 +65,7 @@ describe("IntakeForm reset", () => {
     fireEvent.click(save);
 
     await waitFor(() =>
-      expect((screen.getByPlaceholderText("fulfillment_recipient_name_placeholder") as HTMLInputElement).value).toBe(""),
+      expect((screen.getByLabelText("fulfillment_recipient_name_placeholder") as HTMLInputElement).value).toBe(""),
     );
   });
 });
