@@ -8,7 +8,7 @@ export const FIELD =
 
 export const LABEL = "mb-1 block text-[13px] font-medium text-mute-600";
 
-export default function Field({ label, className, error, sign, ...input }: { label: string; error?: string; /** A mark inside the field, before what is typed: «$». */ sign?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+export default function Field({ label, className, error, sign, ...input }: { label: string; error?: string; /** A mark inside the field, before what is typed: «$». */ sign?: string; ref?: React.Ref<HTMLInputElement> } & React.InputHTMLAttributes<HTMLInputElement>) {
   const ownId = useId();
   const id = input.id ?? ownId;
   const errorId = `${id}-error`;
@@ -22,6 +22,16 @@ export default function Field({ label, className, error, sign, ...input }: { lab
       </div>
       {error && <p id={errorId} className="mt-1 text-[13px] text-admin-urgent-ink">{error}</p>}
     </div>
+  );
+}
+
+/** A list to pick from, with its name above. */
+export function Select({ label, className, children, ...select }: { label: string } & React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <label className={cn("block min-w-0", className)}>
+      <span className={LABEL}>{label}</span>
+      <select {...select} className={FIELD}>{children}</select>
+    </label>
   );
 }
 

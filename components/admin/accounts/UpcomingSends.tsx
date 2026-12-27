@@ -1,43 +1,47 @@
-// components/admin/accounts/UpcomingSends.tsx
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatDateOnly } from "@/lib/format-datetime";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Card from "@/components/admin/ui/Card";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import SectionTitle from "@/components/admin/ui/SectionTitle";
 import type { UpcomingSend } from "@/lib/house-account-sends";
+import Result, { type Outcome } from "./Result";
 import { sendLabel, type Translate } from "./send-label";
 
 type Props = {
   locale: string;
   rows: UpcomingSend[];
   busy: boolean;
+  outcome: Outcome | null;
   onAction: (id: string, action: "sendNow" | "skip") => void;
 };
 
-export default function UpcomingSends({ locale, rows, busy, onAction }: Props) {
+export default function UpcomingSends({ locale, rows, busy, outcome, onAction }: Props) {
   const t = useTranslations("admin_accounts");
   return (
-    <section className="mb-5 rounded-xl border border-ink/10 bg-white p-3">
-      <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("upcoming_title")}</div>
-      {rows.length === 0 ? (
-        <div className="text-sm text-ink/50">{t("upcoming_empty")}</div>
-      ) : (
-        <ul className="divide-y divide-ink/10">
+    <Card>
+      <SectionTitle title={t("upcoming_title")} />
+      {rows.length === 0 ? <div className="mt-2"><EmptyState>{t("upcoming_empty")}</EmptyState></div> : (
+        <ul className="divide-y divide-admin-line text-[15px]">
           {rows.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-              <span className="w-28 tabular-nums text-ink/70">{formatDateOnly(r.scheduledFor, locale)}</span>
-              <Link href={`/${locale}/admin/accounts/${r.accountId}`} className="font-medium underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
-                {r.accountName}
-              </Link>
-              <span className="text-ink/70">{sendLabel(r.kind, r.scheduledFor, r.dueDate, t as unknown as Translate)} · {r.statementNumber} · {t(`channel_${r.channel}`)}</span>
-              <span className="ml-auto flex gap-2">
-                <AdminButton variant="primary" disabled={busy} onClick={() => onAction(r.id, "sendNow")}>{t("send_now")}</AdminButton>
-                <AdminButton variant="secondary" disabled={busy} onClick={() => onAction(r.id, "skip")}>{t("skip")}</AdminButton>
+            <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+              <div id={`send-${r.id}`} className="min-w-0 flex-[1_1_260px]">
+                <Link href={`/${locale}/admin/accounts/${r.accountId}`} className="inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">
+                  {r.accountName}
+                </Link>
+                <p className="text-[13px] text-mute-600"><b className="font-medium text-ink">{formatDateOnly(r.scheduledFor, locale)}</b> · <span>{sendLabel(r.kind, r.scheduledFor, r.dueDate, t as unknown as Translate)} · {r.statementNumber} · {t(`channel_${r.channel}`)}</span></p>
+              </div>
+              <span className="flex gap-1">
+                <AdminButton disabled={busy} aria-describedby={`send-${r.id}`} onClick={() => onAction(r.id, "sendNow")}>{t("send_now")}</AdminButton>
+                <AdminButton variant="ghost" disabled={busy} aria-describedby={`send-${r.id}`} onClick={() => onAction(r.id, "skip")}>{t("skip")}</AdminButton>
               </span>
             </li>
           ))}
         </ul>
       )}
-    </section>
+      <Result outcome={outcome} />
+    </Card>
   );
 }

@@ -3,19 +3,24 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Plus } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, MagnifyingGlass, Plus } from "@phosphor-icons/react/dist/ssr";
 import { formatDate, formatDateOnly } from "@/lib/format-datetime";
 import type { AccountListItem, AccountFilter } from "@/lib/house-account-storage";
 import type { UpcomingSend } from "@/lib/house-account-sends";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import Card from "@/components/admin/ui/Card";
+import Choices from "@/components/admin/ui/Choices";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import StatusTag from "@/components/admin/ui/StatusTag";
+import { money } from "@/components/admin/ui/money";
 import AccountStatusBadge from "./AccountStatusBadge";
+import type { Outcome } from "./Result";
 import UpcomingSends from "./UpcomingSends";
 import NewAccountModal from "./NewAccountModal";
 
 type Props = { locale: string; initialAccounts: AccountListItem[]; initialUpcoming: UpcomingSend[] };
-
-function money(c: number) {
-  return `${c < 0 ? "−" : ""}$${(Math.abs(c) / 100).toFixed(2)}`;
-}
 
 const FILTERS: AccountFilter[] = ["all", "with_balance", "overdue", "paused"];
 
@@ -25,33 +30,42 @@ export default function AccountsView({ locale, initialAccounts, initialUpcoming 
   const [upcoming, setUpcoming] = useState(initialUpcoming);
   const [filter, setFilter] = useState<AccountFilter>("all");
   const [q, setQ] = useState("");
+  /** What the list on screen answers to: an empty one means something else when it is filtered. */
+  const [shown, setShown] = useState<{ filter: AccountFilter; q: string }>({ filter: "all", q: "" });
+  /** What could not be loaded, so «try again» asks for that. */
+  const [failed, setFailed] = useState<{ filter: AccountFilter; q: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
-
-  const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const reqId = useRef(0);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // State arrives a beat late: a second press in the same instant would send again.
+  const inFlight = useRef(false);
 
-  async function refresh(f: AccountFilter = filter, query: string = q): Promise<boolean> {
+  async function refresh(f: AccountFilter = filter, query: string = q) {
     const id = ++reqId.current;
+    setFilter(f);
     try {
       const res = await fetch(`/api/admin/accounts?filter=${f}&q=${encodeURIComponent(query)}`, { cache: "no-store" });
-      if (id !== reqId.current) return true;
-      if (!res.ok) { setFlash({ ok: false, text: t("error_generic") }); return false; }
+      if (!res.ok) throw new Error(String(res.status));
       const d = (await res.json()) as { accounts: AccountListItem[]; upcoming: UpcomingSend[] };
-      if (id !== reqId.current) return true;
+      if (id !== reqId.current) return;
       setAccounts(d.accounts);
       setUpcoming(d.upcoming);
-      return true;
+      setShown({ filter: f, q: query });
+      setFailed(null);
     } catch {
-      if (id === reqId.current) setFlash({ ok: false, text: t("error_generic") });
-      return false;
+      if (id !== reqId.current) return;
+      setFilter(shown.filter); // the marked filter must match the list
+      setFailed({ filter: f, q: query });
     }
   }
 
   async function sendAction(id: string, action: "sendNow" | "skip") {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
-    setFlash(null);
+    setOutcome(null);
     try {
       const res = await fetch(`/api/admin/accounts/sends/${id}`, {
         method: "PATCH",
@@ -59,103 +73,99 @@ export default function AccountsView({ locale, initialAccounts, initialUpcoming 
         body: JSON.stringify(action === "skip" ? { skip: true } : { sendNow: true }),
       });
       if (!res.ok) {
-        setFlash({ ok: false, text: t("error_generic") });
+        setOutcome({ ok: false, text: t("error_generic") });
       } else if (action === "skip") {
-        setFlash({ ok: true, text: t("send_status_skipped") });
+        setOutcome({ ok: true, text: t("send_status_skipped") });
       } else {
         // The queue answers 200 even when delivery failed; the reason is in send.error.
         const json = (await res.json().catch(() => ({}))) as { send?: { status?: string; error?: string } };
-        setFlash(json.send?.status === "failed"
+        setOutcome(json.send?.status === "failed"
           ? { ok: false, text: t("send_failed", { reason: json.send.error ?? "" }) }
           : { ok: true, text: t("sent_ok") });
       }
       await refresh();
     } catch {
-      setFlash({ ok: false, text: t("error_generic") });
+      setOutcome({ ok: false, text: t("error_generic") });
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
+  const filtered = shown.filter !== "all" || shown.q.trim() !== "";
+  const none = <span className="text-mute-500">—</span>;
+
   return (
-    <div className="mx-auto max-w-5xl">
-      <Link href={`/${locale}/admin/dashboard`} className="mb-2 inline-flex items-center gap-1.5 text-sm text-rouge hover:underline">
-        <ArrowLeft size={15} weight="bold" /> {t("back_to_dashboard")}
+    <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+      <Link href={`/${locale}/admin/dashboard`} className="mb-1 inline-flex min-h-11 items-center gap-1.5 text-[15px] text-rouge hover:underline">
+        <ArrowLeft size={16} weight="bold" aria-hidden /> {t("back_to_dashboard")}
       </Link>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-        <div>
-          <h1 className="font-display text-2xl text-ink">{t("title")}</h1>
-          <p className="mt-1 text-sm text-ink/55">{t("subtitle")}</p>
+      <PageHeading wide title={t("title")} description={t("subtitle")}
+        actions={<AdminButton variant="outline" icon={Plus} onClick={() => setCreating(true)}>{t("new_account")}</AdminButton>} />
+
+      <div className="mt-5 flex flex-col gap-4">
+        <UpcomingSends locale={locale} rows={upcoming} busy={busy} outcome={outcome} onAction={sendAction} />
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Choices look="segmented" label={t("filter_label")} value={filter} onChange={(f) => void refresh(f)}
+            options={FILTERS.map((f) => ({ id: f, label: t(`filter_${f}`) }))} />
+          <div className="relative min-w-0 flex-[1_1_240px]">
+            <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute-500" />
+            <input type="search" value={q} placeholder={t("search_placeholder")} aria-label={t("search_placeholder")}
+              onChange={(e) => {
+                const v = e.target.value;
+                setQ(v);
+                if (debounce.current) clearTimeout(debounce.current);
+                debounce.current = setTimeout(() => { void refresh(filter, v); }, 200);
+              }}
+              className="min-h-11 w-full rounded-full border border-ink/15 bg-white pl-11 pr-4 text-base text-ink placeholder:text-mute-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rouge sm:text-[15px]" />
+          </div>
         </div>
-        <button type="button" onClick={() => setCreating(true)}
-          className="inline-flex min-h-11 items-center gap-1.5 self-start whitespace-nowrap rounded-lg bg-rouge px-4 py-2.5 text-sm font-bold text-bone hover:bg-rouge/90">
-          <Plus size={16} weight="bold" /> {t("new_account")}
-        </button>
-      </div>
 
-      <UpcomingSends locale={locale} rows={upcoming} busy={busy} onAction={sendAction} />
-      {flash && <p className={`mb-3 text-sm ${flash.ok ? "text-success" : "text-error"}`}>{flash.text}</p>}
+        {failed && <Notice action={<AdminButton onClick={() => void refresh(failed.filter, failed.q)}>{t("retry")}</AdminButton>}>{t("list_stale")}</Notice>}
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {FILTERS.map((f) => (
-          <button key={f} type="button" onClick={() => { setFilter(f); void refresh(f); }}
-            className={`flex min-h-11 items-center rounded-lg px-3 text-sm ${filter === f ? "bg-rouge text-bone" : "border border-ink/20 hover:bg-ink/5"}`}>
-            {t(`filter_${f}`)}
-          </button>
-        ))}
-        <input value={q} placeholder={t("search_placeholder")} aria-label={t("search_placeholder")}
-          onChange={(e) => {
-            const v = e.target.value;
-            setQ(v);
-            if (debounce.current) clearTimeout(debounce.current);
-            debounce.current = setTimeout(() => { void refresh(filter, v); }, 200);
-          }}
-          className="min-h-11 w-full rounded-lg sm:ml-auto sm:w-56 border border-ink/20 bg-white px-3 text-sm" />
-      </div>
-
-      {accounts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-ink/15 bg-white p-10 text-center text-ink/55">{t("empty")}</div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-ink/10 bg-white">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-ink/50">
-                <th className="px-3 py-2">{t("col_name")}</th>
-                <th className="px-3 py-2 text-right">{t("col_balance")}</th>
-                <th className="px-3 py-2">{t("col_oldest")}</th>
-                <th className="hidden px-3 py-2 sm:table-cell">{t("col_next_issue")}</th>
-                <th className="hidden px-3 py-2 sm:table-cell">{t("col_last_payment")}</th>
-                <th className="px-3 py-2">{t("col_status")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink/10">
-              {accounts.map((a) => (
-                <tr key={a.id}>
-                  <td className="px-3 py-2">
-                    <Link href={`/${locale}/admin/accounts/${a.id}`} className="font-medium underline decoration-ink/30 underline-offset-2 hover:decoration-ink">{a.name}</Link>
-                    <div className="mt-0.5 space-y-0.5 text-xs text-ink/55 sm:hidden">
-                      {a.status === "active" && <p>{t("col_next_issue")}: {formatDateOnly(a.nextIssueDate, locale)}</p>}
-                      {a.lastPaymentAt && <p>{t("col_last_payment")}: {formatDate(a.lastPaymentAt, locale)}</p>}
-                    </div>
-                  </td>
-                  <td className={`px-3 py-2 text-right tabular-nums ${a.balanceCents > 0 ? "font-semibold" : "text-ink/60"}`}>{money(a.balanceCents)}</td>
-                  <td className="px-3 py-2">
-                    {a.oldestOpen ? (
-                      <span>
-                        {a.oldestOpen.number} · {formatDateOnly(a.oldestOpen.dueDate, locale)}
-                        {a.overdue && <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">{t("overdue")}</span>}
-                      </span>
-                    ) : <span className="text-ink/40">—</span>}
-                  </td>
-                  <td className="hidden px-3 py-2 tabular-nums sm:table-cell">{a.status === "active" ? formatDateOnly(a.nextIssueDate, locale) : <span className="text-ink/40">—</span>}</td>
-                  <td className="hidden px-3 py-2 tabular-nums sm:table-cell">{a.lastPaymentAt ? formatDate(a.lastPaymentAt, locale) : <span className="text-ink/40">—</span>}</td>
-                  <td className="px-3 py-2"><AccountStatusBadge status={a.status} /></td>
+        <Card className={accounts.length === 0 ? undefined : "@container p-0 sm:px-0"}>
+          {accounts.length === 0 ? <EmptyState>{t(filtered ? "no_match" : "empty")}</EmptyState> : (
+            <table className="w-full text-[15px]">
+              <thead>
+                <tr className="border-b border-admin-line text-left text-[13px] text-mute-600 [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium @3xl:[&>th]:px-5">
+                  <th scope="col">{t("col_name")}</th>
+                  <th scope="col" className="text-right">{t("col_balance")}</th>
+                  <th scope="col" className="hidden @3xl:table-cell">{t("col_oldest")}</th>
+                  <th scope="col" className="hidden @5xl:table-cell">{t("col_next_issue")}</th>
+                  <th scope="col" className="hidden @5xl:table-cell">{t("col_last_payment")}</th>
+                  <th scope="col" className="hidden @3xl:table-cell">{t("col_status")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {accounts.map((a) => {
+                  const overdue = a.overdue && <StatusTag tone="urgent">{t("overdue")}</StatusTag>;
+                  const oldest = a.oldestOpen && `${a.oldestOpen.number} · ${formatDateOnly(a.oldestOpen.dueDate, locale)}`;
+                  return (
+                    <tr key={a.id} className="border-b border-admin-line align-top transition-colors last:border-0 hover:bg-admin-soft @3xl:align-middle [&>td]:px-4 [&>td]:py-2.5 @3xl:[&>td]:px-5">
+                      <td>
+                        <Link href={`/${locale}/admin/accounts/${a.id}`} className="inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">{a.name}</Link>
+                        {/* Narrow cards have no room for the other columns. */}
+                        <div className="mb-1 flex flex-wrap gap-1.5 @3xl:hidden"><AccountStatusBadge status={a.status} />{overdue}</div>
+                        <div className="text-[13px] text-mute-600 @5xl:hidden">
+                          {oldest && <p className="@3xl:hidden">{oldest}</p>}
+                          {a.status === "active" && <p>{t("col_next_issue")}: {formatDateOnly(a.nextIssueDate, locale)}</p>}
+                          {a.lastPaymentAt && <p>{t("col_last_payment")}: {formatDate(a.lastPaymentAt, locale)}</p>}
+                        </div>
+                      </td>
+                      <td className={`whitespace-nowrap text-right font-display text-lg leading-[44px] @3xl:text-xl @3xl:leading-normal ${a.balanceCents > 0 ? "text-ink" : "text-mute-600"}`}>{money(a.balanceCents)}</td>
+                      <td className="hidden @3xl:table-cell">{oldest ? <span className="flex flex-wrap items-center gap-2">{oldest} {overdue}</span> : none}</td>
+                      <td className="hidden whitespace-nowrap text-mute-600 @5xl:table-cell">{a.status === "active" ? formatDateOnly(a.nextIssueDate, locale) : none}</td>
+                      <td className="hidden whitespace-nowrap text-mute-600 @5xl:table-cell">{a.lastPaymentAt ? formatDate(a.lastPaymentAt, locale) : none}</td>
+                      <td className="hidden @3xl:table-cell"><AccountStatusBadge status={a.status} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </Card>
+      </div>
 
       {creating && <NewAccountModal locale={locale} onClose={() => setCreating(false)} />}
     </div>

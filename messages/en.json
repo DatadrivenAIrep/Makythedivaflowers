@@ -2131,7 +2131,21 @@
     "reminder_when_before": "before the due date",
     "reminder_when_on": "on the due date",
     "reminder_when_after": "after the due date",
-    "reminder_when_aria": "When to send the reminder"
+    "reminder_when_aria": "When to send the reminder",
+    "retry": "Try again",
+    "close": "Close",
+    "filter_label": "Show",
+    "list_stale": "The list could not be updated. Showing the previous one.",
+    "no_match": "No account matches.",
+    "create_no_answer": "There was no answer and the account may have been created. Check the list before trying again.",
+    "pay_submit": "Record {amount}",
+    "pay_no_answer": "There was no answer and the payment may have been recorded. Check the activity before trying again.",
+    "entry_no_answer": "There was no answer and it may have been recorded. Check the activity before trying again.",
+    "saved_not_refreshed": "It was saved, but the screen could not be updated. Update it before trying again.",
+    "copy_error": "The link could not be copied.",
+    "search_error": "The search failed. Check the connection.",
+    "reminder_n": "Reminder {n}",
+    "remove_reminder": "Remove reminder {n}"
   },
   "admin_metrics": {
     "title": "Metrics",

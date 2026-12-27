@@ -57,4 +57,12 @@ describe("PlanEditor reminders", () => {
     fireEvent.change(when, { target: { value: "before" } });
     expect(days.value).toBe("60");
   });
+
+  it("each reminder names its channel and its «Quitar»", () => {
+    wrap(<PlanEditor account={account} busy={false} onSave={vi.fn(async () => true)} />);
+    expect(screen.getByRole("group", { name: "Recordatorio 1" })).toBeDefined();
+    expect((screen.getByLabelText("Enviar por") as HTMLSelectElement).value).toBe("sms");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar recordatorio 1" }));
+    expect(screen.queryByRole("group", { name: "Recordatorio 1" })).toBeNull();
+  });
 });

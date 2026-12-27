@@ -12,6 +12,8 @@ export type FrameProps = {
   footer?: React.ReactNode;
   /** False while something is under way: neither Escape, nor a press outside, nor the X closes it. */
   dismissible?: boolean;
+  /** The one field people open this window to fill in; without it, focus goes to the window. */
+  initialFocus?: React.RefObject<HTMLElement | null>;
 };
 
 /**
@@ -20,7 +22,7 @@ export type FrameProps = {
  * On a short screen it all scrolls as one piece, so neither the content nor a button is ever out of reach.
  */
 export default function DialogFrame({
-  title, onClose, closeLabel, children, footer, dismissible = true, headerExtra, className,
+  title, onClose, closeLabel, children, footer, dismissible = true, initialFocus, headerExtra, className,
 }: FrameProps & { headerExtra?: React.ReactNode; className: string }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -36,7 +38,7 @@ export default function DialogFrame({
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             openerRef.current = document.activeElement as HTMLElement | null;
-            panelRef.current?.focus();
+            (initialFocus?.current ?? panelRef.current)?.focus();
           }}
           onCloseAutoFocus={(e) => { e.preventDefault(); openerRef.current?.focus(); }}
           className={cn("fixed z-50 flex flex-col bg-white shadow-xl outline-none transition duration-200 ease-out short:overflow-y-auto", className)}

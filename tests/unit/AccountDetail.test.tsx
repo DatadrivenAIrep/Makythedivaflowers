@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import AccountDetail from "@/components/admin/accounts/AccountDetail";
@@ -169,6 +170,51 @@ describe("AccountDetail", () => {
       wrap(<AccountDetail locale="es" initial={data} />);
       fireEvent.click(screen.getByRole("button", { name: "Emitir estado ahora" }));
       await screen.findByText("Nada que emitir: sin movimientos ni saldo pendiente.");
+    });
+  });
+
+  describe("what happened shows where it was pressed", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const statements = () => within(screen.getByRole("region", { name: "Estados de cuenta" }));
+    const queue = () => within(screen.getByRole("region", { name: "Cola de envíos" }));
+    /** `reread` false: whatever is written goes through, but the account can't be read again. */
+    function server(reread = true) {
+      vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+        if ((init?.method ?? "GET") === "GET") return reread ? new Response(JSON.stringify(data)) : new Response("{}", { status: 500 });
+        return new Response(JSON.stringify({ send: { status: "sent" } }));
+      }));
+    }
+
+    it("a statement's result, in its own section", async () => {
+      server();
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await userEvent.click(statements().getByRole("button", { name: "Enviar ST-1001" }));
+      expect(await statements().findByRole("status")).toHaveTextContent("Enviado.");
+      expect(queue().queryByRole("status")).toBeNull();
+    });
+
+    it("the queue's, in the queue", async () => {
+      server();
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await userEvent.click(queue().getByRole("button", { name: "Enviar ya" }));
+      expect(await queue().findByRole("status")).toHaveTextContent("Enviado.");
+    });
+
+    it("a payment recorded while the reload fails is not lost: says to reload", async () => {
+      server(false);
+      wrap(<AccountDetail locale="es" initial={data} />);
+      await userEvent.click(screen.getByRole("button", { name: "Registrar pago" }));
+      await userEvent.type(screen.getByLabelText("Monto"), "50");
+      await userEvent.click(screen.getByRole("button", { name: "Registrar $50.00" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Se guardó, pero la pantalla no se pudo actualizar");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("a link that could not be copied says so", async () => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error()) } });
+      wrap(<AccountDetail locale="es" initial={data} />);
+      fireEvent.click(screen.getByRole("button", { name: "Copiar link ST-1001" }));
+      expect(await statements().findByRole("alert")).toHaveTextContent("No se pudo copiar el link");
     });
   });
 });

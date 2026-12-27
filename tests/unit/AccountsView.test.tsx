@@ -1,6 +1,7 @@
 // tests/unit/AccountsView.test.tsx
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import AccountsView from "@/components/admin/accounts/AccountsView";
@@ -31,7 +32,7 @@ describe("AccountsView", () => {
     wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);
     expect(screen.getAllByText("Hotel Roslyn").length).toBeGreaterThan(0);
     expect(screen.getByText("$700.00")).toBeDefined();
-    expect(screen.getByText("Vencido")).toBeDefined();
+    expect(screen.getAllByText("Vencido").length).toBeGreaterThan(0);
     expect(screen.getByText("Próximos envíos (7 días)")).toBeDefined();
     expect(screen.getByText(/11 días antes del vencimiento · ST-1001 · SMS/)).toBeDefined();
     expect(screen.getByRole("button", { name: "Enviar ya" })).toBeDefined();
@@ -62,6 +63,34 @@ describe("AccountsView", () => {
       wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);
       fireEvent.click(screen.getByRole("button", { name: "Enviar ya" }));
       await waitFor(() => expect(screen.getByText("Enviado.")).toBeDefined());
+    });
+    it("two quick presses send once", async () => {
+      stubFetch({ id: "hsd_1", status: "sent" });
+      wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[upcoming]} />);
+      const send = screen.getByRole("button", { name: "Enviar ya" });
+      fireEvent.click(send); fireEvent.click(send);
+      await screen.findByText("Enviado.");
+      expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+    });
+  });
+  describe("filters", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent);
+    it("a filter with nothing in it is not «no accounts yet»", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ accounts: [], upcoming: [] }))));
+      wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[]} />);
+      await userEvent.click(screen.getByRole("button", { name: "Vencidas" }));
+      expect(await screen.findByText("Ninguna cuenta coincide.")).toBeInTheDocument();
+      expect(screen.queryByText("Todavía no hay cuentas.")).toBeNull();
+    });
+    it("a filter that failed goes back to the one on screen, and can be retried", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+      wrap(<AccountsView locale="es" initialAccounts={[account]} initialUpcoming={[]} />);
+      await userEvent.click(screen.getByRole("button", { name: "Vencidas" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo actualizar la lista");
+      expect(pressed()).toEqual(["Todas"]);
+      await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+      expect(String(vi.mocked(fetch).mock.calls[1][0])).toContain("filter=overdue");
     });
   });
 });

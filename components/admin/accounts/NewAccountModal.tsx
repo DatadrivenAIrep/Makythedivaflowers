@@ -1,17 +1,17 @@
 // components/admin/accounts/NewAccountModal.tsx
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
-import ModalShell from "./ModalShell";
+import Field, { Select } from "@/components/admin/ui/Field";
+import Modal from "@/components/admin/ui/Modal";
+import Notice from "@/components/admin/ui/Notice";
 import TaxExemptFields from "@/components/admin/TaxExemptFields";
 import { localYmd } from "@/lib/format-datetime";
 import { NO_EXEMPTION, type TaxExemption } from "@/types/tax-exempt";
 
 type Props = { locale: string; onClose: () => void };
-
-const INPUT = "w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
 
 export default function NewAccountModal({ locale, onClose }: Props) {
   const t = useTranslations("admin_accounts");
@@ -24,8 +24,15 @@ export default function NewAccountModal({ locale, onClose }: Props) {
   const [taxExemption, setTaxExemption] = useState<TaxExemption>(NO_EXEMPTION);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  // State arrives a beat late: a second press in the same instant would create two accounts.
+  const inFlight = useRef(false);
+  const valid = name.trim().length > 0 && !(taxExemption.exempt && !taxExemption.cert?.trim());
 
-  async function submit() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (inFlight.current || !valid) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -37,33 +44,32 @@ export default function NewAccountModal({ locale, onClose }: Props) {
       if (!res.ok) { setError(t("error_generic")); return; }
       const { account } = (await res.json()) as { account: { id: string } };
       router.push(`/${locale}/admin/accounts/${account.id}`);
+    } catch {
+      setError(t("create_no_answer"));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <ModalShell title={t("new_account")} onClose={onClose}>
-      <div className="space-y-3">
-        <label className="block text-sm"><span className="mb-1 block text-xs font-semibold">{t("form_name")}</span>
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} className={INPUT} /></label>
-        <label className="block text-sm"><span className="mb-1 block text-xs font-semibold">{t("form_billing_name")}</span>
-          <input value={billingName} onChange={(e) => setBillingName(e.target.value)} className={INPUT} /></label>
-        <label className="block text-sm"><span className="mb-1 block text-xs font-semibold">{t("form_billing_phone")}</span>
-          <input inputMode="tel" value={billingPhone} onChange={(e) => setBillingPhone(e.target.value)} className={INPUT} /></label>
-        <label className="block text-sm"><span className="mb-1 block text-xs font-semibold">{t("form_billing_email")}</span>
-          <input inputMode="email" value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)} className={INPUT} /></label>
-        <label className="block text-sm"><span className="mb-1 block text-xs font-semibold">{t("form_locale")}</span>
-          <select value={lang} onChange={(e) => setLang(e.target.value as "en" | "es")} className={INPUT}>
-            <option value="es">Español</option><option value="en">English</option>
-          </select></label>
+    <Modal title={t("new_account")} closeLabel={t("close")} onClose={onClose} dismissible={!busy} initialFocus={nameRef} footer={
+      <div className="flex justify-end gap-2">
+        <AdminButton disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
+        <AdminButton type="submit" form="new-account" variant="primary" disabled={busy || !valid}>{t("create")}</AdminButton>
+      </div>
+    }>
+      <form id="new-account" onSubmit={(e) => void submit(e)} className="space-y-4">
+        <Field ref={nameRef} label={t("form_name")} value={name} onChange={(e) => setName(e.target.value)} />
+        <Field label={t("form_billing_name")} value={billingName} onChange={(e) => setBillingName(e.target.value)} />
+        <Field label={t("form_billing_phone")} inputMode="tel" value={billingPhone} onChange={(e) => setBillingPhone(e.target.value)} />
+        <Field label={t("form_billing_email")} inputMode="email" value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)} />
+        <Select label={t("form_locale")} value={lang} onChange={(e) => setLang(e.target.value as "en" | "es")}>
+          <option value="es">Español</option><option value="en">English</option>
+        </Select>
         <TaxExemptFields value={taxExemption} onChange={setTaxExemption} today={localYmd()} idPrefix="newacct" />
-      </div>
-      {error && <p className="mt-3 text-sm text-error">{error}</p>}
-      <div className="mt-5 flex justify-end gap-2">
-        <AdminButton variant="secondary" disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
-        <AdminButton variant="primary" disabled={busy || name.trim().length === 0 || (taxExemption.exempt && !taxExemption.cert?.trim())} onClick={submit}>{t("create")}</AdminButton>
-      </div>
-    </ModalShell>
+        {error && <Notice>{error}</Notice>}
+      </form>
+    </Modal>
   );
 }

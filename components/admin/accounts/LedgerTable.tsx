@@ -1,45 +1,54 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { formatDate } from "@/lib/format-datetime";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import { money } from "@/components/admin/ui/money";
 import type { LedgerView } from "@/lib/house-account-detail";
 import type { AccountPaymentMethod } from "@/types/house-account";
 
 type Props = { locale: string; entries: LedgerView[]; onOpenOrder: (orderId: string) => void };
-function money(c: number) { return `${c < 0 ? "−" : ""}$${(Math.abs(c) / 100).toFixed(2)}`; }
 const METHOD_KEY: Record<AccountPaymentMethod, string> = {
   cash: "method_cash", zelle: "method_zelle", ach: "method_ach", check: "method_check", "card-terminal": "method_card_terminal", stripe: "method_stripe",
 };
 
 export default function LedgerTable({ locale, entries, onOpenOrder }: Props) {
   const t = useTranslations("admin_accounts");
-  if (entries.length === 0) return <div className="text-sm text-ink/50">{t("led_empty")}</div>;
+  if (entries.length === 0) return <EmptyState>{t("led_empty")}</EmptyState>;
   return (
-    <table className="w-full text-sm">
-      <thead><tr className="text-left text-xs uppercase tracking-wide text-ink/50">
-        <th className="px-2 py-1">{t("led_date")}</th><th className="px-2 py-1">{t("led_detail")}</th>
-        <th className="px-2 py-1 text-right">{t("led_amount")}</th><th className="px-2 py-1 text-right">{t("led_running")}</th>
-      </tr></thead>
-      <tbody className="divide-y divide-ink/10">
-        {entries.map((e) => (
-          <tr key={e.id}>
-            <td className="px-2 py-2 tabular-nums text-ink/70">{formatDate(e.createdAt, locale)}</td>
-            <td className="px-2 py-2">
-              <span className="font-medium">{t(`kind_${e.kind}`)}{e.method ? ` · ${t(METHOD_KEY[e.method])}` : ""}</span>
-              {e.orderId && (
-                <button type="button" onClick={() => onOpenOrder(e.orderId!)} className="ml-2 underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
-                  #{e.orderId.slice(-6)}
-                </button>
-              )}
-              {e.note && <span className="text-ink/60"> · {e.note}</span>}
-              {!e.statementId && e.kind !== "payment" && (
-                <span className="ml-2 rounded-full bg-ink/5 px-2 py-0.5 text-xs text-ink/60">{t("unbilled")}</span>
-              )}
-            </td>
-            <td className={`px-2 py-2 text-right tabular-nums ${e.amountCents < 0 ? "text-emerald-700" : ""}`}>{money(e.amountCents)}</td>
-            <td className="px-2 py-2 text-right tabular-nums text-ink/70">{money(e.runningCents)}</td>
+    <div className="@container">
+      <table className="w-full text-[15px]">
+        <thead>
+          <tr className="border-b border-admin-line text-left text-[13px] text-mute-600 [&>th]:py-2 [&>th]:font-medium">
+            <th scope="col" className="hidden w-32 @xl:table-cell">{t("led_date")}</th>
+            <th scope="col">{t("led_detail")}</th>
+            <th scope="col" className="text-right">{t("led_amount")}</th>
+            <th scope="col" className="hidden w-32 text-right @xl:table-cell">{t("led_running")}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {entries.map((e) => (
+            <tr key={e.id} className="border-b border-admin-line align-top last:border-0 [&>td]:py-3">
+              <td className="hidden whitespace-nowrap text-mute-600 @xl:table-cell">{formatDate(e.createdAt, locale)}</td>
+              <td className="pr-3">
+                <span className="font-bold">{t(`kind_${e.kind}`)}{e.method ? ` · ${t(METHOD_KEY[e.method])}` : ""}</span>
+                {e.orderId && (
+                  <button type="button" onClick={() => onOpenOrder(e.orderId!)} className="-my-3 ml-1 inline-flex min-h-11 min-w-11 items-center justify-center px-1 underline decoration-ink/25 underline-offset-[3px] hover:decoration-ink focus-visible:outline-2 focus-visible:outline-rouge">
+                    #{e.orderId.slice(-6)}
+                  </button>
+                )}
+                {!e.statementId && e.kind !== "payment" && <span className="ml-1 inline-block rounded-full bg-admin-neutral px-2.5 py-0.5 text-[13px] text-admin-neutral-ink">{t("unbilled")}</span>}
+                {e.note && <span className="block text-[13px] text-mute-600 [overflow-wrap:anywhere]">{e.note}</span>}
+                <span className="block text-[13px] text-mute-600 @xl:hidden">{formatDate(e.createdAt, locale)}</span>
+              </td>
+              <td className="whitespace-nowrap text-right">
+                <span className={`font-display text-lg ${e.amountCents < 0 ? "text-admin-good-ink" : ""}`}>{money(e.amountCents)}</span>
+                <span className="block text-[13px] text-mute-600 @xl:hidden">{t("led_running")}: {money(e.runningCents)}</span>
+              </td>
+              <td className="hidden whitespace-nowrap text-right font-display text-lg text-mute-600 @xl:table-cell">{money(e.runningCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

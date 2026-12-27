@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
+import { Plus, X } from "@phosphor-icons/react/dist/ssr";
+import Field, { FIELD, LABEL, Select, TextArea } from "@/components/admin/ui/Field";
 import { offsetToRow, rowToOffset, type ReminderWhen } from "./send-label";
 import TaxExemptFields from "@/components/admin/TaxExemptFields";
 import { localYmd } from "@/lib/format-datetime";
@@ -35,7 +37,6 @@ function toStep(r: EditorRow): ReminderStep {
   return { offsetDays: rowToOffset({ when: r.when, days: n }), channel: r.channel };
 }
 
-const INPUT = "w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm";
 const CADENCES: AccountCadence[] = ["weekly", "biweekly", "monthly"];
 const CHANNELS: SendChannel[] = ["sms", "email", "both"];
 
@@ -63,72 +64,69 @@ export default function PlanEditor({ account, busy, onSave, onCancel }: Props) {
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   }
 
-  const field = (label: string, el: React.ReactNode) => (
-    <label className="block text-sm"><span className="mb-1 block text-xs font-semibold">{label}</span>{el}</label>
-  );
-
   return (
-    <div className="grid gap-3 md:grid-cols-2">
-      {field(t("form_name"), <input value={f.name} onChange={(e) => set("name", e.target.value)} className={INPUT} />)}
-      {field(t("form_billing_name"), <input value={f.billingName} onChange={(e) => set("billingName", e.target.value)} className={INPUT} />)}
-      {field(t("form_billing_phone"), <input inputMode="tel" value={f.billingPhone} onChange={(e) => set("billingPhone", e.target.value)} className={INPUT} />)}
-      {field(t("form_billing_email"), <input inputMode="email" value={f.billingEmail} onChange={(e) => set("billingEmail", e.target.value)} className={INPUT} />)}
-      {field(t("form_locale"),
-        <select value={f.locale} onChange={(e) => set("locale", e.target.value as "en" | "es")} className={INPUT}>
-          <option value="es">Español</option><option value="en">English</option>
-        </select>)}
-      {field(t("form_cadence"),
-        <select value={f.cadence} onChange={(e) => setCadence(e.target.value as AccountCadence)} className={INPUT}>
-          {CADENCES.map((c) => <option key={c} value={c}>{t(`cadence_${c}`)}</option>)}
-        </select>)}
-      {field(t("form_issue_day"),
-        f.cadence === "monthly" ? (
-          <input type="number" min={1} max={28} value={f.issueDay} onChange={(e) => set("issueDay", Number(e.target.value))} className={INPUT} />
-        ) : (
-          <select value={f.issueDay} onChange={(e) => set("issueDay", Number(e.target.value))} className={INPUT}>
-            {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{t(`weekday_${d}`)}</option>)}
-          </select>
-        ))}
-      {field(t("form_terms_days"), <input type="number" min={0} max={120} value={f.termsDays} onChange={(e) => set("termsDays", Number(e.target.value))} className={INPUT} />)}
-      {field(t("form_statement_channel"),
-        <select value={f.statementChannel} onChange={(e) => set("statementChannel", e.target.value as SendChannel)} className={INPUT}>
-          {CHANNELS.map((c) => <option key={c} value={c}>{t(`channel_${c}`)}</option>)}
-        </select>)}
-      <div className="text-sm md:col-span-2">
-        <span className="mb-1 block text-xs font-semibold">{t("form_reminders")}</span>
-        <ul className="space-y-2">
+    <div className="grid gap-4 md:grid-cols-2">
+      <Field label={t("form_name")} value={f.name} onChange={(e) => set("name", e.target.value)} />
+      <Field label={t("form_billing_name")} value={f.billingName} onChange={(e) => set("billingName", e.target.value)} />
+      <Field label={t("form_billing_phone")} inputMode="tel" value={f.billingPhone} onChange={(e) => set("billingPhone", e.target.value)} />
+      <Field label={t("form_billing_email")} inputMode="email" value={f.billingEmail} onChange={(e) => set("billingEmail", e.target.value)} />
+      <Select label={t("form_locale")} value={f.locale} onChange={(e) => set("locale", e.target.value as "en" | "es")}>
+        <option value="es">Español</option><option value="en">English</option>
+      </Select>
+      <Select label={t("form_cadence")} value={f.cadence} onChange={(e) => setCadence(e.target.value as AccountCadence)}>
+        {CADENCES.map((c) => <option key={c} value={c}>{t(`cadence_${c}`)}</option>)}
+      </Select>
+      {f.cadence === "monthly" ? (
+        <Field label={t("form_issue_day")} type="number" min={1} max={28} value={f.issueDay} onChange={(e) => set("issueDay", Number(e.target.value))} />
+      ) : (
+        <Select label={t("form_issue_day")} value={f.issueDay} onChange={(e) => set("issueDay", Number(e.target.value))}>
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{t(`weekday_${d}`)}</option>)}
+        </Select>
+      )}
+      <Field label={t("form_terms_days")} type="number" min={0} max={120} value={f.termsDays} onChange={(e) => set("termsDays", Number(e.target.value))} />
+      <Select label={t("form_statement_channel")} value={f.statementChannel} onChange={(e) => set("statementChannel", e.target.value as SendChannel)}>
+        {CHANNELS.map((c) => <option key={c} value={c}>{t(`channel_${c}`)}</option>)}
+      </Select>
+      <div className="min-w-0 md:col-span-2">
+        <div className={LABEL}>{t("form_reminders")}</div>
+        <ul className="divide-y divide-admin-line">
           {rows.map((r, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-2">
-              <input type="number" min={1} max={MAX_DAYS[r.when] || undefined} value={r.days} disabled={r.when === "on"} aria-label={t("reminder_days_aria")}
-                onChange={(e) => setRow(i, { days: e.target.value })}
-                onBlur={() => { const d = clampDays(r.when, r.days); if (d !== r.days) setRow(i, { days: d }); }}
-                className="w-20 rounded-lg border border-ink/20 bg-white px-2 py-1.5 text-sm disabled:opacity-40" />
-              <span className="text-xs text-ink/60">{t("reminder_days_unit")}</span>
-              <select value={r.when} aria-label={t("reminder_when_aria")}
-                onChange={(e) => {
-                  const when = e.target.value as ReminderWhen;
-                  setRow(i, { when, days: clampDays(when, r.days) });
-                }}
-                className="rounded-lg border border-ink/20 bg-white px-2 py-1.5 text-sm">
-                {WHENS.map((w) => <option key={w} value={w}>{t(`reminder_when_${w}`)}</option>)}
-              </select>
-              <select value={r.channel} onChange={(e) => setRow(i, { channel: e.target.value as SendChannel })} className="rounded-lg border border-ink/20 bg-white px-2 py-1.5 text-sm">
-                {CHANNELS.map((c) => <option key={c} value={c}>{t(`channel_${c}`)}</option>)}
-              </select>
-              <button type="button" onClick={() => { setSaved(false); setRows((rs) => rs.filter((_, j) => j !== i)); }} className="text-xs text-error underline">{t("remove")}</button>
+            <li key={i}>
+              <div role="group" aria-label={t("reminder_n", { n: i + 1 })} className="flex flex-wrap items-center gap-2 py-2">
+                <input type="number" min={1} max={MAX_DAYS[r.when] || undefined} value={r.days} disabled={r.when === "on"} aria-label={t("reminder_days_aria")}
+                  onChange={(e) => setRow(i, { days: e.target.value })}
+                  onBlur={() => { const d = clampDays(r.when, r.days); if (d !== r.days) setRow(i, { days: d }); }}
+                  className={`${FIELD} max-w-20 disabled:opacity-40`} />
+                <span className="text-[13px] text-mute-600">{t("reminder_days_unit")}</span>
+                <select value={r.when} aria-label={t("reminder_when_aria")}
+                  onChange={(e) => {
+                    const when = e.target.value as ReminderWhen;
+                    setRow(i, { when, days: clampDays(when, r.days) });
+                  }}
+                  className={`${FIELD} max-w-60`}>
+                  {WHENS.map((w) => <option key={w} value={w}>{t(`reminder_when_${w}`)}</option>)}
+                </select>
+                <select value={r.channel} aria-label={t("send_channel_pick")} onChange={(e) => setRow(i, { channel: e.target.value as SendChannel })} className={`${FIELD} max-w-40`}>
+                  {CHANNELS.map((c) => <option key={c} value={c}>{t(`channel_${c}`)}</option>)}
+                </select>
+                <button type="button" aria-label={t("remove_reminder", { n: i + 1 })} onClick={() => { setSaved(false); setRows((rs) => rs.filter((_, j) => j !== i)); }}
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-mute-600 transition-colors hover:bg-mute-100/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-rouge">
+                  <X size={16} weight="bold" aria-hidden />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => { setSaved(false); setRows((rs) => [...rs, { when: "on", days: "0", channel: "sms" }]); }} className="mt-2 text-xs text-rouge underline">{t("add_step")}</button>
+        <AdminButton variant="ghost" icon={Plus} className="-ml-4" onClick={() => { setSaved(false); setRows((rs) => [...rs, { when: "on", days: "0", channel: "sms" }]); }}>{t("add_step")}</AdminButton>
       </div>
       <div className="md:col-span-2">
         <TaxExemptFields value={f.taxExemption} onChange={(v) => set("taxExemption", v)} today={localYmd()} idPrefix="acct" />
       </div>
-      <div className="md:col-span-2">{field(t("form_notes"), <textarea value={f.notes} onChange={(e) => set("notes", e.target.value)} rows={2} className={INPUT} />)}</div>
-      <div className="flex items-center gap-3 md:col-span-2">
+      <div className="md:col-span-2"><TextArea label={t("form_notes")} value={f.notes} onChange={(e) => set("notes", e.target.value)} rows={2} /></div>
+      <div className="flex flex-wrap items-center gap-3 md:col-span-2">
         <AdminButton variant="primary" disabled={busy || f.name.trim().length === 0 || (f.taxExemption.exempt && !f.taxExemption.cert?.trim())} onClick={async () => setSaved(await onSave({ ...f, reminderPlan: rows.map(toStep) }))}>{t("save")}</AdminButton>
-        {onCancel && <AdminButton variant="secondary" disabled={busy} onClick={onCancel}>{t("cancel")}</AdminButton>}
-        {saved && <span className="text-xs text-success">{t("saved")}</span>}
+        {onCancel && <AdminButton disabled={busy} onClick={onCancel}>{t("cancel")}</AdminButton>}
+        {saved && <span role="status" className="text-[15px] font-medium text-admin-good-ink">{t("saved")}</span>}
       </div>
     </div>
   );

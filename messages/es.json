@@ -2131,7 +2131,21 @@
     "reminder_when_before": "antes del vencimiento",
     "reminder_when_on": "el día del vencimiento",
     "reminder_when_after": "después del vencimiento",
-    "reminder_when_aria": "Cuándo enviar el recordatorio"
+    "reminder_when_aria": "Cuándo enviar el recordatorio",
+    "retry": "Reintentar",
+    "close": "Cerrar",
+    "filter_label": "Mostrar",
+    "list_stale": "No se pudo actualizar la lista. Se muestra la anterior.",
+    "no_match": "Ninguna cuenta coincide.",
+    "create_no_answer": "No hubo respuesta y la cuenta pudo crearse. Revisa la lista antes de repetirlo.",
+    "pay_submit": "Registrar {amount}",
+    "pay_no_answer": "No hubo respuesta y el pago pudo quedar registrado. Revisa los movimientos antes de repetirlo.",
+    "entry_no_answer": "No hubo respuesta y pudo quedar registrado. Revisa los movimientos antes de repetirlo.",
+    "saved_not_refreshed": "Se guardó, pero la pantalla no se pudo actualizar. Actualízala antes de repetirlo.",
+    "copy_error": "No se pudo copiar el link.",
+    "search_error": "No se pudo buscar. Revisa la conexión.",
+    "reminder_n": "Recordatorio {n}",
+    "remove_reminder": "Quitar recordatorio {n}"
   },
   "admin_metrics": {
     "title": "Métricas",

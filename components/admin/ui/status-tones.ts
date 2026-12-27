@@ -2,6 +2,7 @@ import type { FulfillmentStatus, PaymentStatus } from "@/types/order";
 import type { PendingReason } from "@/lib/order-queue";
 import type { Segment } from "@/lib/customer-metrics";
 import type { GiftCardDisplayStatus } from "@/types/gift-card";
+import type { AccountStatus, ScheduledSend, StatementStatus } from "@/types/house-account";
 
 /** What a status means at a glance. Color never says it alone: the words always go with it. */
 export type StatusTone = "urgent" | "attention" | "brand" | "good" | "neutral";
@@ -27,6 +28,14 @@ export const SEGMENT_TONE: Record<Segment, StatusTone> = {
 
 export const GIFT_CARD_TONE: Record<GiftCardDisplayStatus, StatusTone> = {
   active: "good", partial: "attention", empty: "neutral", expired: "attention", void: "neutral",
+};
+
+export const ACCOUNT_TONE: Record<AccountStatus, StatusTone> = { active: "good", paused: "neutral", closed: "neutral" };
+
+export const STATEMENT_TONE: Record<StatementStatus, StatusTone> = { open: "attention", paid: "good", void: "neutral" };
+
+export const SEND_TONE: Record<ScheduledSend["status"], StatusTone> = {
+  scheduled: "neutral", sending: "brand", sent: "good", skipped: "neutral", failed: "urgent", canceled: "neutral",
 };
 
 /** Text on white. */

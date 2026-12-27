@@ -1,8 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
+import { MagnifyingGlass, Plus } from "@phosphor-icons/react/dist/ssr";
+import Avatar from "@/components/admin/ui/Avatar";
+import EmptyState from "@/components/admin/ui/EmptyState";
+import { FIELD } from "@/components/admin/ui/Field";
+import Notice from "@/components/admin/ui/Notice";
 import type { Customer } from "@/lib/customer-storage";
 
 type Props = { locale: string; accountId: string; contacts: Customer[]; busy: boolean; onChanged: () => void };
@@ -12,22 +17,31 @@ export default function ContactsList({ locale, accountId, contacts, busy, onChan
   const t = useTranslations("admin_accounts");
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<Hit[]>([]);
+  /** null while there is no answer yet: only an answer can say «no results». */
+  const [hits, setHits] = useState<Hit[] | "failed" | null>(null);
+  const inFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!adding || q.trim().length < 2) { setHits([]); return; }
+    setHits(null);
+    if (!adding || q.trim().length < 2) return;
     let cancelled = false;
     const h = setTimeout(async () => {
-      const res = await fetch(`/api/admin/customers?q=${encodeURIComponent(q.trim())}&limit=8`, { cache: "no-store" });
-      if (!res.ok || cancelled) return;
-      const d = (await res.json()) as { customers: Hit[] };
-      if (!cancelled) setHits(d.customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone })));
+      try {
+        const res = await fetch(`/api/admin/customers?q=${encodeURIComponent(q.trim())}&limit=8`, { cache: "no-store" });
+        if (!res.ok) throw new Error(String(res.status));
+        const d = (await res.json()) as { customers: Hit[] };
+        if (!cancelled) setHits(d.customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone })));
+      } catch {
+        if (!cancelled) setHits("failed");
+      }
     }, 200);
     return () => { cancelled = true; clearTimeout(h); };
   }, [q, adding]);
 
   async function link(customerId: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setError(null);
     try {
       const res = await fetch(`/api/admin/accounts/${accountId}/contacts`, {
@@ -38,6 +52,8 @@ export default function ContactsList({ locale, accountId, contacts, busy, onChan
       setAdding(false); setQ(""); onChanged();
     } catch {
       setError(t("error_generic"));
+    } finally {
+      inFlight.current = false;
     }
   }
   async function unlink(customerId: string) {
@@ -56,40 +72,45 @@ export default function ContactsList({ locale, accountId, contacts, busy, onChan
 
   return (
     <div>
-      {contacts.length === 0 ? <p className="text-sm text-ink/50">{t("contacts_empty")}</p> : (
-        <ul className="divide-y divide-ink/10 text-sm">
+      {contacts.length === 0 ? <EmptyState>{t("contacts_empty")}</EmptyState> : (
+        <ul className="divide-y divide-admin-line text-[15px]">
           {contacts.map((c) => (
             <li key={c.id} className="flex items-center gap-3 py-2">
-              <Link href={`/${locale}/admin/customers/${c.id}`} className="font-medium underline decoration-ink/30 underline-offset-2 hover:decoration-ink">{c.name}</Link>
-              <span className="text-ink/60">{c.phone}</span>
-              <button type="button" disabled={busy} onClick={() => unlink(c.id)} className="ml-auto text-xs text-error underline">{t("remove")}</button>
+              <Avatar name={c.name} />
+              <div className="min-w-0 flex-1">
+                <Link href={`/${locale}/admin/customers/${c.id}`} className="inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">{c.name}</Link>
+                <span className="block text-[13px] text-mute-600">{c.phone}</span>
+              </div>
+              <AdminButton variant="ghost" disabled={busy} aria-label={`${t("remove")} ${c.name}`} onClick={() => void unlink(c.id)}>{t("remove")}</AdminButton>
             </li>
           ))}
         </ul>
       )}
-      {!adding && error && <p className="mt-2 text-xs text-error">{error}</p>}
       {adding ? (
-        <div className="mt-3">
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("contact_search_placeholder")}
-            className="w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm" />
-          {q.trim().length >= 2 && (
-            <ul className="mt-1 divide-y divide-ink/10 rounded-lg border border-ink/10 bg-white text-sm">
-              {hits.length === 0 && <li className="px-3 py-2 text-ink/50">{t("contact_no_results")}</li>}
+        <div className="mt-3 max-w-lg">
+          <div className="relative">
+            <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mute-500" />
+            <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("contact_search_placeholder")} aria-label={t("contact_search_placeholder")} className={`${FIELD} pl-10`} />
+          </div>
+          {hits === "failed" && <div className="mt-2"><Notice>{t("search_error")}</Notice></div>}
+          {Array.isArray(hits) && (
+            <ul className="mt-2 divide-y divide-admin-line overflow-hidden rounded-xl border border-admin-line bg-white text-[15px]">
+              {hits.length === 0 && <li className="px-3 py-2.5 text-mute-600">{t("contact_no_results")}</li>}
               {hits.map((h) => (
                 <li key={h.id}>
-                  <button type="button" onClick={() => link(h.id)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-ink/5">
-                    <span className="font-medium">{h.name}</span><span className="text-ink/60">{h.phone}</span>
+                  <button type="button" onClick={() => void link(h.id)} className="flex min-h-11 w-full flex-wrap items-center gap-x-3 px-3 py-2 text-left hover:bg-admin-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rouge">
+                    <span className="font-bold [overflow-wrap:anywhere]">{h.name}</span><span className="text-mute-600">{h.phone}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          {error && <p className="mt-2 text-xs text-error">{error}</p>}
-          <div className="mt-2"><AdminButton variant="secondary" onClick={() => { setAdding(false); setQ(""); setError(null); }}>{t("cancel")}</AdminButton></div>
+          <div className="mt-2"><AdminButton onClick={() => { setAdding(false); setQ(""); setError(null); }}>{t("cancel")}</AdminButton></div>
         </div>
       ) : (
-        <div className="mt-3"><AdminButton variant="secondary" disabled={busy} onClick={() => setAdding(true)}>{t("add_contact")}</AdminButton></div>
+        <div className="mt-3"><AdminButton icon={Plus} disabled={busy} onClick={() => setAdding(true)}>{t("add_contact")}</AdminButton></div>
       )}
+      {error && <div className="mt-3"><Notice>{error}</Notice></div>}
     </div>
   );
 }
