@@ -447,7 +447,7 @@ export default function IntakeForm({
       <h1 className="font-display text-3xl text-ink mb-6">{t("title_new")}</h1>
 
       {repeatInfo && (
-        <div role="status" className="mb-4 rounded-2xl border border-mute-200 bg-bone px-5 py-3 text-sm">
+        <div role="status" className="mb-4 rounded-2xl border border-mute-200 bg-white px-5 py-3 text-sm">
           <p className="font-medium">
             {t("repeat_banner", {
               number: repeatInfo.from.orderNumber ? `#${repeatInfo.from.orderNumber}` : repeatInfo.from.id,
@@ -463,13 +463,13 @@ export default function IntakeForm({
         </div>
       )}
       {repeatMissingShown && (
-        <div role="status" className="mb-4 rounded-2xl border border-mute-200 bg-bone px-5 py-3 text-sm text-rouge">
+        <div role="status" className="mb-4 rounded-2xl border border-mute-200 bg-white px-5 py-3 text-sm text-rouge">
           {t("repeat_missing")}
         </div>
       )}
 
       {banner && (
-        <div className="mb-4 px-5 py-3 rounded-2xl bg-bone border border-mute-200 flex items-center justify-between gap-3 text-sm">
+        <div className="mb-4 px-5 py-3 rounded-2xl bg-white border border-mute-200 flex items-center justify-between gap-3 text-sm">
           <div>
             <span className="font-medium">{t("banner_saved", { orderId: banner.orderId })}</span>
             {banner.channel && banner.status === "sent" && (

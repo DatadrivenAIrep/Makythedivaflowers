@@ -53,7 +53,7 @@ function RunSheetRow({ o, lang, onOpen, onAdvance, hasPhoto }: RowProps) {
   const addons = addonsLine(o);
   const done = o.status === "delivered";
   return (
-    <li className={`rounded-lg border border-ink/10 bg-bone p-3 text-sm shadow-sm ${done ? "opacity-60" : ""}`}>
+    <li className={`rounded-lg border border-ink/10 bg-white p-3 text-sm shadow-sm ${done ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-2">
         <div className="flex-1 cursor-pointer" onClick={() => onOpen(o.id)}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

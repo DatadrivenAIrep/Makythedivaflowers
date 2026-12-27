@@ -68,7 +68,7 @@ export default function DigitalCardSection({ orderId, initial, paid = false }: P
   const inputId = `digital-card-url-${orderId}`;
 
   return (
-    <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+    <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
       <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("digital_card_title")}</div>
       {paid && (
         <div className="mb-2 rounded border border-rouge/30 bg-rouge/5 px-2 py-1.5 text-xs text-rouge">

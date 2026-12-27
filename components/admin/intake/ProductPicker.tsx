@@ -69,7 +69,7 @@ export default function ProductPicker({ products, onAdd }: Props) {
             value={custom.title}
             onChange={(e) => setCustom({ ...custom, title: e.target.value })}
             placeholder={t("products_custom_title_placeholder")}
-            className="p-3 rounded-lg bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+            className="p-3 rounded-lg bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
           />
           <div className="grid grid-cols-2 gap-2">
             <input
@@ -79,7 +79,7 @@ export default function ProductPicker({ products, onAdd }: Props) {
               value={custom.priceCents > 0 ? (custom.priceCents / 100).toString() : ""}
               onChange={(e) => setCustom({ ...custom, priceCents: Math.round(parseFloat(e.target.value || "0") * 100) })}
               placeholder={t("products_custom_price_placeholder")}
-              className="p-3 rounded-lg bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+              className="p-3 rounded-lg bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
             />
             <button type="button" onClick={addCustom} className="rounded-lg bg-ink text-bone py-3">
               {t("products_custom_add")}
@@ -89,7 +89,7 @@ export default function ProductPicker({ products, onAdd }: Props) {
             value={custom.designerNotes ?? ""}
             onChange={(e) => setCustom({ ...custom, designerNotes: e.target.value })}
             placeholder={t("products_custom_notes_placeholder")}
-            className="p-3 rounded-lg bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+            className="p-3 rounded-lg bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
           />
         </div>
       )}

@@ -132,12 +132,12 @@ export default function MaterialsManager({ locale, initial }: { locale: string; 
       <Link href={`/${locale}/admin/events`} className="inline-flex min-h-11 items-center text-[15px] text-mute-500 hover:text-ink">{t("back")}</Link>
       <h1 className="mb-6 font-display text-4xl leading-none tracking-tight">{t("materials")}</h1>
       <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
-        aria-label={t("materials_filter")} placeholder={t("materials_filter")} className="mb-8 min-h-12 w-full rounded-full bg-bone px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
+        aria-label={t("materials_filter")} placeholder={t("materials_filter")} className="mb-8 min-h-12 w-full rounded-full border border-ink/15 bg-white px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
 
       {loadError && <div role="alert" className={`${ALERT} mb-4`}>{t("error_load")}</div>}
 
       {shown.length === 0 && (
-        <p className="rounded-3xl bg-bone px-6 py-12 text-center text-mute-500">
+        <p className="rounded-3xl border border-admin-line bg-white px-6 py-12 text-center text-mute-500">
           {t(materials.length === 0 ? "materials_empty" : "materials_no_results")}
         </p>
       )}
@@ -152,7 +152,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <section aria-labelledby={headingId} className="mb-10">
       <h2 id={headingId} className={`${HEADING} mb-3`}>{title}</h2>
-      <ul className="divide-y divide-mute-200 rounded-3xl bg-bone px-5 py-1">{children}</ul>
+      <ul className="divide-y divide-mute-200 rounded-3xl border border-admin-line bg-white px-5 py-1">{children}</ul>
     </section>
   );
 }

@@ -164,7 +164,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
   }
 
   return (
-    <section className="mb-3 rounded border border-ink/10 bg-bone p-3">
+    <section className="mb-3 rounded border border-ink/10 bg-white p-3">
       <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("dates_section")}</div>
       {error && (
         <div className="mb-2 rounded bg-rose-50 p-2 text-xs text-rose-800">{t("error_load")}</div>
@@ -323,7 +323,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
         <select
           value={kind}
           onChange={(e) => setKind(e.target.value as DateKind)}
-          className="min-h-11 rounded-lg border border-ink/20 bg-bone px-2"
+          className="min-h-11 rounded-lg border border-ink/20 bg-white px-2"
         >
           <option value="birthday">{t("date_kind_birthday")}</option>
           <option value="anniversary">{t("date_kind_anniversary")}</option>
@@ -333,7 +333,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
           value={month}
           aria-label={t("date_month")}
           onChange={(e) => onMonthChange(Number(e.target.value))}
-          className="min-h-11 rounded-lg border border-ink/20 bg-bone px-2"
+          className="min-h-11 rounded-lg border border-ink/20 bg-white px-2"
         >
           {MONTHS.map((m) => (
             <option key={m} value={m}>{monthName(m)}</option>
@@ -343,7 +343,7 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
           value={day}
           aria-label={t("date_day")}
           onChange={(e) => setDay(Number(e.target.value))}
-          className="min-h-11 rounded-lg border border-ink/20 bg-bone px-2"
+          className="min-h-11 rounded-lg border border-ink/20 bg-white px-2"
         >
           {Array.from({ length: DAYS_IN_MONTH[month - 1] }, (_, i) => i + 1).map((d) => (
             <option key={d} value={d}>{d}</option>
@@ -354,13 +354,13 @@ export default function ImportantDates({ customerId, initial, locale, initialSug
           onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
           placeholder={t("date_year")}
           inputMode="numeric"
-          className="min-h-11 w-28 rounded-lg border border-ink/20 bg-bone px-2"
+          className="min-h-11 w-28 rounded-lg border border-ink/20 bg-white px-2"
         />
         <input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           placeholder={t("date_label_placeholder")}
-          className="min-h-11 min-w-40 flex-1 rounded-lg border border-ink/20 bg-bone px-2"
+          className="min-h-11 min-w-40 flex-1 rounded-lg border border-ink/20 bg-white px-2"
         />
         <button
           type="submit"

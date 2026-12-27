@@ -76,7 +76,7 @@ export default function RunSheetView({ locale }: { locale: string }) {
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="rounded border border-ink/15 bg-bone px-2 py-1 text-sm"
+          className="rounded border border-ink/15 bg-white px-2 py-1 text-sm"
         />
         <AdminButton variant="secondary" onClick={() => setDate(todayISO())}>{t("today_button")}</AdminButton>
         <div role="group" aria-label={t("view_toggle_label")} className="inline-flex p-1 bg-mute-100 rounded-full gap-0.5">
@@ -101,7 +101,7 @@ export default function RunSheetView({ locale }: { locale: string }) {
 
       {loading && orders.length === 0 && <p className="text-sm text-ink/50">{t("loading")}</p>}
       {!loading && orders.length === 0 && (
-        <p className="rounded border border-ink/10 bg-bone p-4 text-sm text-ink/60">{t("no_deliveries")}</p>
+        <p className="rounded border border-ink/10 bg-white p-4 text-sm text-ink/60">{t("no_deliveries")}</p>
       )}
 
       <RunSheetList orders={orders} locale={locale} view={view} photoOrderIds={photoOrderIds} onOpen={setDrawerOrderId} onAdvance={advance} />

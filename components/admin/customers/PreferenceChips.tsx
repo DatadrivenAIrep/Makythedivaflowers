@@ -39,7 +39,7 @@ export default function PreferenceChips({ customerId, initial, suggestions }: Pr
   }
 
   return (
-    <section className="mb-3 rounded border border-ink/10 bg-bone p-3">
+    <section className="mb-3 rounded border border-ink/10 bg-white p-3">
       <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("prefs_section")}</div>
       {error && (
         <div className="mb-2 rounded bg-rose-50 p-2 text-xs text-rose-800">{t("error_load")}</div>
@@ -80,7 +80,7 @@ export default function PreferenceChips({ customerId, initial, suggestions }: Pr
                 onChange={(e) => setDrafts((d) => ({ ...d, [g.kind]: e.target.value }))}
                 placeholder={t("pref_placeholder")}
                 list={`pref-suggest-${g.kind}`}
-                className="h-8 rounded border border-ink/20 bg-bone px-2 text-xs"
+                className="h-8 rounded border border-ink/20 bg-white px-2 text-xs"
               />
               <datalist id={`pref-suggest-${g.kind}`}>
                 {suggestions[g.kind].map((s) => (

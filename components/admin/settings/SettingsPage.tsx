@@ -40,7 +40,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="max-w-[640px] mx-auto p-6">
+    <div className="max-w-[640px] mx-auto p-6">
       <div className="flex items-center gap-3 mb-6">
         <Link href={base} className="text-mute-500 hover:text-ink text-sm">{t("back")}</Link>
       </div>
@@ -132,7 +132,7 @@ export default function SettingsPage() {
                   setReviewState("idle");
                 }}
                 placeholder={t("review_url_placeholder")}
-                className="min-h-11 flex-1 rounded-lg border border-ink/20 bg-bone px-3 text-sm outline-none focus:border-ink focus:bg-white"
+                className="min-h-11 flex-1 rounded-lg border border-ink/20 bg-admin-soft px-3 text-sm outline-none focus:border-ink focus:bg-white"
               />
               <button
                 onClick={saveReviewUrl}
@@ -149,6 +149,6 @@ export default function SettingsPage() {
       </section>
 
       <TwilioSettings />
-    </main>
+    </div>
   );
 }

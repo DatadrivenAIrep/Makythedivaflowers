@@ -95,10 +95,10 @@ export default function MetricsView({ locale, initial }: Props) {
         </div>
 
         <div className="mb-4 grid gap-3 lg:grid-cols-[1.7fr_1fr]">
-          <div className="rounded-2xl bg-bone p-3.5">
+          <div className="rounded-2xl border border-admin-line bg-white p-3.5">
             <SalesTrendChart points={data.trend} granularity={data.period.granularity} locale={locale} />
           </div>
-          <div className="rounded-2xl bg-bone p-3.5">
+          <div className="rounded-2xl border border-admin-line bg-white p-3.5">
             <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("insights_title")}</div>
             <InsightList insights={data.insights} onTab={openTab} />
           </div>

@@ -107,7 +107,7 @@ function MoneyField({ label, value, onChange, invalid, invalidText }: {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={invalid}
-        className={`mt-1 block min-h-11 w-full rounded-lg border bg-bone px-3 tabular-nums ${invalid ? "border-rouge" : "border-ink/20"}`}
+        className={`mt-1 block min-h-11 w-full rounded-lg border bg-white px-3 tabular-nums ${invalid ? "border-rouge" : "border-ink/20"}`}
       />
       {invalid && <span className="mt-1 block text-xs text-rouge">{invalidText}</span>}
     </label>
@@ -170,7 +170,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
   if (error || !data || !form || stale) {
     return (
       <DashboardShell locale={locale}>
-        <p role={error ? "alert" : undefined} className="rounded border border-ink/10 bg-bone p-4 text-sm text-ink/60">
+        <p role={error ? "alert" : undefined} className="rounded border border-ink/10 bg-white p-4 text-sm text-ink/60">
           {error ? t("load_error") : t("loading")}
         </p>
       </DashboardShell>
@@ -245,7 +245,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
         </header>
 
         {beforeLaunch ? (
-          <p className="rounded border border-ink/10 bg-bone p-4 text-sm text-ink/60">
+          <p className="rounded border border-ink/10 bg-white p-4 text-sm text-ink/60">
             {data.firstDay === null ? t("empty_none") : t("empty_before", { day: data.firstDay })}
           </p>
         ) : (
@@ -261,7 +261,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
               {visibleMethods.map((m: MoneyMethod) => {
                 const rows = data.payments.filter((p) => p.method === m);
                 return (
-                  <div key={m} className="rounded-lg border border-ink/10 bg-bone p-3 text-sm">
+                  <div key={m} className="rounded-lg border border-ink/10 bg-white p-3 text-sm">
                     <details>
                       <summary className="flex cursor-pointer items-center gap-3">
                         <span className="font-medium">{t(`method.${m}`)}</span>
@@ -305,7 +305,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
               )}
             </section>
 
-            <section className="space-y-3 rounded-lg border border-ink/10 bg-bone p-4">
+            <section className="space-y-3 rounded-lg border border-ink/10 bg-white p-4">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-ink/60">{t("cuadre_title")}</h2>
               <MoneyField label={t("opening_float")} value={form.opening} onChange={(v) => set({ opening: v })} invalid={opening === null} invalidText={invalidText} />
               <Row label={t("cash_collected")} value={money(summary.cashInCents)} />
@@ -318,7 +318,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
                   value={form.cashOutNote}
                   maxLength={200}
                   onChange={(e) => set({ cashOutNote: e.target.value })}
-                  className="mt-1 block min-h-11 w-full rounded-lg border border-ink/20 bg-bone px-3"
+                  className="mt-1 block min-h-11 w-full rounded-lg border border-ink/20 bg-white px-3"
                 />
               </label>
               <div className="border-t border-ink/10 pt-2">
@@ -340,7 +340,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
                   maxLength={500}
                   rows={2}
                   onChange={(e) => set({ note: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-ink/20 bg-bone px-3 py-2 text-sm"
+                  className="mt-1 block w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm"
                 />
               </label>
               <div className="flex flex-wrap items-center gap-3">
@@ -352,7 +352,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
               </div>
             </section>
 
-            <section className="rounded-lg border border-ink/10 bg-bone p-4">
+            <section className="rounded-lg border border-ink/10 bg-white p-4">
               <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink/60">{t("sales_title")}</h2>
               <Row label={t("sales_orders")} value={String(data.sales.orders)} />
               <Row label={t("sales_subtotal")} value={money(data.sales.subtotalCents)} />
@@ -365,7 +365,7 @@ export default function CashCloseView({ locale }: { locale: string }) {
           </>
         )}
 
-        <section className="rounded-lg border border-ink/10 bg-bone p-4">
+        <section className="rounded-lg border border-ink/10 bg-white p-4">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">{t("history_title")}</h2>
           {data.history.length === 0 ? (
             <p className="text-sm text-ink/60">{t("history_empty")}</p>

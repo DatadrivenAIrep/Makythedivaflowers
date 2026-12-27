@@ -37,7 +37,7 @@ export default function BackfillBanner({ preview, onLinked }: Props) {
 
   if (step === "done" && result) {
     return (
-      <div role="status" className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+      <div role="status" className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
         <p>
           {t("backfill_done", {
             orders: result.customersCreated + result.ordersMerged,
@@ -52,7 +52,7 @@ export default function BackfillBanner({ preview, onLinked }: Props) {
   }
 
   return (
-    <div className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+    <div className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
       {step === "confirm" || step === "running" ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto">

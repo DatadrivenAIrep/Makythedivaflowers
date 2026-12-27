@@ -107,7 +107,7 @@ export default function ReceivablesSection({ locale, version, onOpen }: Props) {
         {t("receivables")} · {data.items.length}{data.totalCents > 0 && ` · ${money(data.totalCents)}`}
       </h2>
       {data.items.length === 0 ? (
-        <p className="rounded-lg border border-ink/10 bg-bone p-4 text-sm text-ink/60">{t("receivables_none")}</p>
+        <p className="rounded-lg border border-ink/10 bg-white p-4 text-sm text-ink/60">{t("receivables_none")}</p>
       ) : (
         <ul className="space-y-2">
           {shown.map((r) => {
@@ -142,7 +142,7 @@ export default function ReceivablesSection({ locale, version, onOpen }: Props) {
                   <div className="mt-2 flex flex-wrap gap-2 text-xs" role="group" aria-label={t("action_mark_paid")}>
                     {(r.canRemind ? PAY_METHODS : METHODS).map((m) => (
                       <button key={m} type="button" disabled={busy} onClick={() => markPaid(r, m)}
-                        className="rounded-full border border-ink/20 bg-bone px-2.5 py-1 hover:border-ink disabled:opacity-40">
+                        className="rounded-full border border-ink/20 bg-white px-2.5 py-1 hover:border-ink disabled:opacity-40">
                         {to(METHOD_KEY[m])}
                       </button>
                     ))}

@@ -28,11 +28,11 @@ export default function CampaignHistory({
           {t("error_load")}
         </div>
       ) : campaigns.length === 0 ? (
-        <div className="rounded border border-ink/10 bg-bone p-6 text-center text-sm text-ink/50">
+        <div className="rounded border border-ink/10 bg-white p-6 text-center text-sm text-ink/50">
           {t("empty")}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded border border-ink/10 bg-bone">
+        <div className="overflow-x-auto rounded border border-ink/10 bg-white">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-ink/10 text-left text-xs uppercase tracking-wide text-ink/50">

@@ -56,7 +56,7 @@ function PhotoViewer({ file, opener, onClose }: Viewing & { onClose: () => void 
       {/* eslint-disable-next-line @next/next/no-img-element -- private token URL, not optimizable */}
       <img src={fileUrl(file)} alt={file.originalName} className="max-h-full max-w-full object-contain" />
       <button ref={close} type="button" aria-label={t("close_photo")} onClick={onClose}
-        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-bone text-ink">
+        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink">
         <X size={20} weight="bold" />
       </button>
     </div>

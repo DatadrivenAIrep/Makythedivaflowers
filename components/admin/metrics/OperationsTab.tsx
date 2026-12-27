@@ -5,7 +5,7 @@ import { peakDay } from "@/lib/metrics/operations";
 import HeatmapGrid from "./Heatmap";
 import UpcomingLoad from "./UpcomingLoad";
 
-const box = "rounded-2xl bg-bone p-3.5";
+const box = "rounded-2xl border border-admin-line bg-white p-3.5";
 const head = "mb-2 text-xs uppercase tracking-wide text-ink/50";
 
 export default function OperationsTab({ data, locale }: { data: MetricsPayload; locale: string }) {

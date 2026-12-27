@@ -75,11 +75,11 @@ export default function GiftCardsView({
       </div>
 
       {cards.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-ink/15 bg-bone p-10 text-center text-ink/55">
+        <div className="rounded-xl border border-dashed border-ink/15 bg-white p-10 text-center text-ink/55">
           {t("empty")}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-ink/10 bg-bone">
+        <div className="overflow-hidden rounded-xl border border-ink/10 bg-white">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wide text-ink/50">
@@ -174,7 +174,7 @@ function Stat({ label, value, liability }: { label: string; value: string; liabi
   return (
     <div
       className={`rounded-xl border p-3.5 ${
-        liability ? "border-rouge/30 bg-rouge/[0.06]" : "border-ink/10 bg-bone"
+        liability ? "border-rouge/30 bg-rouge/[0.06]" : "border-ink/10 bg-white"
       }`}
     >
       <div className={`text-2xl font-bold ${liability ? "text-rouge" : "text-ink"}`}>{value}</div>
@@ -187,7 +187,7 @@ function Drawer({ children, onClose }: { children: React.ReactNode; onClose: () 
   return (
     <div className="fixed inset-0 z-20 flex justify-end bg-ink/40" onClick={onClose}>
       <div
-        className="h-full w-full max-w-md overflow-auto bg-bone p-6 shadow-xl"
+        className="h-full w-full max-w-md overflow-auto bg-white p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {children}

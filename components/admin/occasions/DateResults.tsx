@@ -9,7 +9,7 @@ export default function DateResults({ results }: { results: Results }) {
   const t = useTranslations("admin_customers");
   const stages = ["d7", "d3"] as const;
   return (
-    <section className="mx-auto mb-4 max-w-4xl rounded border border-ink/10 bg-bone p-3">
+    <section className="mx-auto mb-4 max-w-4xl rounded border border-ink/10 bg-white p-3">
       <h2 className="mb-2 text-sm font-semibold">{t("results_title")}</h2>
       <div className="mb-3 grid grid-cols-3 gap-2 text-center">
         <Stat label={t("results_customers")} value={results.customersWithOwnDates} />

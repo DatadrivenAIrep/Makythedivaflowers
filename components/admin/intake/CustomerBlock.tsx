@@ -103,13 +103,13 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
           value={value.phone}
           onChange={(e) => onChange({ ...value, phone: e.target.value })}
           placeholder={t("customer_phone_placeholder")}
-          className="p-3.5 rounded-xl bg-bone border border-mute-200 text-ink outline-none focus:border-ink focus:bg-white"
+          className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 text-ink outline-none focus:border-ink focus:bg-white"
         />
         <input
           value={value.name}
           onChange={(e) => onChange({ ...value, name: e.target.value })}
           placeholder={t("customer_name_placeholder")}
-          className="p-3.5 rounded-xl bg-bone border border-mute-200 text-ink outline-none focus:border-ink focus:bg-white"
+          className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 text-ink outline-none focus:border-ink focus:bg-white"
         />
       </div>
       <input
@@ -117,7 +117,7 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
         value={value.email}
         onChange={(e) => onChange({ ...value, email: e.target.value })}
         placeholder={t("customer_email_placeholder")}
-        className="mt-2 w-full p-3.5 rounded-xl bg-bone border border-mute-200 text-ink outline-none focus:border-ink focus:bg-white"
+        className="mt-2 w-full p-3.5 rounded-xl bg-admin-soft border border-mute-200 text-ink outline-none focus:border-ink focus:bg-white"
       />
       <ChannelPicker
         value={value.messagingChannel}
@@ -138,12 +138,12 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
           onChange={(v) => onChange({ ...value, buyerAddress: { ...(value.buyerAddress ?? { city: "", state: "NY", zip: "", country: "US" }), street1: v } as Address })}
           onSelect={(addr) => onChange({ ...value, buyerAddress: addr })}
           placeholder={t("buyer_address_placeholder")}
-          className="w-full p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+          className="w-full p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
         />
         <div className="mt-2 grid grid-cols-[1.4fr_0.6fr_0.7fr] gap-2 [&>input]:min-w-0">
-          <input value={value.buyerAddress?.city ?? ""} onChange={(e) => onChange({ ...value, buyerAddress: { ...(value.buyerAddress ?? { street1: "", state: "NY", zip: "", country: "US" }), city: e.target.value } as Address })} placeholder={t("fulfillment_city_placeholder")} className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white" />
-          <input value={value.buyerAddress?.state ?? "NY"} onChange={(e) => onChange({ ...value, buyerAddress: { ...(value.buyerAddress ?? { street1: "", city: "", zip: "", country: "US" }), state: e.target.value.toUpperCase().slice(0, 2) } as Address })} maxLength={2} className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white uppercase tracking-wider text-center" />
-          <input value={value.buyerAddress?.zip ?? ""} onChange={(e) => onChange({ ...value, buyerAddress: { ...(value.buyerAddress ?? { street1: "", city: "", state: "NY", country: "US" }), zip: e.target.value.replace(/\D/g, "").slice(0, 5) } as Address })} inputMode="numeric" placeholder={t("fulfillment_zip_placeholder")} className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white tabular-nums text-center" />
+          <input value={value.buyerAddress?.city ?? ""} onChange={(e) => onChange({ ...value, buyerAddress: { ...(value.buyerAddress ?? { street1: "", state: "NY", zip: "", country: "US" }), city: e.target.value } as Address })} placeholder={t("fulfillment_city_placeholder")} className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white" />
+          <input value={value.buyerAddress?.state ?? "NY"} onChange={(e) => onChange({ ...value, buyerAddress: { ...(value.buyerAddress ?? { street1: "", city: "", zip: "", country: "US" }), state: e.target.value.toUpperCase().slice(0, 2) } as Address })} maxLength={2} className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white uppercase tracking-wider text-center" />
+          <input value={value.buyerAddress?.zip ?? ""} onChange={(e) => onChange({ ...value, buyerAddress: { ...(value.buyerAddress ?? { street1: "", city: "", state: "NY", country: "US" }), zip: e.target.value.replace(/\D/g, "").slice(0, 5) } as Address })} inputMode="numeric" placeholder={t("fulfillment_zip_placeholder")} className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white tabular-nums text-center" />
         </div>
         {value.buyerAddress?.street1 && (
           <button type="button" onClick={() => value.buyerAddress && onApplyAddress(value.buyerAddress)} className="mt-2 text-rouge underline text-[12.5px]">
@@ -184,7 +184,7 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
                 type="button"
                 onClick={() => onPickRecipient(r)}
                 aria-label={t("known_recipient_pick", { name: r.name })}
-                className="text-left px-3 py-1.5 rounded-xl border border-mute-200 bg-bone hover:border-ink/40 transition"
+                className="text-left px-3 py-1.5 rounded-xl border border-mute-200 bg-white hover:border-ink/40 transition"
               >
                 <span className="block text-sm text-ink">{r.name || "—"}</span>
                 <span className="block text-[11px] text-mute-500">

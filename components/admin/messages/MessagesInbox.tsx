@@ -160,7 +160,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("search")}
                 aria-label={t("search")}
-                className="w-full rounded-lg border border-ink/20 bg-bone py-2 pl-9 pr-3 text-sm outline-none focus:border-ink focus:bg-white"
+                className="w-full rounded-lg border border-ink/20 bg-admin-soft py-2 pl-9 pr-3 text-sm outline-none focus:border-ink focus:bg-white"
               />
             </div>
           </div>

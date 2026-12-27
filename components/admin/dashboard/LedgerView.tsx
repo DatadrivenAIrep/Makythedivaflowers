@@ -72,7 +72,7 @@ function LedgerRow({ order, onOpen, t, to, locale, selected, onToggle }: {
   return (
     <li
       onClick={() => onOpen(order.id)}
-      className={`cursor-pointer rounded-lg border bg-bone p-3 text-sm shadow-sm transition-shadow hover:shadow-md ${selected ? "border-ink/40 ring-1 ring-ink/20" : "border-ink/10"}`}
+      className={`cursor-pointer rounded-lg border bg-white p-3 text-sm shadow-sm transition-shadow hover:shadow-md ${selected ? "border-ink/40 ring-1 ring-ink/20" : "border-ink/10"}`}
     >
       <div className="flex items-center gap-2">
         <input
@@ -170,7 +170,7 @@ export default function LedgerView({ locale }: { locale: string }) {
       </section>
       <section>
         {orders.length === 0 && !loading ? (
-          <p className="rounded border border-ink/10 bg-bone p-4 text-sm text-ink/60">
+          <p className="rounded border border-ink/10 bg-white p-4 text-sm text-ink/60">
             {t("empty")}{" "}
             <button onClick={() => onChange({})} className="underline">{t("clear_filters")}</button>
           </p>

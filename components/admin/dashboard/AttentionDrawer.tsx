@@ -28,7 +28,7 @@ export default function AttentionDrawer({ id, onClose }: { id: string; onClose: 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onClick={onClose}>
       <div
-        className="h-full w-full max-w-md overflow-y-auto bg-bone p-6"
+        className="h-full w-full max-w-md overflow-y-auto bg-white p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button onClick={onClose} className="mb-4 text-sm text-ink/60">✕ Cerrar</button>

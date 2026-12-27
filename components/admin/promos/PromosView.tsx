@@ -100,7 +100,7 @@ export default function PromosView({ initialPromos, locale }: Props) {
         <p className="mt-1 text-sm text-ink/70">{t("subtitle")}</p>
       </div>
 
-      <form onSubmit={create} className="space-y-4 rounded-xl border border-ink/10 bg-bone p-4">
+      <form onSubmit={create} className="space-y-4 rounded-xl border border-ink/10 bg-white p-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">
@@ -212,7 +212,7 @@ export default function PromosView({ initialPromos, locale }: Props) {
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-ink/10 bg-bone">
+      <div className="overflow-x-auto rounded-xl border border-ink/10 bg-white">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-ink/10 text-left font-mono text-[10px] uppercase tracking-[0.16em] text-mute-500">

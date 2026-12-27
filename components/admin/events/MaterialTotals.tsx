@@ -75,7 +75,7 @@ export function MaterialDock() {
   return (
     <div className="sticky bottom-4 z-10 flex min-h-15 items-center gap-4 rounded-full bg-ink py-2 pl-6 pr-2 text-bone shadow-[0_12px_40px_rgb(14_13_12/0.28)] lg:hidden">
       <p className="min-w-0 flex-1 truncate text-base font-medium tabular-nums">{figures.join(" · ")}</p>
-      <a href={`#${TOTALS_ID}`} className="flex min-h-11 shrink-0 items-center rounded-full bg-bone px-5 text-[15px] font-medium text-ink active:scale-[0.97]">
+      <a href={`#${TOTALS_ID}`} className="flex min-h-11 shrink-0 items-center rounded-full bg-white px-5 text-[15px] font-medium text-ink active:scale-[0.97]">
         {t("see_list")}
       </a>
     </div>

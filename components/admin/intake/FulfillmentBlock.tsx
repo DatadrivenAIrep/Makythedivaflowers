@@ -92,13 +92,13 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
             value={value.recipient.phone}
             onChange={(e) => onChange({ ...value, recipient: { ...value.recipient, phone: e.target.value } })}
             placeholder={t("fulfillment_recipient_phone_placeholder")}
-            className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+            className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
           />
           <input
             value={value.recipient.name}
             onChange={(e) => onChange({ ...value, recipient: { ...value.recipient, name: e.target.value } })}
             placeholder={t("fulfillment_recipient_name_placeholder")}
-            className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+            className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
           />
           {known && (
             <div className="px-3 py-2 rounded-lg bg-rouge/[0.06] border-l-2 border-rouge text-[12.5px] text-mute-700">
@@ -125,7 +125,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                       aria-checked={selected}
                       onClick={() => onChange({ ...value, method: "delivery", address: { ...a.address } })}
                       className={`flex items-center justify-between gap-3 text-left px-3 py-2 rounded-xl border transition ${
-                        selected ? "border-ink bg-white shadow-sm" : "border-mute-200 bg-bone hover:border-ink/40"
+                        selected ? "border-ink bg-white shadow-sm" : "border-mute-200 bg-white hover:border-ink/40"
                       }`}
                     >
                       <span className="min-w-0">
@@ -156,14 +156,14 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                 onChange={(v) => onChange({ ...value, address: { ...value.address, street1: v } })}
                 onSelect={(addr) => onChange({ ...value, address: { ...value.address, ...addr } })}
                 placeholder={t("fulfillment_street1_placeholder")}
-                className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white w-full"
+                className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white w-full"
               />
               <input
                 value={value.address.street2 ?? ""}
                 onChange={(e) => onChange({ ...value, address: { ...value.address, street2: e.target.value } })}
                 placeholder={t("fulfillment_street2_placeholder")}
                 autoComplete="address-line2"
-                className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+                className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
               />
               <div className="grid grid-cols-[1.4fr_0.6fr_0.7fr] gap-2 [&>input]:min-w-0">
                 <input
@@ -171,7 +171,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                   onChange={(e) => onChange({ ...value, address: { ...value.address, city: e.target.value } })}
                   placeholder={t("fulfillment_city_placeholder")}
                   autoComplete="address-level2"
-                  className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+                  className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
                 />
                 <input
                   value={value.address.state}
@@ -179,7 +179,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                   placeholder={t("fulfillment_state_placeholder")}
                   autoComplete="address-level1"
                   maxLength={2}
-                  className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white uppercase tracking-wider text-center"
+                  className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white uppercase tracking-wider text-center"
                 />
                 <input
                   value={value.address.zip}
@@ -187,7 +187,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                   placeholder={t("fulfillment_zip_placeholder")}
                   autoComplete="postal-code"
                   inputMode="numeric"
-                  className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white tabular-nums text-center"
+                  className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white tabular-nums text-center"
                 />
               </div>
             </>
@@ -197,7 +197,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
               type="date"
               value={value.window.date}
               onChange={(e) => onChange({ ...value, window: { ...value.window, date: e.target.value } })}
-              className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white"
+              className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white"
             />
             <input
               type="time"
@@ -215,7 +215,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                 });
               }}
               aria-label={t("delivery_time_label")}
-              className="p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white tabular-nums"
+              className="p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white tabular-nums"
             />
           </div>
           <div>
@@ -234,7 +234,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                     className={`px-3 py-1.5 rounded-full text-sm transition border ${
                       active
                         ? "bg-ink text-bone border-ink"
-                        : "bg-bone text-mute-600 border-mute-200 hover:border-ink/40"
+                        : "bg-white text-mute-600 border-mute-200 hover:border-ink/40"
                     }`}
                   >
                     {to("slot." + s)}
@@ -278,7 +278,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition disabled:opacity-40 ${
                   dictation.listening
                     ? "bg-rouge text-white border-rouge"
-                    : "bg-bone text-ink border-mute-200 hover:border-ink/40"
+                    : "bg-white text-ink border-mute-200 hover:border-ink/40"
                 }`}
               >
                 <MicIcon pulsing={dictation.listening} />
@@ -294,7 +294,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
           placeholder={t("card_message_placeholder")}
           rows={value.cardMessage.length > CARD_MESSAGE_LONG_HINT_AT ? 6 : 3}
           maxLength={CARD_MESSAGE_MAX}
-          className="w-full p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white resize-y"
+          className="w-full p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white resize-y"
         />
         {dictation.listening && (
           <p className="mt-1 text-xs text-rouge" aria-live="polite">
@@ -357,7 +357,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                     aria-checked={active}
                     onClick={() => onChange({ ...value, rememberDate: k })}
                     className={`px-3 py-1.5 rounded-full text-sm transition border ${
-                      active ? "bg-ink text-bone border-ink" : "bg-bone text-mute-600 border-mute-200 hover:border-ink/40"
+                      active ? "bg-ink text-bone border-ink" : "bg-white text-mute-600 border-mute-200 hover:border-ink/40"
                     }`}
                   >
                     {t(k ? `remember_date_${k}` : "remember_date_none")}

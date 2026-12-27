@@ -103,7 +103,7 @@ export default function PendingCard({ order, reason, onOpen, onAction }: Props) 
   const itemVariant = first?.variantLabel ?? null;
   const itemAddOns = first?.addOnLabels ?? [];
   return (
-    <article className={`border-l-4 ${URGENCY_BORDER[reason]} rounded-r bg-bone shadow-sm`}>
+    <article className={`border-l-4 ${URGENCY_BORDER[reason]} rounded-r bg-white shadow-sm`}>
       <div className="p-3 cursor-pointer" data-testid="pending-card-body" onClick={() => onOpen(order.id)}>
         <div className="flex items-start gap-3">
           {thumb && (

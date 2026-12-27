@@ -157,7 +157,7 @@ export default function BandejaView({ locale }: { locale: string }) {
             </button>
           </h2>
           {newRequests.length === 0 ? (
-            <p className="rounded-lg border border-ink/10 bg-bone p-4 text-sm text-ink/60">
+            <p className="rounded-lg border border-ink/10 bg-white p-4 text-sm text-ink/60">
               {t("no_new_requests")}
             </p>
           ) : (
@@ -182,7 +182,7 @@ export default function BandejaView({ locale }: { locale: string }) {
             {t("pending")} · {queue.length}
           </h2>
           {queue.length === 0 ? (
-            <p className="flex items-center gap-1.5 rounded-lg border border-ink/10 bg-bone p-4 text-sm text-ink/60">
+            <p className="flex items-center gap-1.5 rounded-lg border border-ink/10 bg-white p-4 text-sm text-ink/60">
               <CheckCircle size={18} weight="fill" className="text-success" /> {t("all_caught_up")}
             </p>
           ) : (
@@ -207,7 +207,7 @@ export default function BandejaView({ locale }: { locale: string }) {
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/60">
             {t("feed")} · {feed.length} {t("events")}
           </h2>
-          <ul className="divide-y divide-ink/5 rounded border border-ink/10 bg-bone">
+          <ul className="divide-y divide-ink/5 rounded border border-ink/10 bg-white">
             {feed.map((e, i) => (
               <li
                 key={`${e.orderId}-${e.kind}-${i}`}

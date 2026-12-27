@@ -243,7 +243,7 @@ export default function CampaignsPage({ locale }: { locale: string }) {
             <h2 className="font-display text-base text-ink">{t("preview_section")}</h2>
           </div>
           <div className="space-y-4 px-6 py-5">
-            <div className="rounded border border-ink/10 bg-bone p-3">
+            <div className="rounded border border-ink/10 bg-white p-3">
               <div className="text-xs uppercase tracking-wide text-ink/50">{t("recipients_label")}</div>
               <div className="text-2xl font-semibold">{preview.recipientCount}</div>
             </div>
@@ -280,7 +280,7 @@ export default function CampaignsPage({ locale }: { locale: string }) {
                   onChange={(e) => setTestTo(e.target.value)}
                   placeholder={t("test_to_placeholder")}
                   aria-label={t("test_to_placeholder")}
-                  className="min-h-11 w-60 rounded-lg border border-ink/20 bg-bone px-3 text-sm outline-none focus:border-ink focus:bg-white"
+                  className="min-h-11 w-60 rounded-lg border border-ink/20 bg-admin-soft px-3 text-sm outline-none focus:border-ink focus:bg-white"
                 />
                 <div className="flex gap-1" role="group" aria-label={t("test_language")}>
                   {(["es", "en"] as const).map((lc) => (
@@ -344,7 +344,7 @@ export default function CampaignsPage({ locale }: { locale: string }) {
               ["result_skipped_label", sendResult.skipped],
             ] as const
           ).map(([key, value]) => (
-            <div key={key} className="rounded border border-ink/10 bg-bone p-3">
+            <div key={key} className="rounded border border-ink/10 bg-white p-3">
               <div className="text-xs uppercase tracking-wide text-ink/50">{t(key)}</div>
               <div className="text-xl font-semibold">{value}</div>
             </div>
@@ -373,7 +373,7 @@ function Field({
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-28 w-full resize-y rounded-lg border border-mute-200 bg-bone p-3 text-sm outline-none focus:border-ink focus:bg-white"
+        className="min-h-28 w-full resize-y rounded-lg border border-mute-200 bg-admin-soft p-3 text-sm outline-none focus:border-ink focus:bg-white"
       />
       <SmsMeter text={value} />
     </div>

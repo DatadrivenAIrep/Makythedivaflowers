@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { it, expect } from "vitest";
 
 /** Tailwind's factory palette. The panel has its own tones (`--admin-*` in styles/tokens.css). */
@@ -10,4 +10,25 @@ const REDESIGNED = ["components/admin/dashboard/AdminButton.tsx"];
 
 it.each(REDESIGNED)("%s uses no factory colors", (file) => {
   expect(readFileSync(file, "utf8").match(FACTORY) ?? []).toEqual([]);
+});
+
+/** Plain `bg-bone` is the page's own color: a card painted with it would vanish. */
+const BONE = /(?<![:\w-])bg-bone(?![\w/-])/g;
+const ALLOWED: Record<string, number> = {
+  "components/admin/tv/TvBoard.tsx": 1, // the shop TV, not part of the panel
+  "components/admin/dashboard/DashboardShell.tsx": 1, // the page itself
+  "components/admin/intake/IntakeForm.tsx": 1, // sunken area inside a white card
+  "components/admin/intake/AddressAutocomplete.tsx": 1, // highlighted row of a white list
+  "components/admin/messages/MessagesInbox.tsx": 1, // received bubble on white
+  "components/admin/campaigns/CampaignsPage.tsx": 1, // message bubble in the preview
+};
+
+it("no card uses the page's color", () => {
+  const files = readdirSync("components/admin", { recursive: true, encoding: "utf8" })
+    .filter((f) => /\.tsx?$/.test(f))
+    .map((f) => `components/admin/${f}`);
+  const found = Object.fromEntries(
+    files.map((f) => [f, (readFileSync(f, "utf8").match(BONE) ?? []).length] as const).filter(([, n]) => n > 0),
+  );
+  expect(found).toEqual(ALLOWED);
 });

@@ -50,7 +50,7 @@ export default function NewEventForm({ locale, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-ink/40 p-4" onClick={onClose}>
       <form onSubmit={(e) => void submit(e)} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl bg-bone p-6 shadow-[0_24px_80px_rgb(14_13_12/0.3)]">
+        className="w-full max-w-md rounded-3xl bg-white p-6 shadow-[0_24px_80px_rgb(14_13_12/0.3)]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-2xl tracking-tight">{t("new_event")}</h2>
           <button type="button" onClick={onClose} aria-label={t("cancel")}

@@ -29,7 +29,7 @@ export function intakeHrefFor(locale: string, senderPhone: string, r: KnownRecip
 export default function RecipientList({ locale, senderPhone, recipients, dates = [] }: Props) {
   const t = useTranslations("admin_customers");
   return (
-    <section className="mb-3 rounded border border-ink/10 bg-bone p-3">
+    <section className="mb-3 rounded border border-ink/10 bg-white p-3">
       <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("recipients_section")}</div>
       {recipients.length === 0 ? (
         <div className="text-sm text-ink/50">{t("recipients_empty")}</div>

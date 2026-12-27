@@ -78,12 +78,12 @@ export default function InvoiceSendPanel({ orderId, defaultPhone, defaultEmail, 
   }
 
   return (
-    <div className="mb-3 rounded border border-ink/15 bg-bone p-3 text-xs">
+    <div className="mb-3 rounded border border-ink/15 bg-white p-3 text-xs">
       <div className="mb-2 font-semibold">{t("invoice_send_title")}</div>
       <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={t("invoice_send_channel")}>
         {CHANNELS.map((c) => (
           <button key={c} type="button" aria-pressed={channel === c} onClick={() => setChannel(c)}
-            className={`rounded-full border px-2.5 py-1 ${channel === c ? "border-ink bg-ink text-bone" : "border-ink/20 bg-bone text-ink/70 hover:border-ink"}`}>
+            className={`rounded-full border px-2.5 py-1 ${channel === c ? "border-ink bg-ink text-bone" : "border-ink/20 bg-white text-ink/70 hover:border-ink"}`}>
             {t(`invoice_send_ch_${c}`)}
           </button>
         ))}

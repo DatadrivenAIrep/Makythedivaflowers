@@ -5,7 +5,7 @@ import type { MetricsPayload } from "@/lib/metrics-storage";
 import { intakeHrefFor } from "@/components/admin/customers/RecipientList";
 import { money } from "./format";
 
-const box = "rounded-2xl bg-bone p-3.5";
+const box = "rounded-2xl border border-admin-line bg-white p-3.5";
 const head = "mb-2 text-xs uppercase tracking-wide text-ink/50";
 const KIND_ICON = { birthday: "🎂", anniversary: "💍", custom: "⭐" } as const;
 

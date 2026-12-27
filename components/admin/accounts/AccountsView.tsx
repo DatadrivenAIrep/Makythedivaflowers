@@ -114,9 +114,9 @@ export default function AccountsView({ locale, initialAccounts, initialUpcoming 
       </div>
 
       {accounts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-ink/15 bg-bone p-10 text-center text-ink/55">{t("empty")}</div>
+        <div className="rounded-xl border border-dashed border-ink/15 bg-white p-10 text-center text-ink/55">{t("empty")}</div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-ink/10 bg-bone">
+        <div className="overflow-x-auto rounded-xl border border-ink/10 bg-white">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-ink/50">

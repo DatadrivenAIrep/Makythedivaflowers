@@ -87,17 +87,17 @@ export default function EventsBoard({ locale, initial }: Props) {
       </div>
       <input type="search" value={query} aria-label={t("search")} placeholder={t("search")}
         onChange={(e) => { searched.current = true; setQuery(e.target.value); }}
-        className="mb-8 min-h-12 w-full rounded-full border-0 bg-bone px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
+        className="mb-8 min-h-12 w-full rounded-full border border-ink/15 bg-white px-5 text-base placeholder:text-mute-500 focus:bg-white focus:outline-2 focus:outline-rouge" />
 
       {error && <div role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>}
 
       {nothingYet ? (
-        <div className="flex flex-col items-center gap-4 rounded-3xl bg-bone px-6 py-16 text-center text-mute-500">
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-admin-line bg-white px-6 py-16 text-center text-mute-500">
           <p>{t("empty")}</p>
           {newButton}
         </div>
       ) : data.events.length === 0 ? (
-        <p className="rounded-3xl bg-bone px-6 py-12 text-center text-mute-500">{t("no_results")}</p>
+        <p className="rounded-3xl border border-admin-line bg-white px-6 py-12 text-center text-mute-500">{t("no_results")}</p>
       ) : (
         <>
           <Section title={t("upcoming")} events={upcoming} locale={locale} today={initial.today} />
@@ -172,7 +172,7 @@ function Row({ event: e, locale, today }: { event: EventSummary; locale: string;
   const day = e.eventDate ? localDay(e.eventDate) : null;
   return (
     <Link href={`/${locale}/admin/events/${e.id}`}
-      className={`flex items-center gap-4 rounded-3xl bg-bone p-3 pr-5 ${LINK}`}>
+      className={`flex items-center gap-4 rounded-3xl border border-admin-line bg-white p-3 pr-5 ${LINK}`}>
       <Cover token={e.coverToken} className="h-20 w-16 shrink-0 rounded-b-xl rounded-t-[2rem]" />
       <span aria-hidden className="w-14 shrink-0 text-center leading-none">
         <span className="block font-display text-3xl tabular-nums">{day ? day.getDate() : "–"}</span>
@@ -204,7 +204,7 @@ function Row({ event: e, locale, today }: { event: EventSummary; locale: string;
 function GalleryCard({ event: e, locale }: { event: EventSummary; locale: string }) {
   const t = useTranslations("admin_events");
   return (
-    <Link href={`/${locale}/admin/events/${e.id}`} className={`block h-full rounded-3xl bg-bone p-3 ${LINK}`}>
+    <Link href={`/${locale}/admin/events/${e.id}`} className={`block h-full rounded-3xl border border-admin-line bg-white p-3 ${LINK}`}>
       <Cover token={e.coverToken} className="aspect-[4/5] w-full rounded-b-2xl rounded-t-[10rem]" />
       <span className="mt-3 block px-1 pb-1">
         <span className="block text-base font-medium leading-snug">{e.name}</span>

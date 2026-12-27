@@ -195,7 +195,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
         <div className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>
       )}
 
-      <header className="mb-3 rounded border border-ink/10 bg-bone p-4">
+      <header className="mb-3 rounded border border-ink/10 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           {editingName ? (
             <form
@@ -207,7 +207,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
                 value={nameDraft}
                 onChange={(e) => setNameDraft(e.target.value)}
                 autoFocus
-                className="h-9 rounded border border-ink/20 bg-bone px-2 text-lg font-semibold"
+                className="h-9 rounded border border-ink/20 bg-white px-2 text-lg font-semibold"
               />
               <button
                 type="submit"
@@ -308,7 +308,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
               value={tagDraft}
               onChange={(e) => setTagDraft(e.target.value)}
               placeholder={t("tag_placeholder")}
-              className="h-8 rounded border border-ink/20 bg-bone px-2 text-xs"
+              className="h-8 rounded border border-ink/20 bg-white px-2 text-xs"
             />
             <button
               type="submit"
@@ -344,7 +344,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
 
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {metricCards.map((mc) => (
-          <div key={mc.key} className="rounded border border-ink/10 bg-bone p-3">
+          <div key={mc.key} className="rounded border border-ink/10 bg-white p-3">
             <div className="text-xs uppercase tracking-wide text-ink/50">{t(mc.key)}</div>
             <div className="text-sm font-semibold">{mc.value}</div>
           </div>
@@ -362,7 +362,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
       />
       <PreferenceChips customerId={customer.id} initial={data.preferences} suggestions={suggestions} />
 
-      <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+      <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
         <div className="mb-1 text-xs uppercase tracking-wide text-ink/50">{t("addresses")}</div>
         <div>
           <span className="text-ink/50">{t("buyer_address")}: </span>
@@ -385,7 +385,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
         </div>
       </section>
 
-      <section className="mb-3 rounded border border-ink/10 bg-bone p-3">
+      <section className="mb-3 rounded border border-ink/10 bg-white p-3">
         <div className="mb-1 text-xs uppercase tracking-wide text-ink/50">{tx("title")}</div>
         <TaxExemptFields value={exemptDraft} onChange={(v) => { setExemptDraft(v); setExemptSaved(false); setExemptError(false); }} today={localYmd()} idPrefix="crm" />
         <div className="mt-2 flex items-center gap-2">
@@ -396,7 +396,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
         </div>
       </section>
 
-      <section className="mb-3 rounded border border-ink/10 bg-bone p-3">
+      <section className="mb-3 rounded border border-ink/10 bg-white p-3">
         <label htmlFor="crm-notes" className="mb-1 block text-xs uppercase tracking-wide text-ink/50">
           {t("notes")}
         </label>
@@ -406,7 +406,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
           onChange={(e) => { setNotesDraft(e.target.value); setNotesSaved(false); }}
           placeholder={t("notes_placeholder")}
           rows={4}
-          className="w-full rounded border border-ink/20 bg-bone p-2 text-sm"
+          className="w-full rounded border border-ink/20 bg-white p-2 text-sm"
         />
         <div className="mt-2 flex items-center gap-2">
           <button
@@ -423,7 +423,7 @@ export default function CustomerProfile({ locale, initial, suggestions }: Props)
 
       <RecipientList locale={locale} senderPhone={customer.phone} recipients={data.recipients ?? []} dates={data.dates} />
 
-      <section className="mb-3 rounded border border-ink/10 bg-bone p-3">
+      <section className="mb-3 rounded border border-ink/10 bg-white p-3">
         <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("order_history")}</div>
         {orders.length === 0 ? (
           <div className="text-sm text-ink/50">{t("no_orders")}</div>

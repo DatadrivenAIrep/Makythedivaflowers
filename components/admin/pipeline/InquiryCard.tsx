@@ -11,7 +11,7 @@ export default function InquiryCard({ inquiry, locale, onOpen }: Props) {
     <button
       type="button"
       onClick={() => onOpen(inquiry.id)}
-      className="w-full rounded border border-ink/10 bg-bone p-3 text-left text-sm hover:bg-ink/5"
+      className="w-full rounded border border-ink/10 bg-white p-3 text-left text-sm hover:bg-ink/5"
     >
       <div className="flex items-center gap-2">
         {!inquiry.acknowledgedAt && (

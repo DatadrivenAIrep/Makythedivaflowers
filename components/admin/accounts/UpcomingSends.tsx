@@ -17,7 +17,7 @@ type Props = {
 export default function UpcomingSends({ locale, rows, busy, onAction }: Props) {
   const t = useTranslations("admin_accounts");
   return (
-    <section className="mb-5 rounded-xl border border-ink/10 bg-bone p-3">
+    <section className="mb-5 rounded-xl border border-ink/10 bg-white p-3">
       <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("upcoming_title")}</div>
       {rows.length === 0 ? (
         <div className="text-sm text-ink/50">{t("upcoming_empty")}</div>

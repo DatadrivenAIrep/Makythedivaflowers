@@ -74,7 +74,7 @@ export default function CampaignTemplates({
                     key={tpl.id}
                     type="button"
                     onClick={() => onPick(tpl)}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-ink/15 bg-bone px-3 text-sm text-ink/80 transition-colors hover:border-rouge/40 hover:bg-rouge/5 hover:text-ink"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 text-sm text-ink/80 transition-colors hover:border-rouge/40 hover:bg-rouge/5 hover:text-ink"
                   >
                     <IconCmp size={15} weight="duotone" className="text-rouge" aria-hidden />
                     {tpl.label[lang]}

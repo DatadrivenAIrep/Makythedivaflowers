@@ -45,7 +45,7 @@ export default function InquiryDrawer({ detail, locale, onClose, onChanged, even
 
   return (
     <div className="fixed inset-0 z-20 flex" onClick={onClose}>
-      <div className="ml-auto h-full w-full max-w-xl overflow-y-auto bg-bone p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="ml-auto h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <header className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold"><span>{inquiry.contactName}</span> · {t(`type_${inquiry.type}`)}</h2>
           <button type="button" onClick={onClose} aria-label={t("cancel")} className="rounded border border-ink/20 px-2 py-1 text-sm hover:bg-ink/5">
@@ -86,7 +86,7 @@ export default function InquiryDrawer({ detail, locale, onClose, onChanged, even
             value={inquiry.stage === "perdido" ? "perdido" : inquiry.stage}
             disabled={busy}
             onChange={(e) => void patch({ stage: e.target.value })}
-            className="min-h-11 rounded-lg border border-ink/20 bg-bone px-2"
+            className="min-h-11 rounded-lg border border-ink/20 bg-white px-2"
           >
             {ACTIVE_STAGES.map((s: Stage) => (
               <option key={s} value={s}>{t(`stage_${s}`)}</option>
@@ -100,10 +100,10 @@ export default function InquiryDrawer({ detail, locale, onClose, onChanged, even
         <section className="mb-3">
           <label htmlFor="notes" className="mb-1 block text-xs uppercase tracking-wide text-ink/50">{t("notes")}</label>
           <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
-            placeholder={t("notes_placeholder")} className="w-full rounded border border-ink/20 bg-bone p-2 text-sm" />
+            placeholder={t("notes_placeholder")} className="w-full rounded border border-ink/20 bg-white p-2 text-sm" />
           <div className="mt-1 flex items-center gap-2">
             <input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)}
-              aria-label={t("follow_up")} className="min-h-11 rounded border border-ink/20 bg-bone px-2 text-sm" />
+              aria-label={t("follow_up")} className="min-h-11 rounded border border-ink/20 bg-white px-2 text-sm" />
             <button type="button" disabled={busy}
               onClick={() => void patch({ notes, followUpDate: followUp })}
               className="min-h-11 rounded-lg bg-rouge px-4 text-sm text-bone disabled:opacity-50">{t("save")}</button>

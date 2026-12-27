@@ -130,7 +130,7 @@ export default function DeliverSheet({ order, onDelivered, onClose, prepare = pr
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center" role="dialog" aria-modal="true" aria-label={t("title")}>
-      <div className="w-full max-w-md rounded-t-2xl bg-bone p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl">
+      <div className="w-full max-w-md rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl">
         <div className="mb-3 flex items-start gap-2">
           <div className="flex-1">
             <h2 className="text-base font-semibold">

@@ -205,7 +205,7 @@ export default function TwilioSettings() {
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
               placeholder={t("twilio_phone_placeholder")}
-              className="flex-1 p-3.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
+              className="flex-1 p-3.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
             />
             <button
               type="button"
@@ -264,7 +264,7 @@ export default function TwilioSettings() {
               value={testTemplate}
               onChange={(e) => setTestTemplate(e.target.value)}
               aria-label={t("twilio_test_msg_label")}
-              className="min-h-11 rounded-xl border border-ink/20 bg-bone px-3 text-sm"
+              className="min-h-11 rounded-xl border border-ink/20 bg-white px-3 text-sm"
             >
               <option value="config">{t("twilio_test_msg_config")}</option>
               <option value="order_received">{t("twilio_test_msg_order_received")}</option>
@@ -279,7 +279,7 @@ export default function TwilioSettings() {
               value={testLocale}
               onChange={(e) => setTestLocale(e.target.value)}
               aria-label="Language"
-              className="min-h-11 rounded-xl border border-ink/20 bg-bone px-3 text-sm"
+              className="min-h-11 rounded-xl border border-ink/20 bg-white px-3 text-sm"
             >
               <option value="es">ES</option>
               <option value="en">EN</option>
@@ -291,7 +291,7 @@ export default function TwilioSettings() {
               onChange={(e) => setTestTo(e.target.value)}
               placeholder={t("twilio_test_to_placeholder")}
               aria-label={t("twilio_test_to_placeholder")}
-              className="min-h-11 w-48 rounded-xl border border-ink/20 bg-bone px-3 text-sm"
+              className="min-h-11 w-48 rounded-xl border border-ink/20 bg-white px-3 text-sm"
             />
             <button
               type="button"

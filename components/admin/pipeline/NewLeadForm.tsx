@@ -38,7 +38,7 @@ export default function NewLeadForm({ onClose, onCreated }: Props) {
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-ink/30 p-4" onClick={onClose}>
       <form onSubmit={(e) => void submit(e)} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-lg bg-bone p-4 shadow-xl">
+        className="w-full max-w-md rounded-lg bg-white p-4 shadow-xl">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold">{t("new_lead")}</h2>
           <button type="button" onClick={onClose} aria-label={t("cancel")} className="rounded border border-ink/20 px-2 py-1"><X size={16} weight="bold" /></button>
@@ -46,18 +46,18 @@ export default function NewLeadForm({ onClose, onCreated }: Props) {
         {error && <div className="mb-2 rounded bg-rose-50 p-2 text-sm text-rose-800">{t("error_load")}</div>}
         <div className="flex flex-col gap-2 text-sm">
           <select value={type} onChange={(e) => setType(e.target.value as InquiryType)} aria-label={t("form_type")}
-            className="min-h-11 rounded border border-ink/20 bg-bone px-2">
+            className="min-h-11 rounded border border-ink/20 bg-white px-2">
             <option value="wedding">{t("type_wedding")}</option>
             <option value="event">{t("type_event")}</option>
           </select>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("form_name")} required
-            className="min-h-11 rounded border border-ink/20 bg-bone px-2" />
+            className="min-h-11 rounded border border-ink/20 bg-white px-2" />
           <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder={t("form_email")} required
-            className="min-h-11 rounded border border-ink/20 bg-bone px-2" />
+            className="min-h-11 rounded border border-ink/20 bg-white px-2" />
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("form_phone")} required
-            className="min-h-11 rounded border border-ink/20 bg-bone px-2" />
+            className="min-h-11 rounded border border-ink/20 bg-white px-2" />
           <select value={budgetBand} onChange={(e) => setBudgetBand(e.target.value)} aria-label={t("form_budget")}
-            className="min-h-11 rounded border border-ink/20 bg-bone px-2">
+            className="min-h-11 rounded border border-ink/20 bg-white px-2">
             <option value="open">{t("band_open")}</option>
             <option value="5-10k">{t("band_5-10k")}</option>
             <option value="10-25k">{t("band_10-25k")}</option>

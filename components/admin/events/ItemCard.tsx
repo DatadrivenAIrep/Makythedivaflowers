@@ -49,7 +49,7 @@ export default function ItemCard({ item, isNew }: { item: EventItem; isNew: bool
   const cover = own.find((f) => f.kind === "photo");
 
   return (
-    <article aria-label={item.name} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-3xl bg-bone p-4 sm:grid-cols-[9.25rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:gap-x-6 sm:p-5">
+    <article aria-label={item.name} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-3xl border border-admin-line bg-white p-4 sm:grid-cols-[9.25rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:gap-x-6 sm:p-5">
       <div className="flex flex-col gap-2 sm:row-span-2">
         {cover && <FileGallery arch files={[cover]} />}
         {/* One uploader for both looks: a second one would cancel what the first is still sending. */}

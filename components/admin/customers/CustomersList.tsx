@@ -107,7 +107,7 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
 
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {stats.map((st) => (
-          <div key={st.key} className="rounded border border-ink/10 bg-bone p-3">
+          <div key={st.key} className="rounded border border-ink/10 bg-white p-3">
             <div className="text-xs uppercase tracking-wide text-ink/50">{t(st.key)}</div>
             <div className="text-xl font-semibold">{st.value}</div>
           </div>
@@ -120,7 +120,7 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={t("search_placeholder")}
-          className="min-h-11 w-full max-w-xs rounded-lg border border-ink/20 bg-bone px-3 text-sm"
+          className="min-h-11 w-full max-w-xs rounded-lg border border-ink/20 bg-white px-3 text-sm"
         />
         <div className="flex gap-1">
           {SEGMENTS.map((sg) => (
@@ -140,7 +140,7 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
           <select
             value={tag}
             onChange={(e) => setTag(e.target.value)}
-            className="min-h-11 rounded-lg border border-ink/20 bg-bone px-2 text-sm"
+            className="min-h-11 rounded-lg border border-ink/20 bg-white px-2 text-sm"
           >
             <option value="">{t("tag_filter_all")}</option>
             {allTags.map((tg) => (
@@ -152,7 +152,7 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
           value={sort}
           onChange={(e) => setSort(e.target.value as CustomerSort)}
           aria-label={t("sort_label")}
-          className="ml-auto min-h-11 rounded-lg border border-ink/20 bg-bone px-2 text-sm"
+          className="ml-auto min-h-11 rounded-lg border border-ink/20 bg-white px-2 text-sm"
         >
           {SORTS.map((so) => (
             <option key={so.id} value={so.id}>{t(so.key)}</option>
@@ -163,11 +163,11 @@ export default function CustomersList({ locale, initial, allTags, backfill }: Pr
       {error && <div className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{t("error_load")}</div>}
 
       {data.customers.length === 0 ? (
-        <div className="rounded border border-ink/10 bg-bone p-6 text-center text-sm text-ink/50">
+        <div className="rounded border border-ink/10 bg-white p-6 text-center text-sm text-ink/50">
           {t("empty")}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded border border-ink/10 bg-bone">
+        <div className="overflow-x-auto rounded border border-ink/10 bg-white">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-ink/10 text-left text-xs uppercase tracking-wide text-ink/50">

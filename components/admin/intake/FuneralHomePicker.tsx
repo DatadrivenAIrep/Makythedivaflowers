@@ -74,7 +74,7 @@ export default function FuneralHomePicker({ address, onPick }: Props) {
   const isSaved = data.homes.some((h) => sameAddress(h.address, address));
   const chip = (selected: boolean) =>
     `flex items-center gap-2 text-left px-3 py-2 rounded-xl border transition ${
-      selected ? "border-ink bg-white shadow-sm" : "border-mute-200 bg-bone hover:border-ink/40"
+      selected ? "border-ink bg-white shadow-sm" : "border-mute-200 bg-white hover:border-ink/40"
     }`;
 
   return (
@@ -134,7 +134,7 @@ export default function FuneralHomePicker({ address, onPick }: Props) {
             onChange={(e) => setName(e.target.value)}
             placeholder={t("funeral_home_name_placeholder")}
             aria-label={t("funeral_home_name_placeholder")}
-            className="min-w-0 flex-1 p-2.5 rounded-lg bg-bone border border-mute-200 text-sm outline-none focus:border-ink focus:bg-white"
+            className="min-w-0 flex-1 p-2.5 rounded-lg bg-admin-soft border border-mute-200 text-sm outline-none focus:border-ink focus:bg-white"
           />
           <button
             type="button"

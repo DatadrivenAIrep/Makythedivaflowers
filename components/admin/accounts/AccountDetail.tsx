@@ -24,7 +24,7 @@ function money(c: number) { return `$${(Math.abs(c) / 100).toFixed(2)}`; }
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="mb-4 rounded-xl border border-ink/10 bg-bone p-4">
+    <section className="mb-4 rounded-xl border border-ink/10 bg-white p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-xs uppercase tracking-wide text-ink/50">{title}</h2>
         {action}

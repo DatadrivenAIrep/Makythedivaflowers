@@ -69,7 +69,7 @@ export default function CardDatesPanel({ initialPreview, initialReviews, locale 
   }
 
   return (
-    <section className="mx-auto mb-4 max-w-4xl rounded border border-ink/10 bg-bone p-3">
+    <section className="mx-auto mb-4 max-w-4xl rounded border border-ink/10 bg-white p-3">
       <h2 className="mb-2 text-sm font-semibold">{t("title")}</h2>
       {preview.pendingOrders > 0 ? (
         <p className="mb-2 text-sm">
@@ -119,7 +119,7 @@ export default function CardDatesPanel({ initialPreview, initialReviews, locale 
                       maxLength={40}
                       onChange={(e) => setNames((n) => ({ ...n, [r.orderId]: e.target.value }))}
                       placeholder={t("name_placeholder")}
-                      className="mb-1 min-h-11 w-full rounded-lg border border-ink/20 bg-bone px-3 text-sm"
+                      className="mb-1 min-h-11 w-full rounded-lg border border-ink/20 bg-white px-3 text-sm"
                     />
                   )}
                   <div className="flex flex-wrap gap-1">

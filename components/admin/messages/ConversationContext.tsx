@@ -112,7 +112,7 @@ export default function ConversationContext({ locale, phone }: { locale: string;
   return (
     <aside
       aria-label={t("ctx_label")}
-      className="max-h-[45%] shrink-0 overflow-y-auto border-b border-ink/10 bg-bone xl:max-h-none xl:w-72 xl:border-b-0 xl:border-l"
+      className="max-h-[45%] shrink-0 overflow-y-auto border-b border-ink/10 bg-white xl:max-h-none xl:w-72 xl:border-b-0 xl:border-l"
     >
       <div className="flex flex-wrap items-center gap-2 px-4 py-3 xl:flex-col xl:items-stretch">
         <div className="min-w-0 flex-1">

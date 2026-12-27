@@ -55,7 +55,7 @@ export default function DraftsDrawer({ locale, onResume, onClose, onDeleted }: P
   return (
     <div className="fixed inset-0 z-30 flex bg-ink/20" onClick={onClose}>
       <div
-        className="ml-auto h-full w-full max-w-md overflow-y-auto bg-bone p-5 shadow-xl"
+        className="ml-auto h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="mb-4 flex items-center justify-between gap-2">

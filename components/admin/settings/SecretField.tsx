@@ -114,7 +114,7 @@ export default function SecretField({
             onChange={(e) => setInput(e.target.value)}
             placeholder={placeholder}
             autoComplete="off"
-            className="w-full p-3.5 pr-10 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
+            className="w-full p-3.5 pr-10 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white font-mono text-sm"
           />
           <button
             type="button"

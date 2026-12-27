@@ -102,7 +102,7 @@ export default function LedgerBulkBar({
     URL.revokeObjectURL(url);
   }
 
-  const select = "rounded-lg border border-ink/20 bg-bone px-2 py-1.5 text-sm disabled:opacity-50";
+  const select = "rounded-lg border border-ink/20 bg-white px-2 py-1.5 text-sm disabled:opacity-50";
 
   return (
     <div

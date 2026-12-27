@@ -179,7 +179,7 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
     editing?.productId === pid && editing?.variantId === vid;
 
   return (
-    <main className="max-w-[860px] mx-auto p-6">
+    <div className="max-w-[860px] mx-auto p-6">
       {/* Hidden file input shared across all products */}
       <input
         ref={fileInputRef}
@@ -214,7 +214,7 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("search_placeholder")}
-          className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-bone border border-mute-200 outline-none focus:border-ink focus:bg-white text-sm"
+          className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-admin-soft border border-mute-200 outline-none focus:border-ink focus:bg-white text-sm"
         />
       </div>
 
@@ -394,6 +394,6 @@ export default function ProductPricesPage({ products, initialOverrides, initialI
           );
         })}
       </div>
-    </main>
+    </div>
   );
 }

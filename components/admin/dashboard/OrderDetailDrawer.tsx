@@ -209,7 +209,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
   if (!data) {
     return (
       <div className="fixed inset-0 z-20 flex" onClick={onClose}>
-        <div className="ml-auto h-full w-full max-w-xl animate-pulse bg-bone p-4 shadow-xl text-sm text-ink/40">
+        <div className="ml-auto h-full w-full max-w-xl animate-pulse bg-white p-4 shadow-xl text-sm text-ink/40">
           {t("loading")}
         </div>
       </div>
@@ -233,7 +233,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
 
   return (
     <div className="fixed inset-0 z-20 flex" onClick={onClose}>
-      <div className="ml-auto h-full w-full max-w-xl overflow-y-auto bg-bone p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="ml-auto h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <header className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">{f.recipient.name} · #{order.id.slice(-6)}</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -286,7 +286,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
         )}
 
         {!editing && !onAccount && !hasDeposit && settleOpen && (order.amountPaidCents ?? 0) > 0 && (data.balanceCents ?? 0) !== 0 && (
-          <div className="mb-3 rounded bg-bone px-3 py-2 text-sm">
+          <div className="mb-3 rounded bg-white px-3 py-2 text-sm">
             <div className="mb-1 text-xs uppercase tracking-wide text-ink/50">{t("settle_method")}</div>
             <div className="flex flex-wrap gap-2" role="group" aria-label={t("settle_method")}>
               {SETTLE_METHODS.map((m) => (
@@ -308,7 +308,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
         )}
 
         {!editing && (<>
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="font-semibold">
             {customer ? (
               <Link
@@ -328,7 +328,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           </div>
         </section>
 
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="mb-1 text-xs uppercase tracking-wide text-ink/50">{t("delivery_section")}</div>
           <div>{f.method === "delivery" ? t("method_delivery") : f.method === "pickup" ? t("method_pickup") : t("method_in_store")}
             {f.method !== "in-store" && <> · {f.window.date} · {formatClock(f.window.time, locale === "en" ? "en" : "es") ?? t("slot." + f.window.slot)}</>}
@@ -362,7 +362,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           paid={hasDigitalCard(data.order.lines)}
         />
 
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("items", { count: order.lines.length })}</div>
           {order.lines.length === 0 && <div className="text-ink/50">{t("no_items")}</div>}
           <ul className="space-y-2">
@@ -395,7 +395,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           </ul>
         </section>
 
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="mb-1 text-xs uppercase tracking-wide text-ink/50">{t("totals")}</div>
           <div className="grid grid-cols-2 gap-y-0.5">
             <span>{t("subtotal")}</span><span className="text-right">{money(order.totals.subtotalCents)}</span>
@@ -427,7 +427,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           </div>
         </section>
 
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("status")}</div>
           {order.status === "canceled" ? (
             <div className="flex items-center gap-1.5 rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">
@@ -453,7 +453,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
         </section>
 
         {data.deliveryPhoto && (
-          <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+          <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
             <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">
               {td("photo_section")} · {formatDateTime(data.deliveryPhoto.createdAt, locale)}
             </div>
@@ -464,7 +464,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           </section>
         )}
 
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("messages", { count: messages.length })}</div>
           {messages.length === 0 && <div className="text-ink/50">{t("none_yet")}</div>}
           <ul className="space-y-1">
@@ -478,7 +478,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           </ul>
         </section>
 
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("internal_notes")}</div>
           {order.internalNotes && (
             <pre className="mb-2 whitespace-pre-wrap text-xs text-ink/70">{order.internalNotes}</pre>
@@ -501,12 +501,12 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           </div>
         </section>
 
-        <section className="mb-3 rounded border border-ink/10 bg-bone p-3 text-sm">
+        <section className="mb-3 rounded border border-ink/10 bg-white p-3 text-sm">
           <div className="mb-2 text-xs uppercase tracking-wide text-ink/50">{t("history")}</div>
           <OrderHistoryList history={data.history ?? []} />
         </section>
 
-        <footer className="sticky bottom-0 -mx-4 -mb-4 border-t border-ink/10 bg-bone p-3">
+        <footer className="sticky bottom-0 -mx-4 -mb-4 border-t border-ink/10 bg-white p-3">
           <div className="flex flex-wrap gap-2">
             {order.paymentStatus === "pending" && order.status !== "canceled" && !depositOpen && !onAccount && (
               <AdminButton variant="secondary" icon={HandCoins} disabled={busy}
@@ -573,13 +573,13 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
                     aria-label={t("deposit_amount")}
                     onChange={(e) => setDepositText(e.target.value.replace(/[^0-9.]/g, ""))}
                     onKeyDown={(e) => { if (e.key === "Enter") void saveDeposit(); }}
-                    className="w-full rounded border border-amber-200 bg-bone py-1 pl-5 pr-2 text-sm tabular-nums"
+                    className="w-full rounded border border-amber-200 bg-white py-1 pl-5 pr-2 text-sm tabular-nums"
                   />
                 </div>
                 {DEPOSIT_METHODS.map((m) => (
                   <button key={m} type="button" aria-pressed={depositMethod === m}
                     onClick={() => setDepositMethod(m)}
-                    className={`rounded-full border px-2.5 py-1 ${depositMethod === m ? "border-ink bg-ink text-bone" : "border-amber-300 bg-bone text-ink/70 hover:border-ink"}`}>
+                    className={`rounded-full border px-2.5 py-1 ${depositMethod === m ? "border-ink bg-ink text-bone" : "border-amber-300 bg-white text-ink/70 hover:border-ink"}`}>
                     {t(DEPOSIT_METHOD_LABEL[m])}
                   </button>
                 ))}
@@ -610,7 +610,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder={t("cancel_reason_placeholder")}
-                className="mb-2 w-full rounded border border-red-200 bg-bone px-2 py-1"
+                className="mb-2 w-full rounded border border-red-200 bg-white px-2 py-1"
               />
               {order.paymentStatus === "paid" && (
                 <label className="mb-2 flex items-center gap-2 text-red-700">
