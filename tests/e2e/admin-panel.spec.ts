@@ -464,7 +464,7 @@ for (const locale of ["es", "en"]) {
         expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
       };
       // The site's cookie notice sits over the bar until it is closed, once per device.
-      await page.getByRole("region", { name: "Cookie notice" }).getByRole("button").click();
+      await page.getByRole("region", { name: /^(Cookie notice|Aviso de cookies)$/ }).getByRole("button").click();
       await check();
       await fillLongOrder(page, en);
       await expect(page.getByRole("button", { name: /^(Guardar e imprimir ticket|Save and print ticket) · \$[\d,.]+ \+ / })).toBeEnabled();
@@ -547,7 +547,7 @@ for (const withError of [false, true]) {
     await page.goto("/es/admin/intake");
     await page.waitForLoadState("networkidle");
     if (withError) {
-      await page.getByRole("region", { name: "Cookie notice" }).getByRole("button").click();
+      await page.getByRole("region", { name: /^(Cookie notice|Aviso de cookies)$/ }).getByRole("button").click();
       await fillLongOrder(page, false);
       await context.setOffline(true);
       await page.getByRole("button", { name: /^Guardar e imprimir/ }).click();

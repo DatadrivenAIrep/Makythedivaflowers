@@ -5,6 +5,13 @@ import Link from "next/link";
 import { setConsent, COOKIE_NAME } from "@/lib/consent";
 import { isShopTvPath } from "@/lib/bare-paths";
 
+// Written here: this sits in the root layout, outside the next-intl provider.
+// Short on purpose: on one line of a phone it covers as little as it can.
+const TEXT = {
+  en: { label: "Cookie notice", body: "We use cookies for analytics.", privacy: "Privacy Policy", accept: "Got it" },
+  es: { label: "Aviso de cookies", body: "Usamos cookies de analítica.", privacy: "Privacidad", accept: "OK" },
+};
+
 export function ConsentNotice() {
   const { locale } = useParams<{ locale: string }>();
   const pathname = usePathname();
@@ -23,16 +30,20 @@ export function ConsentNotice() {
     setVisible(false);
   }
 
+  const t = locale === "es" ? TEXT.es : TEXT.en;
+
+  // It never stands between a buyer and a button: under the bag, the menu and
+  // the dialogs (z-50), and above a page's own bar at the bottom of a phone.
   return (
     <div
       role="region"
-      aria-label="Cookie notice"
-      className="fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-md z-[60] bg-bone text-ink rounded-lg shadow-lg border border-ink/10 p-4 flex items-start gap-3"
+      aria-label={t.label}
+      className="fixed bottom-4 max-lg:[html:has([data-bottom-bar])_&]:bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-4 right-4 sm:left-6 sm:right-auto sm:max-w-md z-[45] bg-bone text-ink rounded-lg shadow-lg border border-ink/10 p-4 flex items-start gap-3"
     >
       <p className="text-[13px] leading-snug flex-1">
-        We use cookies for analytics.{" "}
+        {t.body}{" "}
         <Link href={`/${locale ?? "en"}/legal/privacy`} className="underline">
-          Privacy Policy
+          {t.privacy}
         </Link>
         .
       </p>
@@ -41,7 +52,7 @@ export function ConsentNotice() {
         onClick={dismiss}
         className="text-[12px] font-mono uppercase tracking-[0.18em] underline shrink-0"
       >
-        Got it
+        {t.accept}
       </button>
     </div>
   );

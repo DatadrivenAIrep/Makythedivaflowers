@@ -145,6 +145,7 @@ function PdpConfiguratorImpl({ product, locale, cutoff, motionMode }: Props) {
           sticky column instead. */}
       {!inlineInView && !footerInView && (
         <div
+          data-bottom-bar
           className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3
                      [background:var(--material-bg-strong)]
                      [backdrop-filter:blur(var(--material-blur))_saturate(var(--material-saturate))]
