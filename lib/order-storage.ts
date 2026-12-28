@@ -1,10 +1,10 @@
 import "server-only";
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { orderToRow, rowToOrder, type OrderRow } from "@/lib/order-row";
 import { withTransaction } from "@/lib/db-tx";
+import { updateJsonList } from "@/lib/json-file";
 import { recordPaymentRow, type PaymentRowInput } from "@/lib/payments-storage";
 import type { Order, FulfillmentStatus } from "@/types/order";
 
@@ -14,18 +14,23 @@ function storageFile(): string {
   return path.join(process.cwd(), "pending-orders.json");
 }
 
-async function readAll(): Promise<Order[]> {
+// pending-orders.json is a copy of what SQLite already accepted; the app never
+// reads orders from it. So a problem with the file is logged and swallowed: an
+// error here would make staff repeat a saved order, or make Stripe retry a
+// payment whose ticket and email would then be skipped as "already paid".
+async function updateMirror(orderId: string, change: (all: Order[]) => boolean | void): Promise<void> {
   try {
-    const raw = await fs.readFile(storageFile(), "utf8");
-    return JSON.parse(raw) as Order[];
+    await updateJsonList<Order>(storageFile(), change);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw e;
+    console.error(JSON.stringify({ event: "order_mirror_failed", orderId, error: String(e) }));
   }
 }
 
-async function writeAll(all: Order[]): Promise<void> {
-  await fs.writeFile(storageFile(), JSON.stringify(all, null, 2), "utf8");
+function replaceInMirror(all: Order[], order: Order): boolean {
+  const idx = all.findIndex((o) => o.id === order.id);
+  if (idx < 0) return false;
+  all[idx] = order;
+  return true;
 }
 
 function ensureSchema(): void {
@@ -139,9 +144,7 @@ export async function saveOrder(order: Order, opts?: { payments?: PaymentRowInpu
     upsertSqlite(order);
     for (const p of opts?.payments ?? []) recordPaymentRow(p);
   });
-  const all = await readAll();
-  all.push(order);
-  await writeAll(all);
+  await updateMirror(order.id, (all) => { all.push(order); });
 }
 
 // Full update of an existing order: upsert the SQLite row and REPLACE the JSON
@@ -149,11 +152,9 @@ export async function saveOrder(order: Order, opts?: { payments?: PaymentRowInpu
 export async function updateOrder(order: Order): Promise<void> {
   ensureSchema();
   upsertSqlite(order);
-  const all = await readAll();
-  const idx = all.findIndex((o) => o.id === order.id);
-  if (idx >= 0) all[idx] = order;
-  else all.push(order);
-  await writeAll(all);
+  await updateMirror(order.id, (all) => {
+    if (!replaceInMirror(all, order)) all.push(order);
+  });
 }
 
 export async function getOrder(id: string): Promise<Order | null> {
@@ -183,12 +184,7 @@ export async function updateOrderPaymentIntent(
   const next: Order = { ...order, stripePaymentIntentId: paymentIntentId, updatedAt: now };
   upsertSqlite(next);
   // legacy mirror — JSON write continues for the dual-write safety window
-  const all = await readAll();
-  const idx = all.findIndex((o) => o.id === orderId);
-  if (idx >= 0) {
-    all[idx] = next;
-    await writeAll(all);
-  }
+  await updateMirror(orderId, (all) => replaceInMirror(all, next));
 }
 
 // What a Stripe confirmation actually collected: the gift-card part (if any)
@@ -243,12 +239,7 @@ export async function updateOrderStatusByPaymentIntent(
   } else {
     upsertSqlite(next);
   }
-  const all = await readAll();
-  const idx = all.findIndex((o) => o.id === cur.id);
-  if (idx >= 0) {
-    all[idx] = next;
-    await writeAll(all);
-  }
+  await updateMirror(cur.id, (all) => replaceInMirror(all, next));
 }
 
 export async function updateOrderCheckoutSessionId(

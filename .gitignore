@@ -48,6 +48,9 @@ pending-inquiries.json
 
 # Print queue + orders are runtime state, never committed
 print-queue.json
+# Damaged copies kept aside and temp files of the three above (customer data)
+*.json.damaged-*
+*.json.tmp-*
 orders.db
 .DS_Store
 

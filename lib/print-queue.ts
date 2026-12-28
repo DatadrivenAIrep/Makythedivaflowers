@@ -1,10 +1,10 @@
 // lib/print-queue.ts
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { PrintJob, PrintJobStatus } from "@/types/print-job";
 import type { Order } from "@/types/order";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
+import { readJsonList, updateJsonList } from "@/lib/json-file";
 
 function storageFile(): string {
   const override = process.env.PRINT_QUEUE_FILE;
@@ -41,18 +41,10 @@ function mirrorJob(job: PrintJob): void {
   }
 }
 
+// Unlike orders, here the file IS the queue and print_jobs is the copy, so a
+// failed write must reach the caller. Changes go through updateJsonList.
 export async function __readAll(): Promise<PrintJob[]> {
-  try {
-    const raw = await fs.readFile(storageFile(), "utf8");
-    return JSON.parse(raw) as PrintJob[];
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw e;
-  }
-}
-
-export async function __writeAll(all: PrintJob[]): Promise<void> {
-  await fs.writeFile(storageFile(), JSON.stringify(all, null, 2), "utf8");
+  return readJsonList<PrintJob>(storageFile());
 }
 
 function newId(): string {
@@ -72,24 +64,23 @@ export async function enqueuePrintJob(order: Order): Promise<PrintJob> {
     createdAt: now,
     updatedAt: now,
   };
-  const all = await __readAll();
-  all.push(job);
-  await __writeAll(all);
+  await updateJsonList<PrintJob>(storageFile(), (all) => { all.push(job); });
   mirrorJob(job);
   console.log(JSON.stringify({ event: "print_job_enqueued", orderId: order.id, jobId: job.id }));
   return job;
 }
 
 export async function claimPendingJobs(limit: number): Promise<PrintJob[]> {
-  const all = await __readAll();
-  const pending = all.filter((j) => j.status === "pending").slice(0, limit);
-  if (pending.length === 0) return [];
-  const now = new Date().toISOString();
-  for (const j of pending) {
-    j.status = "printing";
-    j.updatedAt = now;
-  }
-  await __writeAll(all);
+  let pending: PrintJob[] = [];
+  await updateJsonList<PrintJob>(storageFile(), (all) => {
+    pending = all.filter((j) => j.status === "pending").slice(0, limit);
+    const now = new Date().toISOString();
+    for (const j of pending) {
+      j.status = "printing";
+      j.updatedAt = now;
+    }
+    return pending.length > 0;
+  });
   for (const j of pending) {
     mirrorJob(j);
   }
@@ -104,20 +95,24 @@ export async function ackJob(
   status: "printed" | "failed",
   error?: string,
 ): Promise<void> {
-  const all = await __readAll();
-  const job = all.find((j) => j.id === id);
+  const acked: PrintJob[] = [];
+  await updateJsonList<PrintJob>(storageFile(), (all) => {
+    const found = all.find((j) => j.id === id);
+    if (!found) return false;
+    const now = new Date().toISOString();
+    found.status = status;
+    found.updatedAt = now;
+    if (status === "printed") {
+      found.printedAt = now;
+      found.error = undefined;
+    } else {
+      found.attempts += 1;
+      found.error = error;
+    }
+    acked.push(found);
+  });
+  const [job] = acked;
   if (!job) return;
-  const now = new Date().toISOString();
-  job.status = status;
-  job.updatedAt = now;
-  if (status === "printed") {
-    job.printedAt = now;
-    job.error = undefined;
-  } else {
-    job.attempts += 1;
-    job.error = error;
-  }
-  await __writeAll(all);
   mirrorJob(job);
   console.log(JSON.stringify({
     event: status === "printed" ? "print_job_acked" : "print_job_failed",
@@ -129,21 +124,21 @@ export async function ackJob(
 }
 
 export async function recoverStuckJobs(timeoutMs: number): Promise<number> {
-  const all = await __readAll();
-  const cutoff = Date.now() - timeoutMs;
-  let count = 0;
-  const now = new Date().toISOString();
   const unstuckJobs: PrintJob[] = [];
-  for (const j of all) {
-    if (j.status === "printing" && Date.parse(j.updatedAt) < cutoff) {
-      j.status = "pending";
-      j.updatedAt = now;
-      unstuckJobs.push(j);
-      count += 1;
+  await updateJsonList<PrintJob>(storageFile(), (all) => {
+    const cutoff = Date.now() - timeoutMs;
+    const now = new Date().toISOString();
+    for (const j of all) {
+      if (j.status === "printing" && Date.parse(j.updatedAt) < cutoff) {
+        j.status = "pending";
+        j.updatedAt = now;
+        unstuckJobs.push(j);
+      }
     }
-  }
+    return unstuckJobs.length > 0;
+  });
+  const count = unstuckJobs.length;
   if (count > 0) {
-    await __writeAll(all);
     for (const j of unstuckJobs) {
       mirrorJob(j);
     }

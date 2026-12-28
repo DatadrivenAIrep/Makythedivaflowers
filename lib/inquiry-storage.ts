@@ -1,6 +1,6 @@
 // lib/inquiry-storage.ts
-import { promises as fs } from "node:fs";
 import path from "node:path";
+import { updateJsonList } from "@/lib/json-file";
 
 const FILE = path.join(process.cwd(), "pending-inquiries.json");
 
@@ -13,18 +13,8 @@ export type InquiryRecord = {
   locale: "en" | "es";
 };
 
-async function readAll(): Promise<InquiryRecord[]> {
-  try {
-    const raw = await fs.readFile(FILE, "utf8");
-    return JSON.parse(raw) as InquiryRecord[];
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw e;
-  }
-}
-
+// Newsletter sign-ups and subscription requests are stored ONLY here, so a
+// failed write must reach the caller.
 export async function saveInquiry(record: InquiryRecord): Promise<void> {
-  const all = await readAll();
-  all.push(record);
-  await fs.writeFile(FILE, JSON.stringify(all, null, 2), "utf8");
+  await updateJsonList<InquiryRecord>(FILE, (all) => { all.push(record); });
 }
