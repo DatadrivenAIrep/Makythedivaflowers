@@ -17,6 +17,7 @@ import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import AdjustmentModal from "./AdjustmentModal";
 import ConfirmDialog, { type Ask } from "./ConfirmDialog";
 import CorrectionsNotice from "./CorrectionsNotice";
+import HomeCard, { type HomePatch } from "./HomeCard";
 import LinkCard from "./LinkCard";
 import MonthCard, { useReason } from "./MonthCard";
 import PartnerStatusTag from "./PartnerStatusTag";
@@ -29,7 +30,7 @@ import { monthName, signedMoney, totalMoney, type Locale } from "./shared";
 
 type Props = { locale: Locale; initial: PartnerDetail };
 /** Which block was pressed: what came of it shows there. */
-type Place = "corrections" | `month:${string}` | "statements" | "agreement";
+type Place = "corrections" | `month:${string}` | "statements" | "home" | "agreement";
 /** `refused`: the server said no, so nothing was written. */
 type Result = "done" | "refused" | "unknown";
 
@@ -51,6 +52,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const sentence = useTermsSentence();
   const [savedTerms, setSavedTerms] = useState(0);
+  const [savedHome, setSavedHome] = useState(0);
   // State arrives a beat late: a second press in the same instant would write twice.
   const inFlight = useRef(false);
   // Only the newest reading counts.
@@ -232,6 +234,9 @@ export default function PartnerDetailView({ locale, initial }: Props) {
     );
   }
 
+  const saveHome = (patch: HomePatch) =>
+    act("home", "PATCH", api, patch, () => { setSavedHome((n) => n + 1); return t("home_saved"); });
+
   async function addAdjustment(body: { id: string; amountCents: number; reason: string }) {
     if (!adjusting || inFlight.current) return;
     const { result, error } = await act(`month:${adjusting.card}`, "POST", `${api}/adjustments`, body, t("adjustment_done", { amount: signedMoney(body.amountCents) }));
@@ -292,6 +297,8 @@ export default function PartnerDetailView({ locale, initial }: Props) {
 
         <StatementsCard locale={locale} statements={data.statements} paidThisYearCents={data.paidThisYearCents} busy={locked}
           outcome={outcome("statements")} onPay={setPaying} onUnpay={(s) => askStatement(s, "unpay")} onVoid={(s) => askStatement(s, "void")} />
+
+        <HomeCard partner={partner} busy={locked} outcome={outcome("home")} saved={savedHome} onSave={(patch) => void saveHome(patch)} />
 
         <TermsCard locale={locale} data={data} busy={locked} outcome={outcome("agreement")} saved={savedTerms}
           onStatus={askStatus} onSaveTerms={askTerms} />

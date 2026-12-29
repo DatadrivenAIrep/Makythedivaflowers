@@ -15,6 +15,17 @@ export const signedMoney = (cents: number) => `${cents < 0 ? "−" : "+"}${money
 /** A total that may be below zero. */
 export const totalMoney = (cents: number) => (cents < 0 ? `−${money(-cents)}` : money(cents));
 
+/** The labels of what a home still needs: the same limits as the server's. */
+export function missingHomeFields(home: { name: string; street1: string; city: string; state: string; zip: string }): string[] {
+  return [
+    home.name.trim().length < 2 && "form_name",
+    home.street1.trim().length < 3 && "form_street",
+    home.city.trim().length < 2 && "form_city",
+    home.state.trim().length !== 2 && "form_state",
+    !/^\d{5}(-\d{4})?$/.test(home.zip.trim()) && "form_zip",
+  ].filter((key): key is string => !!key);
+}
+
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : NaN);
 
 /** null when what is typed is not a set of terms the server would take. */

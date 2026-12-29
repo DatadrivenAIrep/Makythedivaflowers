@@ -95,7 +95,9 @@ function freeSlug(name: string, id: string): string {
   return slug;
 }
 
-type PartnerFields = { slug?: string; w9Received?: boolean; notes?: string | null; phone?: string };
+type PartnerFields = {
+  slug?: string; w9Received?: boolean; notes?: string | null; name?: string; phone?: string; address?: Address;
+};
 type NextStatus = "active" | "paused" | "ended";
 
 // The write* functions run inside the caller's transaction, so several changes
@@ -117,6 +119,14 @@ function writeFields(id: string, patch: PartnerFields): void {
     const phone = usPhone10(patch.phone);
     if (!phone && patch.phone.trim()) throw new PartnerError("phone_invalid");
     sets.phone = phone;
+  }
+  // The slug keeps the old name: its link may already be printed.
+  if (patch.name !== undefined) sets.name = patch.name;
+  if (patch.address !== undefined) {
+    if (cur.status === "active" && computeDeliveryCentsForZip(patch.address.zip) === null) {
+      throw new PartnerError("address_not_in_zone");
+    }
+    sets.address_json = JSON.stringify(patch.address);
   }
   const columns = Object.keys(sets);
   if (columns.length > 0) {

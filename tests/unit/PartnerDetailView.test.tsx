@@ -13,6 +13,12 @@ vi.mock("@/components/admin/dashboard/OrderDetailDrawer", () => ({
   ),
 }));
 
+vi.mock("@/components/admin/intake/AddressAutocomplete", () => ({
+  default: ({ label, value, onChange, maxLength }: { label: string; value: string; onChange: (v: string) => void; maxLength?: number }) => (
+    <label>{label}<input maxLength={maxLength} value={value} onChange={(e) => onChange(e.target.value)} /></label>
+  ),
+}));
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TERMS = { basePct: 20, topPct: 30, thresholdCents: null, payDays: 15 };
 const order = (over: Partial<ReferredOrder> = {}): ReferredOrder => ({
@@ -449,6 +455,62 @@ describe("mes en curso", () => {
     press("Quitar ajuste");
     await waitFor(() => expect(writes(mock)).toHaveLength(1));
     expect(writes(mock)[0]).toEqual(["/api/admin/funeral-homes/fh_1/adjustments/a1", expect.objectContaining({ method: "DELETE" })]);
+  });
+});
+
+describe("datos de la funeraria", () => {
+  const base = detail();
+  const withPhone = detail({ partner: { ...base.partner, phone: "5165550300", address: { ...base.partner.address, street2: "Suite 2" } } });
+  const card = () => within(screen.getByRole("region", { name: "Datos de la funeraria" }));
+
+  it("muestra lo guardado, y corregir el teléfono manda solo el teléfono, una vez", async () => {
+    const fixed = detail({ partner: { ...withPhone.partner, phone: "5165550311" } });
+    const mock = stub(() => json(fixed));
+    wrap(withPhone);
+    expect(card().getByText("(516) 555-0300")).toBeInTheDocument();
+    click("Cambiar datos");
+    expect(screen.getByRole("button", { name: "Guardar datos" })).toBeDisabled();
+    type("Teléfono", "516 555 0311");
+    const save = screen.getByRole("button", { name: "Guardar datos" }) as HTMLButtonElement;
+    act(() => { save.click(); save.click(); });
+    expect(await card().findByText("Datos guardados.")).toBeInTheDocument();
+    expect(writes(mock)).toHaveLength(1);
+    expect(writes(mock)[0][0]).toBe("/api/admin/funeral-homes/fh_1");
+    expect(bodyOf(writes(mock)[0])).toEqual({ phone: "516 555 0311" });
+    expect(card().getByText("(516) 555-0311")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Teléfono")).toBeNull();
+  });
+
+  it("nombre y dirección van completos, con la suite que ya tenía", async () => {
+    const mock = stub(() => json(withPhone));
+    wrap(withPhone);
+    click("Cambiar datos");
+    type("Nombre", " Roslyn Chapel ");
+    type("Dirección", "80 Mineola Ave");
+    click("Guardar datos");
+    await waitFor(() => expect(writes(mock)).toHaveLength(1));
+    expect(bodyOf(writes(mock)[0])).toEqual({
+      name: "Roslyn Chapel",
+      address: { street1: "80 Mineola Ave", street2: "Suite 2", city: "Roslyn Heights", state: "NY", zip: "11577", country: "US" },
+    });
+  });
+
+  it("si no se pudo, lo explica ahí mismo y deja lo escrito", async () => {
+    stub((_, init) => init?.method ? json({ error: "address_not_in_zone" }, 409) : json(withPhone));
+    wrap(withPhone);
+    click("Cambiar datos");
+    type("Código postal", "12207");
+    click("Guardar datos");
+    expect(await card().findByRole("alert")).toHaveTextContent("fuera de la zona de entrega");
+    expect(screen.getByLabelText("Código postal")).toHaveValue("12207");
+  });
+
+  it("dice qué falta y no deja guardar", () => {
+    wrap(withPhone);
+    click("Cambiar datos");
+    type("Ciudad", "");
+    expect(screen.getByText("Falta completar: Ciudad.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar datos" })).toBeDisabled();
   });
 });
 

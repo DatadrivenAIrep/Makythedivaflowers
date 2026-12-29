@@ -6,6 +6,19 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay);
 const cents = z.number().int().refine(Number.isSafeInteger);
 const id = z.string().min(1).max(100);
 
+export const homeName = z.string().trim().min(2).max(80);
+export const homePhone = z.string().max(20);
+export const homeAddress = z
+  .object({
+    street1: z.string().trim().min(3).max(120),
+    street2: z.string().trim().max(120).optional(),
+    city: z.string().trim().min(2).max(80),
+    state: z.string().length(2),
+    zip: z.string().regex(/^\d{5}(-\d{4})?$/),
+    country: z.literal("US"),
+  })
+  .transform(({ street2, ...rest }) => ({ ...rest, ...(street2 ? { street2 } : {}) }));
+
 export const termsBody = z
   .object({
     basePct: z.number().int().min(0).max(30),
@@ -22,7 +35,9 @@ export const partnerPatch = z.object({
   slug: z.string().max(100).optional(),
   w9Received: z.boolean().optional(),
   notes: z.string().max(2000).nullable().optional(),
-  phone: z.string().max(20).optional(),
+  name: homeName.optional(),
+  phone: homePhone.optional(),
+  address: homeAddress.optional(),
   terms: termsBody.optional(),
 });
 

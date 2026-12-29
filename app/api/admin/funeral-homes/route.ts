@@ -2,19 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { addFuneralHome, listFuneralHomes, recentFuneralAddresses, removeFuneralHome } from "@/lib/funeral-homes";
 import { PartnerError } from "@/lib/funeral-partners";
+import { homeAddress, homeName, homePhone } from "@/schemas/funeral-partner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const address = z.object({
-  street1: z.string().trim().min(3).max(120),
-  street2: z.string().max(120).optional(),
-  city: z.string().trim().min(2).max(80),
-  state: z.string().length(2),
-  zip: z.string().regex(/^\d{5}(-\d{4})?$/),
-  country: z.literal("US"),
-});
-const createBody = z.object({ name: z.string().trim().min(2).max(80), phone: z.string().max(20).optional(), address });
+const createBody = z.object({ name: homeName, phone: homePhone.optional(), address: homeAddress });
 const deleteBody = z.object({ id: z.string().min(1) });
 
 function snapshot() {
@@ -28,8 +21,7 @@ export async function GET(): Promise<Response> {
 export async function POST(req: Request): Promise<Response> {
   const parsed = createBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_body" }, { status: 400 });
-  const { street2, ...rest } = parsed.data.address;
-  addFuneralHome({ ...parsed.data, address: { ...rest, ...(street2?.trim() ? { street2: street2.trim() } : {}) } });
+  addFuneralHome(parsed.data);
   return NextResponse.json(snapshot(), { status: 201 });
 }
 

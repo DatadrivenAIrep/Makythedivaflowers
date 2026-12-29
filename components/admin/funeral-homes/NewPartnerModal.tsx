@@ -12,7 +12,7 @@ import type { Overview } from "@/lib/funeral-partner-overview";
 import { siteBaseUrl } from "@/lib/site-url";
 import TermsFields, { draftOf } from "./TermsFields";
 import { errorKey } from "./errors";
-import { readTerms } from "./shared";
+import { missingHomeFields, readTerms } from "./shared";
 
 type Props = {
   locale: "en" | "es"; candidates: Overview["candidates"]; onClose: () => void;
@@ -59,20 +59,9 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
   const picked = candidates.find((c) => c.id === homeId);
   const slug = typedSlug ?? slugify(picked?.name ?? home.name);
   const terms = readTerms(draft.base, draft.top, draft.threshold, draft.payDays);
-  const complete = picked !== undefined || (
-    home.name.trim().length >= 2 && home.street1.trim().length >= 3 && home.city.trim().length >= 2 &&
-    home.state.trim().length === 2 && /^\d{5}(-\d{4})?$/.test(home.zip.trim())
-  );
-  const valid = complete && slug !== "" && terms !== null;
   // Terms explain themselves beside their fields.
-  const missing = [
-    !picked && home.name.trim().length < 2 && "form_name",
-    !picked && home.street1.trim().length < 3 && "form_street",
-    !picked && home.city.trim().length < 2 && "form_city",
-    !picked && home.state.trim().length !== 2 && "form_state",
-    !picked && !/^\d{5}(-\d{4})?$/.test(home.zip.trim()) && "form_zip",
-    slug === "" && "form_slug",
-  ].filter((key): key is string => !!key).map((key) => t(key));
+  const missing = [...(picked ? [] : missingHomeFields(home)), ...(slug === "" ? ["form_slug"] : [])].map((key) => t(key));
+  const valid = missing.length === 0 && terms !== null;
   const set = (patch: Partial<NewHome>) => setHome((h) => ({ ...h, ...patch }));
 
   /** The saved home for what is typed: the one from before, or a new one. */

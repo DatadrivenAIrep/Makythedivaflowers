@@ -293,6 +293,47 @@ describe("cambios y alta", () => {
     });
   });
 
+  it("corrige nombre, dirección y teléfono sin mover el link, y el reporte ya cerrado sale con los datos nuevos", async () => {
+    await january(h);
+    const s = closed();
+    const res = await call(detailPatch, "PATCH", { id: h }, {
+      body: {
+        name: "  Roslyn Memorial Chapel ", phone: "516-555-0311",
+        address: { street1: " 80 Mineola Ave ", street2: " Suite 2 ", city: "Roslyn", state: "NY", zip: "11576", country: "US" },
+      },
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).partner).toMatchObject({
+      name: "Roslyn Memorial Chapel", phone: "5165550311", slug: "roslyn-heights-funeral-home",
+      address: { street1: "80 Mineola Ave", street2: "Suite 2", city: "Roslyn", state: "NY", zip: "11576", country: "US" },
+    });
+    const doc = await (await call(documentGet, "GET", { sid: s.id })).text();
+    expect(doc).toContain("Roslyn Memorial Chapel");
+    expect(doc).toContain("80 Mineola Ave");
+  });
+
+  it("vaciar el teléfono lo quita", async () => {
+    await call(detailPatch, "PATCH", { id: h }, { body: { phone: "5165550300" } });
+    const res = await call(detailPatch, "PATCH", { id: h }, { body: { phone: "" } });
+    expect((await res.json()).partner).not.toHaveProperty("phone");
+  });
+
+  it("una activa no se muda fuera de la zona; una en pausa sí, y no se reactiva hasta estar dentro", async () => {
+    const address = { ...MINEOLA, zip: "99999" };
+    await expectError(call(detailPatch, "PATCH", { id: h }, { body: { name: "Otra", address } }), 409, "address_not_in_zone");
+    expect(getPartner(h)).toMatchObject({ name: HOME, address: { zip: "11577" } });
+    await call(detailPatch, "PATCH", { id: h }, { body: { status: "paused" } });
+    expect((await call(detailPatch, "PATCH", { id: h }, { body: { address } })).status).toBe(200);
+    await expectError(call(detailPatch, "PATCH", { id: h }, { body: { status: "active" } }), 409, "zip_not_in_zone");
+  });
+
+  it.each([
+    { name: "x" }, { name: "x".repeat(81) }, { address: { ...MINEOLA, street1: "1" } }, { address: { ...MINEOLA, city: " " } },
+    { address: { ...MINEOLA, state: "New York" } }, { address: { ...MINEOLA, zip: "115" } }, { address: { city: "Roslyn" } },
+  ])("los mismos límites que al crearla: 400 para %j", async (body) => {
+    await expectError(call(detailPatch, "PATCH", { id: h }, { body }), 400, "invalid_body");
+  });
+
   it("si la activación falla no queda nada a medias", async () => {
     const far = addFuneralHome({ name: "Lejos", address: { ...MINEOLA, zip: "99999" } });
     await expectError(
