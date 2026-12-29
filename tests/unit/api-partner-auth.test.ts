@@ -12,9 +12,10 @@ import type { Address } from "@/types/address";
 const sendSms = vi.fn();
 const deferred: (() => unknown)[] = [];
 let dryRun = false;
+let smsEnabled = true;
 vi.mock("@/lib/twilio-server", () => ({ sendSms: (...a: unknown[]) => sendSms(...a) }));
 vi.mock("@/lib/twilio-config", () => ({
-  twilioSmsEnabled: () => true,
+  twilioSmsEnabled: () => smsEnabled,
   twilioDryRun: () => dryRun,
 }));
 // after() needs a request scope; here its tasks wait until the test runs them.
@@ -37,6 +38,7 @@ beforeEach(() => {
   sendSms.mockResolvedValue({ sid: "SM1" });
   deferred.length = 0;
   dryRun = false;
+  smsEnabled = true;
   __resetRateLimitForTests();
   runMigrations();
   const home = setPartnerStatus(addFuneralHome({ name: "Alfa", address: ROSLYN }).id, "active", "2026-01-10");
@@ -149,9 +151,52 @@ describe("POST /api/partners/request-code", () => {
     await flush();
     expect(sendSms).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain("partner_code_dry_run");
     expect(logged()).toContain("0199");
     expect(logged()).not.toContain(PHONE);
     expect(logged()).not.toMatch(/\d{6}/);
+  });
+
+  it.each([false, true])("con los SMS apagados (ensayo %s) lo dice con su propio nombre", async (dry) => {
+    smsEnabled = false;
+    dryRun = dry;
+    await requestCode({ phone: PHONE });
+    await flush();
+    expect(sendSms).not.toHaveBeenCalled();
+    expect(logged()).toContain("partner_code_sms_disabled");
+    expect(logged()).not.toContain("partner_code_dry_run");
+  });
+
+  it("no escribe nada antes de contestar", async () => {
+    const stored = () => getDb().prepare("SELECT COUNT(*) AS n FROM partner_login_codes").get();
+    expect((await requestCode({ phone: PHONE })).status).toBe(200);
+    expect(stored()).toEqual({ n: 0 });
+    await flush();
+    expect(stored()).toEqual({ n: 1 });
+  });
+
+  it.each(["partner_login_codes", "funeral_home_people"])(
+    "si no se puede emitir (sin %s), conocido y desconocido reciben lo mismo",
+    async (table) => {
+      getDb().exec(`DROP TABLE ${table}`);
+      for (const phone of [PHONE, STRANGER]) {
+        expect(await reply(await requestCode({ phone }))).toMatchObject({ status: 200, body: { ok: true } });
+      }
+      await expect(flush()).resolves.toBeUndefined();
+      expect(sendSms).not.toHaveBeenCalled();
+      expect(logged()).toContain("partner_code_issue_failed");
+      expect(logged()).not.toContain(PHONE);
+      expect(logged()).not.toContain(STRANGER);
+      expect(logged()).not.toMatch(/\d{6}/);
+    },
+  );
+
+  it("sin secreto falla antes de contestar, igual para cualquier número", async () => {
+    vi.stubEnv("INTAKE_SESSION_SECRET", "");
+    for (const phone of [PHONE, STRANGER]) {
+      await expect(requestCode({ phone })).rejects.toThrow(/INTAKE_SESSION_SECRET/);
+    }
+    expect(deferred).toEqual([]);
   });
 
   it("si el SMS falla, el registro no lleva el código ni el teléfono", async () => {

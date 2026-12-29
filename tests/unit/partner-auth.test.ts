@@ -132,6 +132,13 @@ describe("códigos", () => {
     expect(() => checkPartnerCode(PHONE, "123456", NOW)).toThrow(/INTAKE_SESSION_SECRET/);
     expect(() => signPartnerSession(PHONE, NOW)).toThrow(/INTAKE_SESSION_SECRET/);
   });
+
+  it("sin secreto una sesión ya firmada deja de valer, sin reventar", () => {
+    const token = signPartnerSession(PHONE, NOW);
+    expect(partnerPhoneFromToken(token, NOW)).toBe(PHONE);
+    vi.stubEnv("INTAKE_SESSION_SECRET", "");
+    expect(partnerPhoneFromToken(token, NOW)).toBeNull();
+  });
 });
 
 describe("sesión", () => {
@@ -198,6 +205,15 @@ describe("las tres sesiones no se cruzan", () => {
     const token = signSession();
     expect(verifySession(token)).toBe(true);
     expect(verifyCustomerSession(token)).toBeNull();
+    expect(partnerPhoneFromToken(token)).toBeNull();
+  });
+
+  it("un payload de funeraria firmado con el secreto sin derivar no abre el portal", () => {
+    const iat = Date.now();
+    const body = Buffer.from(JSON.stringify({ sub: PHONE, iat, exp: Math.floor(iat / 1000) + 60 })).toString("base64url");
+    const token = `${body}.${crypto.createHmac("sha256", SECRET).update(body).digest("base64url")}`;
+    // The panel accepts that signature, so only the derived key keeps it out.
+    expect(verifySession(token)).toBe(true);
     expect(partnerPhoneFromToken(token)).toBeNull();
   });
 

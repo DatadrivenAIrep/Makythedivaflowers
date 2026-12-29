@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
-import { issuePartnerCode } from "@/lib/partner-auth";
+import { issuePartnerCode, requirePartnerSecret } from "@/lib/partner-auth";
 import { partnerPhone10 } from "@/lib/partner-people";
 import { sendSms } from "@/lib/twilio-server";
 import { twilioSmsEnabled, twilioDryRun } from "@/lib/twilio-config";
@@ -32,23 +32,26 @@ export async function POST(req: Request) {
   if (!parsed.success || !phone) return reply({ ok: true });
   if (!rateLimit(`partner-code:${phone}`, { max: 3, windowMs: WINDOW_MS }).ok) return limited();
 
-  const issued = issuePartnerCode(phone);
-  if (issued) {
-    const text = SMS[parsed.data.locale](issued.code);
-    // Sent after the answer, so its timing does not tell whether the number is on file.
-    after(() => deliver(issued.phone, text));
-  }
+  requirePartnerSecret();
+  // Issued and sent after the answer: neither its timing nor a failure tells whether the number is on file.
+  after(() => deliver(phone, parsed.data.locale));
   return reply({ ok: true });
 }
 
 /** Never logs the code or the whole number; Twilio's error messages can carry both. */
-async function deliver(phone: string, text: string) {
+async function deliver(phone: string, locale: keyof typeof SMS) {
   const phoneEnd = phone.slice(-4);
+  const note = (event: string) => console.log(JSON.stringify({ event, phoneEnd }));
+  let step = "issue";
   try {
-    if (twilioSmsEnabled() && !twilioDryRun()) await sendSms(phone, text);
-    else console.log(JSON.stringify({ event: "partner_code_dry_run", phoneEnd }));
+    const issued = issuePartnerCode(phone);
+    if (!issued) return;
+    step = "send";
+    if (!twilioSmsEnabled()) note("partner_code_sms_disabled");
+    else if (twilioDryRun()) note("partner_code_dry_run");
+    else await sendSms(phone, SMS[locale](issued.code));
   } catch (e) {
     const { code, name } = e as { code?: unknown; name?: string };
-    console.error(JSON.stringify({ event: "partner_code_send_failed", phoneEnd, error: code ?? name }));
+    console.error(JSON.stringify({ event: `partner_code_${step}_failed`, phoneEnd, error: code ?? name }));
   }
 }

@@ -22,6 +22,11 @@ function keyFor(purpose: "session" | "code"): Buffer {
   return crypto.createHmac("sha256", secret).update(`diva-partner-${purpose}-v1`).digest();
 }
 
+/** Throws when codes cannot be hashed, so a route can fail before it looks at any number. */
+export function requirePartnerSecret(): void {
+  keyFor("code");
+}
+
 /** Bound to the phone: a hash copied to another row is useless. */
 function hashCode(phone: string, code: string): Buffer {
   return crypto.createHmac("sha256", keyFor("code")).update(`${phone}:${code}`).digest();
@@ -30,7 +35,7 @@ function hashCode(phone: string, code: string): Buffer {
 /** null when this number gets into no home today. */
 export function issuePartnerCode(phone: string, now: Date = new Date()): { code: string; phone: string } | null {
   // Before the lookup, so a missing secret fails the same for every number.
-  keyFor("code");
+  requirePartnerSecret();
   const digits = partnerPhone10(phone);
   if (!digits || homesForPhone(digits, shopDateStr(now)).length === 0) return null;
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
