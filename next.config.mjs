@@ -73,6 +73,7 @@ const nextConfig = {
   // rules restore no-store on those prefixes (last matching rule wins):
   //   - /admin/*  (authenticated)
   //   - /order/*  (order confirmation renders recipient PII server-side)
+  //   - /partners/* (each funeral home's own sales)
   //   - /shop     (force-dynamic index; /shop/[category] is static and stays fresh)
   // Keep this exclusion list in sync with any new `export const dynamic =
   // "force-dynamic"` page that renders per-user or per-request content.
@@ -87,6 +88,9 @@ const nextConfig = {
       // Signed-in customer pages render that person's own order history.
       { source: "/:locale(en|es)/account", headers: [{ key: "Cache-Control", value: neverStore }] },
       { source: "/:locale(en|es)/account/:path*", headers: [{ key: "Cache-Control", value: neverStore }] },
+      // The funeral homes' portal: each home's own sales and commission.
+      { source: "/:locale(en|es)/partners", headers: [{ key: "Cache-Control", value: neverStore }] },
+      { source: "/:locale(en|es)/partners/:path*", headers: [{ key: "Cache-Control", value: neverStore }] },
       { source: "/:locale(en|es)/shop", headers: [{ key: "Cache-Control", value: neverStore }] },
     ];
   },

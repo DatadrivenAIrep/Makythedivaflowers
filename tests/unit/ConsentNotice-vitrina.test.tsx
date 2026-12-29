@@ -31,4 +31,10 @@ describe("ConsentNotice on the shop TV", () => {
     render(<ConsentNotice />);
     expect(screen.queryByRole("region", { name: "Cookie notice" })).toBeNull();
   });
+
+  it("does not show on the funeral homes' portal, which runs no analytics", () => {
+    pathname = "/en/partners/x";
+    render(<ConsentNotice />);
+    expect(screen.queryByRole("region", { name: "Cookie notice" })).toBeNull();
+  });
 });

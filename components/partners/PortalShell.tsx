@@ -1,0 +1,142 @@
+"use client";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { CaretDown, FileText, FlowerTulip, House, LinkSimple } from "@phosphor-icons/react/dist/ssr";
+import { PortalBrand } from "@/components/partners/PortalBrand";
+import { PortalLanguage } from "@/components/partners/PortalLanguage";
+import { SelectInput } from "@/components/ui/form/SelectInput";
+import { SITE } from "@/data/site";
+import { cn } from "@/lib/cn";
+import type { Locale } from "@/types/locale";
+
+type Home = { slug: string; name: string };
+type Props = { locale: Locale; home: Home; homes: Home[]; children: React.ReactNode };
+
+const SECTIONS = [
+  { key: "home", path: "", Icon: House },
+  { key: "orders", path: "/orders", Icon: FlowerTulip },
+  { key: "reports", path: "/reports", Icon: FileText },
+  { key: "link", path: "/link", Icon: LinkSimple },
+] as const;
+
+/** Every page's frame. A client component: `home` and `homes` end up in the page's HTML, so name and slug only. */
+export function PortalShell({ locale, home, homes, children }: Props) {
+  const t = useTranslations("partner_portal.frame");
+  const pathname = usePathname();
+  const router = useRouter();
+  const base = `/${locale}/partners/${home.slug}`;
+
+  return (
+    <div lang={locale} className="min-h-[100dvh] bg-bone pb-[calc(env(safe-area-inset-bottom)+5rem)] text-ink md:pb-0">
+      <header className="mx-auto max-w-5xl px-5 pb-5 pt-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <Link href={base} className="-ml-1">
+            <PortalBrand />
+          </Link>
+          <div className="flex items-center">
+            <PortalLanguage locale={locale} />
+            <SignOut locale={locale} />
+          </div>
+        </div>
+        {homes.length > 1 ? (
+          <div className="relative mt-4 max-w-xl">
+            <SelectInput
+              // Uncontrolled, and reset when the page moves: the choice stays visible meanwhile.
+              key={home.slug}
+              defaultValue={home.slug}
+              aria-label={t("home_label")}
+              onChange={(e) => router.push(`/${locale}/partners/${e.target.value}${pathname.slice(base.length)}`)}
+              className="truncate pr-11 text-lg"
+            >
+              {homes.map((h) => (
+                <option key={h.slug} value={h.slug}>{h.name}</option>
+              ))}
+            </SelectInput>
+            <CaretDown aria-hidden size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink/70" />
+          </div>
+        ) : (
+          <p className="mt-4 font-display text-xl leading-snug tracking-tight [overflow-wrap:anywhere] md:text-2xl">{home.name}</p>
+        )}
+      </header>
+
+      <nav
+        aria-label={t("sections")}
+        data-bottom-bar
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-bone pb-[env(safe-area-inset-bottom)] md:static md:border-b md:pb-0"
+      >
+        <ul className="mx-auto flex max-w-5xl md:gap-8 md:px-6">
+          {SECTIONS.map(({ key, path, Icon }) => {
+            const current = pathname === base + path;
+            return (
+              <li key={key} className="flex-1 md:flex-none">
+                <Link
+                  href={base + path}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-16 flex-col items-center justify-center gap-1 border-t-2 text-[13px] md:min-h-14 md:flex-row md:gap-2 md:border-b-2 md:border-t-0 md:text-base",
+                    current ? "border-rouge font-medium text-ink" : "border-transparent text-ink/70 hover:text-ink",
+                  )}
+                >
+                  <Icon aria-hidden size={22} weight={current ? "regular" : "light"} />
+                  {t(key)}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <main className="mx-auto max-w-5xl px-5 py-6 sm:px-6 md:py-10">{children}</main>
+
+      <footer className="mx-auto max-w-5xl px-5 pb-6 text-base text-ink/75 sm:px-6">
+        {t.rich("call", {
+          phone: SITE.phoneDisplay,
+          tel: (chunks) => (
+            <a href={SITE.phoneHref} className="inline-flex min-h-11 items-center whitespace-nowrap text-ink underline underline-offset-4">
+              {chunks}
+            </a>
+          ),
+        })}
+      </footer>
+    </div>
+  );
+}
+
+function SignOut({ locale }: { locale: Locale }) {
+  const t = useTranslations("partner_portal.frame");
+  const router = useRouter();
+  const [failed, setFailed] = useState(false);
+  const inFlight = useRef(false);
+
+  async function signOut() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setFailed(false);
+    const done = await fetch("/api/partners/sign-out", { method: "POST" }).then((r) => r.ok, () => false);
+    if (!done) {
+      inFlight.current = false;
+      return setFailed(true);
+    }
+    router.replace(`/${locale}/partners`);
+    router.refresh();
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={signOut}
+        className="inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap pl-2 text-sm text-ink/70 underline-offset-4 hover:text-ink hover:underline"
+      >
+        {t("sign_out")}
+      </button>
+      {failed && (
+        <p role="alert" className="fixed inset-x-5 top-20 z-50 rounded-lg border border-error/30 bg-bone p-4 text-base text-error shadow-lg sm:left-auto sm:max-w-sm">
+          {t("sign_out_failed")}
+        </p>
+      )}
+    </>
+  );
+}

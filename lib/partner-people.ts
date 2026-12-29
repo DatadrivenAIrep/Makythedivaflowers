@@ -5,7 +5,10 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
 import { readPartner } from "@/lib/funeral-partners";
+import { partnerPhone10 } from "@/lib/partner-phone";
 import type { Partner, PartnerPerson } from "@/types/funeral-partner";
+
+export { partnerPhone10 };
 
 type PeopleErrorCode =
   | "phone_invalid" | "person_exists" | "person_not_found" | "partner_not_found" | "no_agreement";
@@ -24,17 +27,6 @@ type Row = { id: string; name: string; phone: string; locale: PartnerPerson["loc
 const toPerson = (r: Row): PartnerPerson => ({
   id: r.id, name: r.name, phone: r.phone, locale: r.locale, createdAt: r.created_at,
 });
-
-/**
- * The number that signs in, so a mistyped one is refused, never cut down to
- * someone else's: 10 digits, or 11 starting with 1. A "+" anywhere, in any
- * width, announces a country code, so only the second form passes with one.
- */
-export function partnerPhone10(phone: string): string | null {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length === 10 && !phone.normalize("NFKC").includes("+")) return digits;
-  return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : null;
-}
 
 export function listPeople(homeId: string): PartnerPerson[] {
   runMigrations();
@@ -87,12 +79,15 @@ export function removePerson(homeId: string, personId: string, now: Date = new D
   });
 }
 
-/** false for "none", and for "ended" from the day one year after endedOn. */
+/** The last day someone gets into an ended home: the day before the first anniversary. */
+export function portalLastDay(endedOn: string): string {
+  const [y, m, d] = endedOn.split("-").map(Number);
+  return new Date(Date.UTC(y + 1, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
 export function portalOpen(p: Partner, today: string): boolean {
   if (p.status === "active" || p.status === "paused") return true;
-  if (p.status !== "ended" || !p.endedOn) return false;
-  const until = `${Number(p.endedOn.slice(0, 4)) + 1}${p.endedOn.slice(4)}`;
-  return today < until;
+  return p.status === "ended" && !!p.endedOn && today <= portalLastDay(p.endedOn);
 }
 
 /** The homes this number gets into today, by name. */

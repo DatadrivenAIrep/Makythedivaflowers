@@ -3202,5 +3202,43 @@
     "yes": "Sí, la refirió",
     "list_failed": "No se pudo cargar la lista de funerarias.",
     "no_answer": "No hubo respuesta. Revisa cómo quedó antes de cambiarlo otra vez."
+  },
+  "partner_portal": {
+    "meta_title": "Portal para funerarias",
+    "sign_in": {
+      "eyebrow": "Funerarias aliadas",
+      "title": "Te damos la bienvenida",
+      "intro": "Escribe tu número de celular y te enviamos un código por mensaje de texto. Sin contraseña.",
+      "phone_label": "Número de celular",
+      "submit_phone": "Envíame un código",
+      "sending": "Un momento…",
+      "code_sent": "Si {phone} tiene acceso, ya va en camino un código.",
+      "code_resent": "Si {phone} tiene acceso, ya va en camino un código nuevo.",
+      "code_label": "Código de seis cifras",
+      "submit_code": "Entrar",
+      "resend": "Enviar otro código",
+      "change_number": "Cambiar el número",
+      "help": "¿No te llegó? Llámanos al <tel>{phone}</tel>.",
+      "error_phone": "Escribe un número de celular de 10 cifras.",
+      "error_code": "Ese código no funcionó. Revísalo o pide otro.",
+      "error_limited": "Demasiados intentos. Espera 15 minutos o llámanos.",
+      "error_offline": "No hay conexión. Revísala e intenta de nuevo.",
+      "error_server": "Algo falló de nuestro lado. Intenta de nuevo o llámanos."
+    },
+    "frame": {
+      "home_label": "Funeraria",
+      "sections": "Secciones del portal",
+      "home": "Inicio",
+      "orders": "Pedidos",
+      "reports": "Reportes",
+      "link": "Mi link",
+      "sign_out": "Salir",
+      "sign_out_failed": "Tu sesión sigue abierta. Revisa tu conexión e intenta de nuevo.",
+      "call": "¿Preguntas? Llámanos al <tel>{phone}</tel>."
+    },
+    "notice": {
+      "paused": "Este convenio está en pausa. Los pedidos nuevos de tu link no suman comisión por ahora.",
+      "ended": "Este convenio terminó el {date}. Puedes ver tu historial hasta el {until}."
+    }
   }
 }

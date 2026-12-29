@@ -3202,5 +3202,43 @@
     "yes": "Yes, they referred it",
     "list_failed": "The list of funeral homes could not be loaded.",
     "no_answer": "There was no answer. Check how it is now before changing it again."
+  },
+  "partner_portal": {
+    "meta_title": "Partner portal",
+    "sign_in": {
+      "eyebrow": "Partner funeral homes",
+      "title": "Welcome",
+      "intro": "Enter your mobile number and we will text you a code. No password needed.",
+      "phone_label": "Mobile number",
+      "submit_phone": "Text me a code",
+      "sending": "One moment…",
+      "code_sent": "If {phone} has access, a code is on its way.",
+      "code_resent": "If {phone} has access, a new code is on its way.",
+      "code_label": "Six-digit code",
+      "submit_code": "Sign in",
+      "resend": "Send a new code",
+      "change_number": "Change number",
+      "help": "Didn't get it? Call us at <tel>{phone}</tel>.",
+      "error_phone": "Enter a 10-digit mobile number.",
+      "error_code": "That code did not work. Check it, or ask for a new one.",
+      "error_limited": "Too many tries. Wait 15 minutes, or call us.",
+      "error_offline": "There is no connection. Check it and try again.",
+      "error_server": "Something went wrong on our side. Try again, or call us."
+    },
+    "frame": {
+      "home_label": "Funeral home",
+      "sections": "Portal sections",
+      "home": "Home",
+      "orders": "Orders",
+      "reports": "Reports",
+      "link": "My link",
+      "sign_out": "Sign out",
+      "sign_out_failed": "You are still signed in. Check your connection and try again.",
+      "call": "Questions? Call us at <tel>{phone}</tel>."
+    },
+    "notice": {
+      "paused": "This agreement is paused. New orders from your link are not credited right now.",
+      "ended": "This agreement ended on {date}. You can see your history until {until}."
+    }
   }
 }

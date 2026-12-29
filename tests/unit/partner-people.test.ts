@@ -4,7 +4,7 @@ import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { addFuneralHome } from "@/lib/funeral-homes";
 import { setPartnerStatus } from "@/lib/funeral-partners";
-import { PeopleError, addPerson, homesForPhone, listPeople, portalOpen, removePerson } from "@/lib/partner-people";
+import { PeopleError, addPerson, homesForPhone, listPeople, portalLastDay, portalOpen, removePerson } from "@/lib/partner-people";
 import type { Address } from "@/types/address";
 
 const ROSLYN: Address = { street1: "75 Mineola Ave", city: "Roslyn Heights", state: "NY", zip: "11577", country: "US" };
@@ -136,6 +136,18 @@ describe("a qué funerarias entra un número", () => {
     expect(names("2027-03-10")).toEqual(["alfa", "Zeta"]);
     expect(homesForPhone("+1 (516) 555-0199", "2027-03-10")).toHaveLength(2);
     expect(homesForPhone("123", "2027-03-10")).toEqual([]);
+  });
+
+  it.each([
+    ["2026-03-10", "2027-03-09", "2027-03-10"],
+    ["2026-01-01", "2026-12-31", "2027-01-01"],
+    ["2027-03-01", "2028-02-29", "2028-03-01"],
+    ["2028-02-29", "2029-02-28", "2029-03-01"],
+  ])("terminada el %s: el último día es %s y el %s ya no abre", (endedOn, last, next) => {
+    const ended = { ...home(), status: "ended" as const, endedOn };
+    expect(portalLastDay(endedOn)).toBe(last);
+    expect(portalOpen(ended, last)).toBe(true);
+    expect(portalOpen(ended, next)).toBe(false);
   });
 
   it("sin convenio nunca se entra", () => {

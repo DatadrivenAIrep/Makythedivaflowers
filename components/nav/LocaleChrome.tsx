@@ -11,7 +11,7 @@ type Props = {
 
 export function LocaleChrome({ topNav, footer, extras, children }: Props) {
   const pathname = usePathname();
-  // Admin and the shop TV (/vitrina) run full-screen, without the site chrome.
+  // Admin, the shop TV (/vitrina) and the portal (/partners) run full-screen, without the site chrome.
   const isBare = isBarePath(pathname);
 
   if (isBare) return <>{children}</>;
