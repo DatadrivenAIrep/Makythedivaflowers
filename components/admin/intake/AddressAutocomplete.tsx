@@ -27,6 +27,7 @@ type Props = {
   onChange: (value: string, replaced?: boolean) => void;
   onSelect: (address: Address) => void;
   label: string;
+  maxLength?: number;
 };
 
 function useDebounce<T>(value: T, delay: number): T {
@@ -38,7 +39,7 @@ function useDebounce<T>(value: T, delay: number): T {
   return debounced;
 }
 
-export default function AddressAutocomplete({ value, onChange, onSelect, label }: Props) {
+export default function AddressAutocomplete({ value, onChange, onSelect, label, maxLength }: Props) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -137,6 +138,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label }
         label={label}
         type="text"
         value={value}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => suggestions.length > 0 && setOpen(true)}
         onKeyDown={onKeyDown}

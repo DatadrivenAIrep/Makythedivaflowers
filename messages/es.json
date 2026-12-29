@@ -2259,12 +2259,15 @@
     "error_zip_not_in_zone": "Esta dirección está fuera de la zona de entrega. Agrega el código postal a la zona antes de activarla.",
     "error_phone_invalid": "Escribe un teléfono de 10 dígitos o déjalo vacío.",
     "error_has_partnership": "Esta funeraria ya es asociada o tiene historial de comisiones: no se puede quitar.",
-    "error_partner_not_found": "Esta funeraria ya no existe. Cierra y vuelve a intentar.",
-    "error_status_invalid": "Alguien más ya cambió esta funeraria. Cierra y revisa la lista.",
+    "error_partner_not_found": "Esta funeraria ya no existe. Revisa la lista.",
+    "error_status_invalid": "Alguien más ya cambió esta funeraria. Revisa cómo quedó antes de seguir.",
     "error_order_not_found": "Esta orden ya no existe.",
     "error_event_order": "Las órdenes de un evento no se pueden marcar como referidas.",
     "error_house_account": "Las órdenes a cuenta corriente no se pueden marcar como referidas.",
-    "error_out_of_dates": "La orden está fuera de las fechas del convenio."
+    "error_out_of_dates": "La orden está fuera de las fechas del convenio.",
+    "saved_not_active_generic": "Se guardó, pero no quedó activada. Intenta de nuevo.",
+    "already_partner": "Esta funeraria ya quedó como asociada. Búscala en la lista.",
+    "still_missing": "Falta completar: {fields}."
   },
   "admin_metrics": {
     "title": "Métricas",

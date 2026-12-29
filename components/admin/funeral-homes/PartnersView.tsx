@@ -98,7 +98,7 @@ export default function PartnersView({ locale, initial }: Props) {
       </div>
 
       {creating && (
-        <NewPartnerModal locale={locale} candidates={data.candidates}
+        <NewPartnerModal locale={locale} candidates={data.candidates} onStale={() => void refresh()}
           onClose={() => { setCreating(false); void refresh(); }} />
       )}
       {openOrderId && <OrderDetailDrawer orderId={openOrderId} onClose={() => { setOpenOrderId(null); void refresh(); }} onChanged={() => void refresh()} />}

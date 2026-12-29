@@ -2259,12 +2259,15 @@
     "error_zip_not_in_zone": "This address is outside the delivery zone. Add the ZIP code to the zone before activating it.",
     "error_phone_invalid": "Type a 10-digit phone number or leave it empty.",
     "error_has_partnership": "This funeral home is already a partner or has commission history: it cannot be removed.",
-    "error_partner_not_found": "This funeral home no longer exists. Close and try again.",
-    "error_status_invalid": "Someone else already changed this funeral home. Close and check the list.",
+    "error_partner_not_found": "This funeral home no longer exists. Check the list.",
+    "error_status_invalid": "Someone else already changed this funeral home. Check how it is now before going on.",
     "error_order_not_found": "This order no longer exists.",
     "error_event_order": "Event orders cannot be marked as referred.",
     "error_house_account": "Orders billed to an account cannot be marked as referred.",
-    "error_out_of_dates": "The order is outside the dates of the agreement."
+    "error_out_of_dates": "The order is outside the dates of the agreement.",
+    "saved_not_active_generic": "It was saved, but not activated. Try again.",
+    "already_partner": "This funeral home is already a partner. Look for it in the list.",
+    "still_missing": "Still needed: {fields}."
   },
   "admin_metrics": {
     "title": "Metrics",

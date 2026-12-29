@@ -143,7 +143,7 @@ export async function setReferral(input: {
 
 type CandidateRow = {
   id: string; order_number: number | null; created_at: string; address_json: string | null;
-  recipient_name: string; recipient_phone: string; contact_name: string | null; contact_phone: string;
+  recipient_name: string; contact_name: string | null;
 };
 
 /** Unanswered deliveries to a partner's address. Never attributed alone: Maky says yes or no. */
@@ -154,7 +154,7 @@ export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
   const rows = getDb()
     .prepare(
       `SELECT o.id, o.order_number, o.created_at, o.address_json,
-              o.recipient_name, o.recipient_phone, o.contact_name, o.contact_phone
+              o.recipient_name, o.contact_name
          FROM orders o LEFT JOIN order_referrals r ON r.order_id = o.id
         WHERE r.order_id IS NULL
           AND o.fulfillment_method = 'delivery' AND o.fulfillment_status != 'canceled'

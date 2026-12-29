@@ -8,7 +8,7 @@ import Notice from "@/components/admin/ui/Notice";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import StatusTag from "@/components/admin/ui/StatusTag";
 import { money } from "@/components/admin/ui/money";
-import { formatDate, formatDateOnly } from "@/lib/format-datetime";
+import { formatDateOnly } from "@/lib/format-datetime";
 import type { Overview } from "@/lib/funeral-partner-overview";
 import { shopDateStr } from "@/lib/tv-slots";
 import { errorKey } from "./errors";
@@ -82,7 +82,7 @@ export default function PartnerAttention({ locale, data, onAnswered, onOpenOrder
               <li key={p.orderId} className={ROW}>
                 <div id={about} className="min-w-0 flex-[1_1_240px] [overflow-wrap:anywhere]">
                   <p className="font-bold text-ink">
-                    {orderRef(p)} · {formatDate(p.createdAt, locale)} · {p.recipientName ? t("for_name", { name: p.recipientName }) : t("kind_delivery")}
+                    {orderRef(p)} · {formatDateOnly(shopDateStr(new Date(p.createdAt)), locale)} · {p.recipientName ? t("for_name", { name: p.recipientName }) : t("kind_delivery")}
                   </p>
                   <p className="text-mute-600">{t("possible_question", { home: p.homeName, address: address(p.homeId, p.homeName) })}</p>
                 </div>

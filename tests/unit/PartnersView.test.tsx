@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import PartnersView from "@/components/admin/funeral-homes/PartnersView";
@@ -8,8 +8,8 @@ import type { Overview, PartnerRow } from "@/lib/funeral-partner-overview";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/components/admin/intake/AddressAutocomplete", () => ({
-  default: ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
-    <label>{label}<input value={value} onChange={(e) => onChange(e.target.value)} /></label>
+  default: ({ label, value, onChange, maxLength }: { label: string; value: string; onChange: (v: string) => void; maxLength?: number }) => (
+    <label>{label}<input maxLength={maxLength} value={value} onChange={(e) => onChange(e.target.value)} /></label>
   ),
 }));
 vi.mock("@/components/admin/dashboard/OrderDetailDrawer", () => ({
@@ -128,7 +128,8 @@ describe("avisos", () => {
     wrap(FULL);
     const yes = screen.getByRole("button", { name: "Sí" });
     const no = screen.getByRole("button", { name: "No" });
-    fireEvent.click(yes); fireEvent.click(yes); fireEvent.click(no);
+    // One act: nothing is re-rendered between the taps, so only the lock can stop the second.
+    act(() => { yes.click(); yes.click(); no.click(); });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Sí" })).toBeNull());
     expect(calls(mock, "PATCH")).toHaveLength(1);
   });
@@ -201,7 +202,8 @@ describe("alta", () => {
     open();
     fill();
     type("Teléfono", "516 555 0100");
-    fireEvent.click(save()); fireEvent.click(save());
+    const button = save();
+    act(() => { button.click(); button.click(); });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/es/admin/funeral-homes/fh_new"));
     expect(calls(mock, "POST")).toHaveLength(1);
     expect(calls(mock, "PATCH")).toHaveLength(1);
@@ -272,6 +274,57 @@ describe("alta", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/es/admin/funeral-homes/fh_old"));
     expect(calls(mock, "POST")).toHaveLength(0);
     expect(bodyOf(calls(mock, "PATCH")[0])).not.toHaveProperty("phone");
+  });
+
+  it("sin teléfono escrito no manda ninguno, para no borrar el guardado", async () => {
+    const mock = server([() => json({})]);
+    open();
+    fill();
+    type("Teléfono", "  ");
+    fireEvent.click(save());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(bodyOf(calls(mock, "PATCH")[0])).not.toHaveProperty("phone");
+  });
+
+  it("si la activación perdida sí quedó, dice que ya es asociada y refresca la lista", async () => {
+    const real = server([() => { throw new Error("offline"); }]);
+    const serve = real.getMockImplementation()!;
+    const mock = stub(async (url, init) => init?.method === "DELETE"
+      ? json({ error: "has_partnership" }, 409)
+      : serve(url, init));
+    open();
+    fill();
+    fireEvent.click(save());
+    expect(await screen.findByRole("alert")).toHaveTextContent("No hubo respuesta");
+    type("Código postal", "11577");
+    await waitFor(() => expect(save()).toBeEnabled());
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.getByRole("alert"))
+      .toHaveTextContent("Esta funeraria ya quedó como asociada. Búscala en la lista."));
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Se guardó");
+    expect(mock.mock.calls.some(([url]) => url === "/api/admin/funeral-homes/overview")).toBe(true);
+    expect(calls(mock, "POST")).toHaveLength(1);
+  });
+
+  it("un fallo sin explicación al activar no dice que no se pudo guardar", async () => {
+    server([() => json({}, 500)]);
+    open();
+    fill();
+    fireEvent.click(save());
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Se guardó, pero no quedó activada. Intenta de nuevo.");
+    expect(alert).not.toHaveTextContent("No se pudo guardar");
+  });
+
+  it("limita el largo y dice qué falta para activar", () => {
+    open();
+    expect(screen.getByLabelText("Nombre")).toHaveAttribute("maxlength", "80");
+    expect(screen.getByLabelText("Teléfono")).toHaveAttribute("maxlength", "20");
+    expect(screen.getByLabelText("Dirección")).toHaveAttribute("maxlength", "120");
+    expect(screen.getByText("Falta completar: Nombre, Dirección, Ciudad, Código postal, Nombre del link.")).toBeInTheDocument();
+    fill();
+    expect(screen.queryByText(/Falta completar/)).toBeNull();
+    expect(save()).toBeEnabled();
   });
 
   it.each([

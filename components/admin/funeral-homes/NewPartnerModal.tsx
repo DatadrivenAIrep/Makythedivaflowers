@@ -14,13 +14,19 @@ import { siteBaseUrl } from "@/lib/site-url";
 import type { Terms } from "@/types/funeral-partner";
 import { errorKey } from "./errors";
 
-type Props = { locale: "en" | "es"; candidates: Overview["candidates"]; onClose: () => void };
+type Props = {
+  locale: "en" | "es"; candidates: Overview["candidates"]; onClose: () => void;
+  /** The list behind the form is out of date. */
+  onStale: () => void;
+};
 
 type Home = { id: string; name: string; partnerStatus: string; address: { street1: string; zip: string } };
 type NewHome = { name: string; street1: string; city: string; state: string; zip: string };
 
 /** A rule refused it, with the message key to show. */
 class Refused extends Error {}
+/** The one saved before turned out to be active: its answer was lost. */
+class AlreadyPartner extends Error {}
 
 const HOMES_API = "/api/admin/funeral-homes";
 
@@ -45,7 +51,7 @@ function readTerms(base: string, top: string, threshold: string, payDays: string
   return t.basePct <= t.topPct && t.topPct <= 30 && t.payDays <= 365 && thresholdOk ? t : null;
 }
 
-export default function NewPartnerModal({ locale, candidates, onClose }: Props) {
+export default function NewPartnerModal({ locale, candidates, onClose, onStale }: Props) {
   const t = useTranslations("admin_funeral_homes");
   const router = useRouter();
   const [homeId, setHomeId] = useState("");
@@ -74,6 +80,15 @@ export default function NewPartnerModal({ locale, candidates, onClose }: Props) 
     home.state.trim().length === 2 && /^\d{5}(-\d{4})?$/.test(home.zip.trim())
   );
   const valid = complete && slug !== "" && terms !== null;
+  // Terms explain themselves beside their fields.
+  const missing = [
+    !picked && home.name.trim().length < 2 && "form_name",
+    !picked && home.street1.trim().length < 3 && "form_street",
+    !picked && home.city.trim().length < 2 && "form_city",
+    !picked && home.state.trim().length !== 2 && "form_state",
+    !picked && !/^\d{5}(-\d{4})?$/.test(home.zip.trim()) && "form_zip",
+    slug === "" && "form_slug",
+  ].filter((key): key is string => !!key).map((key) => t(key));
   const set = (patch: Partial<NewHome>) => setHome((h) => ({ ...h, ...patch }));
 
   /** The saved home for what is typed: the one from before, or a new one. */
@@ -87,7 +102,9 @@ export default function NewPartnerModal({ locale, candidates, onClose }: Props) 
     if (saved.current?.key === key) return saved.current.id;
     // Name or address changed since saving: the earlier one is replaced, not left behind.
     if (saved.current && mine.current.has(saved.current.id)) {
-      await ask(HOMES_API, "DELETE", { id: saved.current.id });
+      await ask(HOMES_API, "DELETE", { id: saved.current.id }).catch((e: Error) => {
+        throw e.message === "error_has_partnership" ? new AlreadyPartner() : e;
+      });
     }
     saved.current = null;
     const find = async (res: Response) =>
@@ -115,14 +132,23 @@ export default function NewPartnerModal({ locale, candidates, onClose }: Props) 
       await ask(`${HOMES_API}/${id}`, "PATCH", {
         status: "active", slug, terms,
         // Sent again here: only activation says when a phone is not one.
-        ...(picked ? {} : { phone: phone.trim() }),
+        // Never empty: that would erase the phone already saved.
+        ...(picked || !phone.trim() ? {} : { phone: phone.trim() }),
       });
       // Not released: until the new page is in, Enter would send it again.
       router.push(`/${locale}/admin/funeral-homes/${id}`);
     } catch (err) {
-      const reason = t(err instanceof Refused ? err.message : "error_no_answer");
+      const key = err instanceof Refused ? err.message : "error_no_answer";
       // With no answer it may be active: only a refusal says it is not.
-      setError(!picked && saved.current && err instanceof Refused ? t("saved_not_active", { reason }) : reason);
+      const notActive = !picked && saved.current && err instanceof Refused;
+      if (err instanceof AlreadyPartner) {
+        onStale();
+        setError(t("already_partner"));
+      } else if (notActive) {
+        setError(key === "error_generic" ? t("saved_not_active_generic") : t("saved_not_active", { reason: t(key) }));
+      } else {
+        setError(t(key));
+      }
       inFlight.current = false;
       setBusy(false);
     }
@@ -132,9 +158,12 @@ export default function NewPartnerModal({ locale, candidates, onClose }: Props) 
     <Modal title={t("new_partner")} closeLabel={t("close")} onClose={onClose} dismissible={!busy} footer={
       <div className="space-y-3">
         {error && <Notice>{error}</Notice>}
+        {!busy && missing.length > 0 && (
+          <p id="new-partner-missing" className="text-[13px] text-mute-600">{t("still_missing", { fields: missing.join(", ") })}</p>
+        )}
         <div className="flex flex-wrap justify-end gap-2">
           <AdminButton disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
-          <AdminButton type="submit" form="new-partner" variant="primary" disabled={busy || !valid}>{t("save")}</AdminButton>
+          <AdminButton type="submit" form="new-partner" variant="primary" disabled={busy || !valid} aria-describedby={missing.length > 0 ? "new-partner-missing" : undefined}>{t("save")}</AdminButton>
         </div>
       </div>
     }>
@@ -147,9 +176,9 @@ export default function NewPartnerModal({ locale, candidates, onClose }: Props) 
         )}
         {!picked && (
           <>
-            <Field label={t("form_name")} value={home.name} onChange={(e) => set({ name: e.target.value })} />
-            <Field label={t("form_phone")} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <AddressAutocomplete label={t("form_street")} value={home.street1}
+            <Field label={t("form_name")} maxLength={80} value={home.name} onChange={(e) => set({ name: e.target.value })} />
+            <Field label={t("form_phone")} maxLength={20} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <AddressAutocomplete label={t("form_street")} maxLength={120} value={home.street1}
               // A Google pick is another place: the old city and ZIP must not stay.
               onChange={(street1, replaced) => set(replaced ? { street1, city: "", zip: "" } : { street1 })}
               onSelect={(a) => set({ street1: a.street1, city: a.city, state: a.state, zip: a.zip })} />
