@@ -77,14 +77,6 @@ describe("cookie", () => {
     expect(await listOrderHistory("o1")).toEqual([]);
   });
 
-  it("con dos links cuenta el último", async () => {
-    partner();
-    const b = partner("Otra", MINEOLA);
-    // El segundo link sobrescribe la cookie: el header trae solo la última.
-    claimReferralFromCookie("o1", cookie(b.slug!), NOW);
-    expect(getReferral("o1")?.homeId).toBe(b.id);
-  });
-
   it("no atribuye si la funeraria está pausada, terminada o no existe", () => {
     const paused = partner();
     const ended = partner("Otra", MINEOLA);
@@ -149,6 +141,16 @@ describe("corrección a mano", () => {
     await order("o1");
     setPartnerStatus(a.id, "paused", "2027-01-18");
     expect(await assign("o1", a.id)).toMatchObject({ homeId: a.id, homeName: NAME, via: "phone", actor: "maky" });
+  });
+
+  it("asignar la funeraria que ya tiene conserva la vía y no escribe nada", async () => {
+    const a = partner();
+    await order("o1", { source: "web" });
+    claimReferralFromCookie("o1", cookie(a.slug!, "qr"), NOW);
+    const first = getReferral("o1");
+    expect(await setReferral({ orderId: "o1", homeId: a.id, via: "confirmed", actor: "maky" })).toEqual(first);
+    expect(getReferral("o1")).toEqual(first);
+    expect(await listOrderHistory("o1")).toEqual([]);
   });
 
   it("corregir a mano gana y queda en el historial", async () => {

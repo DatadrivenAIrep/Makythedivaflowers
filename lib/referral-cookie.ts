@@ -7,7 +7,7 @@ type LinkVia = Extract<ReferralVia, "web" | "qr">;
 type CookieReferral = { slug: string; via: LinkVia; at: Date };
 
 const WINDOW_MS = REFERRAL_DAYS * 86_400_000;
-const VALUE_RE = /^([a-z0-9-]+)\.(web|qr)\.(\d+)$/i;
+const VALUE_RE = /^([A-Za-z0-9-]+)\.(web|qr)\.(\d+)$/;
 
 export function encodeReferral(slug: string, via: LinkVia, now: Date): string {
   return `${slug}.${via}.${Math.floor(now.getTime() / 1000)}`;

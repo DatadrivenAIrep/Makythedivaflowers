@@ -32,6 +32,14 @@ describe("cookie de referido", () => {
     expect(readReferral("; =;sin-igual;", CLICK)).toBeNull();
   });
 
+  it("la vía solo vale en minúsculas; el slug no distingue", () => {
+    const s = CLICK.getTime() / 1000;
+    for (const value of [`slug.QR.${s}`, `slug.Web.${s}`]) {
+      expect(readReferral(header(value), CLICK), value).toBeNull();
+    }
+    expect(readReferral(header(`Slug.qr.${s}`), CLICK)).toEqual({ slug: "Slug", via: "qr", at: CLICK });
+  });
+
   it("la encuentra entre otras cookies, con espacios y codificada", () => {
     const value = encodeURIComponent(encodeReferral("roslyn", "web", CLICK));
     expect(readReferral(`a=%; xdiva_ref=otra.web.1;  ${REFERRAL_COOKIE} = ${value} ; b=2`, CLICK)?.slug).toBe("roslyn");

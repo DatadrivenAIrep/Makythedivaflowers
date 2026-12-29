@@ -109,7 +109,8 @@ export async function setReferral(input: {
     if (!row) throw new ReferralError("order_not_found");
     if (homeId !== null) assertAttributable(rowToOrder(row), homeId);
     const before = readRow(orderId);
-    if (before && before.homeId === homeId && before.via === via) return { before, after: before };
+    // Confirming the home it already has must not overwrite how the order got there.
+    if (before && before.homeId === homeId) return { before, after: before };
     const now = new Date().toISOString();
     db.prepare(
       `INSERT INTO order_referrals (order_id, home_id, via, actor, created_at, updated_at)
