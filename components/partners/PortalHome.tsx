@@ -1,4 +1,5 @@
 "use client";
+import { useRef } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PortalNoOrders } from "@/components/partners/PortalNoOrders";
@@ -16,10 +17,19 @@ export function PortalHome({ locale, slug, initial, loadedAt, canShare }: Props)
   const t = useTranslations("partner_portal.home");
   const tOrders = useTranslations("partner_portal.orders");
   const { data, stale, updatedAt } = usePortalData(`/api/partners/${slug}/summary`, initial, loadedAt);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const money = (cents: number) => commissionMoney(cents, locale);
 
+  /** Without it, a balance carried from an earlier report would pass for commission. */
+  const adjusted = (cents: number) => (cents === 0 ? null : t("adjustments", { amount: money(cents) }));
+
   const figures = [
-    { label: t("this_month"), amount: money(data.monthCents), about: t("this_month_about", { month: monthName(data.month, locale) }) },
+    {
+      label: t("this_month"),
+      amount: money(data.monthCents),
+      about: t("this_month_about", { month: monthName(data.month, locale) }),
+      also: adjusted(data.monthAdjustmentsCents),
+    },
     {
       label: t("pending"),
       amount: `${data.pendingCount > 0 ? "~" : ""}${money(data.pendingCents)}`,
@@ -33,7 +43,7 @@ export function PortalHome({ locale, slug, initial, loadedAt, canShare }: Props)
       <PortalStale locale={locale} stale={stale} updatedAt={updatedAt} />
       <h1 className={PORTAL_H1}>{t("title")}</h1>
       <dl className="mt-6 border-y border-ink/10 md:mt-8 md:grid md:grid-cols-3 md:gap-x-8">
-        {figures.map(({ label, amount, about }) => (
+        {figures.map(({ label, amount, about, also }) => (
           <div
             key={label}
             className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 border-ink/10 py-5 not-first:border-t md:block md:border-none md:py-7"
@@ -41,24 +51,27 @@ export function PortalHome({ locale, slug, initial, loadedAt, canShare }: Props)
             <dt className="text-base font-medium">{label}</dt>
             <dd className="whitespace-nowrap text-right font-display text-3xl leading-none tracking-tight md:mt-3 md:text-left md:text-4xl">{amount}</dd>
             <dd className="col-span-2 mt-2 text-base leading-snug text-ink/75">{about}</dd>
+            {also && <dd className="col-span-2 mt-1 text-base leading-snug text-ink/75">{also}</dd>}
           </div>
         ))}
       </dl>
-      {data.inReview.map(({ month, totalCents }) => (
+      {data.inReview.map(({ month, totalCents, adjustmentsCents }) => (
         <p key={month} className="mt-4 text-base leading-relaxed text-ink/75 first-letter:uppercase">
           {t("in_review", { month: monthName(month, locale), amount: money(totalCents) })}
+          {adjustmentsCents !== 0 && ` ${adjusted(adjustmentsCents)}`}
         </p>
       ))}
 
       <section aria-labelledby="recent-orders" className="mt-10 md:mt-14">
-        <h2 id="recent-orders" className={`${PORTAL_H2} mb-4`}>{t("recent")}</h2>
-        {data.recent.length > 0 ? (
-          <>
-            <PortalOrderList locale={locale} orders={data.recent} />
-            <Link href={`/${locale}/partners/${slug}/orders`} className={`${PORTAL_LINK} mt-4`}>{tOrders("see_all")}</Link>
-          </>
-        ) : (
-          <PortalNoOrders locale={locale} slug={slug} canShare={canShare} />
+        <h2 id="recent-orders" ref={headingRef} tabIndex={-1} className={`${PORTAL_H2} mb-4`}>{t("recent")}</h2>
+        <PortalOrderList
+          locale={locale}
+          orders={data.recent}
+          empty={<PortalNoOrders locale={locale} slug={slug} canShare={canShare} />}
+          headingRef={headingRef}
+        />
+        {data.recent.length > 0 && (
+          <Link href={`/${locale}/partners/${slug}/orders`} className={`${PORTAL_LINK} mt-4`}>{tOrders("see_all")}</Link>
         )}
       </section>
     </>

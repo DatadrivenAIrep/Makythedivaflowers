@@ -124,7 +124,7 @@ describe("privacidad", () => {
     await order("pend", 10_000);
     await refer("pend", h);
     const { recent, ...figures } = portalSummary(home(), "2027-02-10");
-    expect(Object.keys(figures).sort()).toEqual(["dueCents", "inReview", "month", "monthCents", "pendingCents", "pendingCount"]);
+    expect(Object.keys(figures).sort()).toEqual(["dueCents", "inReview", "month", "monthAdjustmentsCents", "monthCents", "pendingCents", "pendingCount"]);
     const orders = [...recent, ...list("2027-02-10")];
     expect(orders).toHaveLength(8);
     for (const o of orders) {
@@ -191,7 +191,7 @@ describe("cifras", () => {
       return { month, monthCents, dueCents, inReview };
     };
     expect(figures()).toEqual({
-      month: "2027-02", monthCents: 0, dueCents: 0, inReview: [{ month: "2027-01", totalCents: 136_000 }],
+      month: "2027-02", monthCents: 0, dueCents: 0, inReview: [{ month: "2027-01", totalCents: 136_000, adjustmentsCents: 0 }],
     });
     const { id } = closeJanuary();
     expect(figures()).toEqual({ month: "2027-02", monthCents: 0, dueCents: 136_000, inReview: [] });
@@ -203,12 +203,24 @@ describe("cifras", () => {
   it("los ajustes cuentan en los totales y no salen como pedidos", async () => {
     await january(h);
     addAdjustment(h, { amountCents: -1_000, reason: "Descuento acordado" }, "maky");
-    expect(portalSummary(home(), "2027-02-01").inReview).toEqual([{ month: "2027-01", totalCents: 135_000 }]);
+    expect(portalSummary(home(), "2027-02-01").inReview).toEqual([{ month: "2027-01", totalCents: 135_000, adjustmentsCents: -1_000 }]);
     expect(list("2027-02-01")).toHaveLength(3);
     closeJanuary();
     expect(portalSummary(home(), "2027-02-01").dueCents).toBe(135_000);
     expect(portalStatements(home())[0]).toMatchObject({ orderCount: 3, totalCents: 135_000 });
     expect(everything(h, "2027-02-01")).not.toContain("Descuento");
+  });
+
+  it("el saldo que viene de un reporte y el ajuste hecho en el mes van aparte de la comisión de este mes", async () => {
+    await sale(h, "o1", 50_000, "2027-01-10T15:00:00.000Z");
+    addAdjustment(h, { amountCents: -40_000, reason: "Devolución acordada" }, "maky");
+    at("2027-02-01T15:00:00.000Z");
+    closeJanuary();
+    await sale(h, "o2", 45_000, "2027-02-05T15:00:00.000Z");
+    expect(portalSummary(home(), "2027-02-05")).toMatchObject({ monthCents: -21_000, monthAdjustmentsCents: -30_000, inReview: [] });
+    addAdjustment(h, { amountCents: 2_500, reason: "Bono acordado" }, "maky");
+    expect(portalSummary(home(), "2027-02-05")).toMatchObject({ monthCents: -18_500, monthAdjustmentsCents: -27_500 });
+    expect(everything(h, "2027-02-05")).not.toMatch(/acordad|Saldo de/);
   });
 
   it("los estimados de la lista suman lo pendiente al centavo, siempre a la tasa base", async () => {
@@ -252,7 +264,7 @@ describe("lista de pedidos", () => {
     const before = list("2027-02-01");
     voidStatement(closeJanuary().id);
     expect(list("2027-02-01")).toEqual(before);
-    expect(portalSummary(home(), "2027-02-01")).toMatchObject({ dueCents: 0, inReview: [{ month: "2027-01", totalCents: 136_000 }] });
+    expect(portalSummary(home(), "2027-02-01")).toMatchObject({ dueCents: 0, inReview: [{ month: "2027-01", totalCents: 136_000, adjustmentsCents: 0 }] });
     expect(portalStatements(home()).map((s) => s.status)).toEqual(["void"]);
   });
 

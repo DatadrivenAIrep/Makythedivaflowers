@@ -18,11 +18,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("meta_title")} — ${SITE.merchantName}`, robots: { index: false, follow: false } };
 }
 
-/** Draws the frame only. Without access the page is left bare, and it answers for itself. */
+/** Draws the frame only. Without access there is no frame, and the page answers for itself. */
 export default async function PortalLayout({ children, params }: Props) {
   const { locale, slug } = await params;
   const access = portalAccess(await signedInPartnerPhone(), slug, shopDateStr(new Date()));
-  if (!access.ok) return children;
+  if (!access.ok) {
+    return <main lang={locale} className="flex min-h-[100dvh] items-center justify-center bg-bone px-5 py-16 text-ink sm:px-6">{children}</main>;
+  }
 
   const notice = await agreementNotice(access.home, locale as Locale);
   return (

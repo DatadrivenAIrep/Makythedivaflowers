@@ -19,17 +19,29 @@ function rowKeys(orders: PortalOrder[]): string[] {
   });
 }
 
-export function PortalOrderList({ locale, orders }: { locale: Locale; orders: PortalOrder[] }) {
+type Props = {
+  locale: Locale;
+  orders: PortalOrder[];
+  /** In place of the rows. Drawn here, so that an open photo outlives a list that empties. */
+  empty: React.ReactNode;
+  headingRef: React.RefObject<HTMLElement | null>;
+};
+
+export function PortalOrderList({ locale, orders, empty, headingRef }: Props) {
   const [photo, setPhoto] = useState<OpenPhoto | null>(null);
   const keys = rowKeys(orders);
   return (
     <>
-      <ul className="border-t border-ink/10">
-        {orders.map((order, i) => (
-          <PortalOrderRow key={keys[i]} locale={locale} order={order} onPhoto={setPhoto} />
-        ))}
-      </ul>
-      <PortalPhoto locale={locale} photo={photo} onClose={() => setPhoto(null)} />
+      {orders.length > 0 ? (
+        <ul className="border-t border-ink/10">
+          {orders.map((order, i) => (
+            <PortalOrderRow key={keys[i]} locale={locale} order={order} onPhoto={setPhoto} />
+          ))}
+        </ul>
+      ) : (
+        empty
+      )}
+      <PortalPhoto locale={locale} photo={photo} onClose={() => setPhoto(null)} fallbackRef={headingRef} />
     </>
   );
 }

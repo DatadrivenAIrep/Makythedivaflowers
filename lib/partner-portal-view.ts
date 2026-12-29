@@ -57,12 +57,15 @@ export type PortalStatement = {
 
 export type PortalSummary = {
   month: string;
+  /** Adjustments included. */
   monthCents: number;
+  /** The part of monthCents that is not commission: balances carried and manual adjustments. Never their reasons. */
+  monthAdjustmentsCents: number;
   pendingCents: number;
   pendingCount: number;
   dueCents: number;
   /** Months that are over and not closed yet. */
-  inReview: { month: string; totalCents: number }[];
+  inReview: { month: string; totalCents: number; adjustmentsCents: number }[];
   recent: PortalOrder[];
 };
 
@@ -159,16 +162,18 @@ function toPortalOrders(entries: Entry[]): PortalOrder[] {
 export function portalSummary(home: Partner, today: string): PortalSummary {
   const account = readAccount(home, today);
   const month = monthOf(today);
+  const current = account.months.find((m) => m.month === month);
   const pending = pendingEstimate(home.id, today, account.orders);
   return {
     month,
-    monthCents: account.months.find((m) => m.month === month)?.totalCents ?? 0,
+    monthCents: current?.totalCents ?? 0,
+    monthAdjustmentsCents: current?.adjustmentsCents ?? 0,
     pendingCents: pending.commissionCents,
     pendingCount: pending.count,
     dueCents: account.statements.reduce((sum, s) => sum + (s.status === "open" ? s.totalCents : 0), 0),
     inReview: account.months
       .filter((m) => m.month < month && (m.lines.length > 0 || m.adjustments.length > 0))
-      .map((m) => ({ month: m.month, totalCents: m.totalCents })),
+      .map((m) => ({ month: m.month, totalCents: m.totalCents, adjustmentsCents: m.adjustmentsCents })),
     recent: toPortalOrders(entriesOf(home, today, account).slice(0, RECENT)),
   };
 }

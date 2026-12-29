@@ -3242,7 +3242,7 @@
       "ended": "Este convenio terminó el {date}. Puedes ver tu historial hasta el {until}."
     },
     "updating": {
-      "stale": "No pudimos actualizar esta página. Muestra lo que teníamos el {when}."
+      "stale": "Esta página muestra lo que teníamos el {when}. Estamos intentando actualizarla."
     },
     "home": {
       "title": "Tu comisión",
@@ -3254,6 +3254,7 @@
       "due_about": "Lo que Maky te debe por reportes cerrados.",
       "due_none": "No hay reportes cerrados por pagar.",
       "in_review": "{month} está en revisión: {amount}.",
+      "adjustments": "Incluye {amount} de saldos y ajustes.",
       "recent": "Pedidos recientes"
     },
     "orders": {
@@ -3293,7 +3294,7 @@
     },
     "reports": {
       "title": "Reportes",
-      "about": "Un reporte por cada mes, con todos sus pedidos.",
+      "about": "Cada reporte cubre un mes y los pedidos confirmados en él.",
       "none": "Aún no hay reportes. Maky envía uno después de cada mes con pedidos.",
       "orders": "{count, plural, one {# pedido} other {# pedidos}}",
       "open": "Por pagar, a más tardar el {date}",
@@ -3329,7 +3330,8 @@
       "qr_about": "Para imprimir en programas, tarjetas o un letrero. PNG sirve para casi todo; SVG es para una imprenta.",
       "qr_alt": "Código QR de tu link",
       "qr_png": "Bajar PNG",
-      "qr_svg": "Bajar SVG"
+      "qr_svg": "Bajar SVG",
+      "qr_failed": "No se pudo bajar el código QR. Revisa tu conexión e intenta de nuevo."
     },
     "not_found": {
       "title": "No encontramos esta página",

@@ -1,5 +1,5 @@
 "use client";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useRef, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -38,6 +38,7 @@ export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare
   const router = useRouter();
   const page = `/${locale}/partners/${slug}/orders`;
   const { data, stale, updatedAt } = usePortalData(`/api/partners/${slug}/orders${queryOf(filter)}`, initial, loadedAt);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [waiting, startFilter] = useTransition();
   const [chosen, choose] = useOptimistic(filter);
 
@@ -51,32 +52,26 @@ export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare
   const months = [...new Set([...data.months, ...(chosen.month ? [chosen.month] : [])])].sort().reverse();
   const filtered = filter.month !== undefined || filter.status !== undefined;
 
-  let list: React.ReactNode;
+  // Not the previous rows while waiting: they would pass for the new filter's.
+  const shown = waiting ? [] : data.orders;
+  let empty: React.ReactNode;
   if (waiting) {
-    // Not the previous rows: they would pass for the new filter's.
-    list = <p role="status" className="border-t border-ink/10 py-8 text-base text-ink/75">{tWait("sending")}</p>;
-  } else if (data.orders.length > 0) {
-    list = (
-      <>
-        {data.orders.some((o) => o.estimated) && <p className="mb-4 text-base leading-relaxed text-ink/75">{t("estimate_about")}</p>}
-        <PortalOrderList locale={locale} orders={data.orders} />
-      </>
-    );
+    empty = <p role="status" className="border-t border-ink/10 py-8 text-base text-ink/75">{tWait("sending")}</p>;
   } else if (filtered) {
-    list = (
+    empty = (
       <div className="border-t border-ink/10 py-8">
         <p className="text-base leading-relaxed text-ink/75">{t("no_match")}</p>
         <Link href={page} className={PORTAL_LINK}>{t("see_all")}</Link>
       </div>
     );
   } else {
-    list = <PortalNoOrders locale={locale} slug={slug} canShare={canShare} />;
+    empty = <PortalNoOrders locale={locale} slug={slug} canShare={canShare} />;
   }
 
   return (
     <>
       <PortalStale locale={locale} stale={stale} updatedAt={updatedAt} />
-      <h1 className={PORTAL_H1}>{t("title")}</h1>
+      <h1 ref={headingRef} tabIndex={-1} className={PORTAL_H1}>{t("title")}</h1>
       <p className="mt-4 max-w-prose text-base leading-relaxed text-ink/75">{t("about")}</p>
       <div className="mb-6 mt-6 grid gap-4 min-[360px]:grid-cols-2 md:max-w-xl">
         <Filter label={t("month")} value={chosen.month ?? ""} onChange={(month) => change({ ...chosen, month: month || undefined })}>
@@ -92,7 +87,8 @@ export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare
           {STATUSES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
         </Filter>
       </div>
-      {list}
+      {shown.some((o) => o.estimated) && <p className="mb-4 text-base leading-relaxed text-ink/75">{t("estimate_about")}</p>}
+      <PortalOrderList locale={locale} orders={shown} empty={empty} headingRef={headingRef} />
     </>
   );
 }

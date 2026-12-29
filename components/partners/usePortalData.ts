@@ -1,10 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePortalExit } from "@/components/partners/usePortalExit";
 
 const EVERY_MS = 60_000;
 /** Below EVERY_MS: a line that never answers must end up saying that the figures are old. */
 const GIVE_UP_MS = 30_000;
+/** From here on the figures say how old they are, even while newer ones are on their way. */
+const OLD_MS = 5 * 60_000;
 
 type Shown<T> = { data: T; updatedAt: Date; stale: boolean };
 
@@ -13,8 +15,7 @@ type Shown<T> = { data: T; updatedAt: Date; stale: boolean };
  * is when the server read `initial`: going Back can restore a page read long ago.
  */
 export function usePortalData<T>(url: string, initial: T, loadedAt: string): Shown<T> & { refresh(): void } {
-  const router = useRouter();
-  const pathname = usePathname();
+  const exit = usePortalExit();
   const source = `${url} ${loadedAt}`;
   const fromPage = { source, data: initial, updatedAt: new Date(loadedAt), stale: false };
   const [held, setHeld] = useState<Shown<T> & { source: string }>(fromPage);
@@ -29,17 +30,11 @@ export function usePortalData<T>(url: string, initial: T, loadedAt: string): Sho
     const mine = new AbortController();
     current.current = mine;
     const giveUp = setTimeout(() => mine.abort(), GIVE_UP_MS);
-    const leave = (to: string) => {
-      router.replace(to);
-      // Also drops the pages the browser still holds, with their names and amounts.
-      router.refresh();
-    };
+    setHeld((h) => (!h.stale && Date.now() - h.updatedAt.getTime() >= OLD_MS ? { ...h, stale: true } : h));
     try {
       const res = await fetch(url, { signal: mine.signal, cache: "no-store" });
       if (current.current !== mine) return;
-      const portal = `/${pathname.split("/")[1]}/partners`;
-      if (res.status === 401) return leave(`${portal}?next=${encodeURIComponent(pathname)}`);
-      if (res.status === 404) return leave(portal);
+      if (exit(res.status)) return;
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as T;
       if (current.current === mine) setHeld({ source, data, updatedAt: new Date(), stale: false });
@@ -48,7 +43,7 @@ export function usePortalData<T>(url: string, initial: T, loadedAt: string): Sho
     } finally {
       clearTimeout(giveUp);
     }
-  }, [url, source, pathname, router]);
+  }, [url, source, exit]);
 
   useEffect(() => {
     const update = () => {

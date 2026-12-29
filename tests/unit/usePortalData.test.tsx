@@ -69,6 +69,18 @@ describe("usePortalData", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it.each([[4, false], [6, true]])("al volver tras %i minutos, mientras contesta, las cifras viejas salen marcadas: %s", async (minutes, marked) => {
+    const { result } = open();
+    await setVisible("hidden");
+    await wait(minutes * MINUTE);
+    expect(result.current.stale).toBe(false);
+    const answerNow = slow();
+    await setVisible("visible");
+    expect(result.current).toMatchObject({ data: { n: 1 }, updatedAt: new Date(T0), stale: marked });
+    await answerNow({ n: 3 });
+    expect(result.current).toMatchObject({ data: { n: 3 }, stale: false });
+  });
+
   it("al recuperar la conexión pide de inmediato", async () => {
     open();
     await act(async () => { window.dispatchEvent(new Event("online")); });

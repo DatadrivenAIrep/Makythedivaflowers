@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Copy, DownloadSimple } from "@phosphor-icons/react/dist/ssr";
 import { PORTAL_BUTTON, PORTAL_H1, PORTAL_H2 } from "@/components/partners/styles";
+import { usePortalExit } from "@/components/partners/usePortalExit";
 import type { portalLinks } from "@/lib/partner-portal-view";
 import type { Locale } from "@/types/locale";
 
@@ -14,7 +15,6 @@ export function PortalLink({ locale, slug, links }: Props) {
   const t = useTranslations("partner_portal.share");
   const [buttonLang, setButtonLang] = useState<Locale>(locale);
   const snippet = buttonLang === "es" ? links.snippetEs : links.snippetEn;
-  const qr = (format: "png" | "svg") => `/api/partners/${slug}/qr?format=${format}`;
 
   if (!links.active) {
     return (
@@ -37,15 +37,8 @@ export function PortalLink({ locale, slug, links }: Props) {
         <h2 id="qr-title" className={PORTAL_H2}>{t("qr_title")}</h2>
         <p className={`${ABOUT} mt-2`}>{t("qr_about")}</p>
         {/* eslint-disable-next-line @next/next/no-img-element -- drawn by a private route */}
-        <img src={qr("svg")} alt={t("qr_alt")} width={176} height={176} className="mt-5 rounded-lg bg-white" />
-        <div className="mt-5 flex flex-wrap gap-3">
-          {(["png", "svg"] as const).map((format) => (
-            <a key={format} href={qr(format)} download className={PORTAL_BUTTON}>
-              <DownloadSimple aria-hidden size={20} />
-              {t(`qr_${format}`)}
-            </a>
-          ))}
-        </div>
+        <img src={qrUrl(slug, "svg")} alt={t("qr_alt")} width={176} height={176} className="mt-5 rounded-lg bg-white" />
+        <QrDownloads slug={slug} />
       </section>
 
       <section aria-labelledby="button-title" className="mt-12 border-t border-ink/10 pt-8">
@@ -67,6 +60,48 @@ export function PortalLink({ locale, slug, links }: Props) {
         {/* A new one per language: "copied" must not stay under a code that was not. */}
         <CopyField key={buttonLang} rows={5} value={snippet} label={t("code")} copy={t("copy_code")} copied={t("code_copied")} byHand={t("code_by_hand")} />
       </section>
+    </>
+  );
+}
+
+type QrFormat = "png" | "svg";
+const qrUrl = (slug: string, format: QrFormat) => `/api/partners/${slug}/qr?format=${format}`;
+
+/** Asked for first and saved after: a plain download link would save the "signed out" answer as the picture. */
+function QrDownloads({ slug }: { slug: string }) {
+  const t = useTranslations("partner_portal.share");
+  const exit = usePortalExit();
+  const [failed, setFailed] = useState(false);
+
+  async function download(format: QrFormat) {
+    setFailed(false);
+    try {
+      const res = await fetch(qrUrl(slug, format), { cache: "no-store" });
+      if (exit(res.status)) return;
+      if (!res.ok) throw new Error(String(res.status));
+      const file = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = file;
+      link.download = `qr-${slug}.${format}`;
+      link.click();
+      // Later: some browsers start to save after the click returns.
+      setTimeout(() => URL.revokeObjectURL(file), 60_000);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <>
+      <div className="mt-5 flex flex-wrap gap-3">
+        {(["png", "svg"] as const).map((format) => (
+          <button key={format} type="button" onClick={() => void download(format)} className={PORTAL_BUTTON}>
+            <DownloadSimple aria-hidden size={20} />
+            {t(`qr_${format}`)}
+          </button>
+        ))}
+      </div>
+      {failed && <p role="alert" className="mt-3 text-base leading-relaxed text-error">{t("qr_failed")}</p>}
     </>
   );
 }

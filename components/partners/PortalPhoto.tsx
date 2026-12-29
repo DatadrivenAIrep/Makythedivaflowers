@@ -8,7 +8,15 @@ import type { Locale } from "@/types/locale";
 /** A copy of what was tapped, so that an update of the list cannot change the photo being looked at. */
 export type OpenPhoto = { url: string; title: string; opener: HTMLElement };
 
-export function PortalPhoto({ locale, photo, onClose }: { locale: Locale; photo: OpenPhoto | null; onClose: () => void }) {
+type Props = {
+  locale: Locale;
+  photo: OpenPhoto | null;
+  onClose: () => void;
+  /** Takes the focus when an update removed the button that opened the photo. */
+  fallbackRef: React.RefObject<HTMLElement | null>;
+};
+
+export function PortalPhoto({ locale, photo, onClose, fallbackRef }: Props) {
   const t = useTranslations("partner_portal.photo");
   return (
     <Dialog.Root open={photo !== null} onOpenChange={(open) => !open && onClose()}>
@@ -20,7 +28,7 @@ export function PortalPhoto({ locale, photo, onClose }: { locale: Locale; photo:
             aria-describedby={undefined}
             onCloseAutoFocus={(e) => {
               e.preventDefault();
-              photo.opener.focus();
+              (photo.opener.isConnected ? photo.opener : fallbackRef.current)?.focus();
             }}
             className="fixed inset-0 z-50 flex flex-col gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)] text-bone outline-none"
           >

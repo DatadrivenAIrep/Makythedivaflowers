@@ -39,7 +39,7 @@ const order = (over: Partial<PortalOrder> = {}): PortalOrder => ({
   baseCents: 45_000, commissionCents: 9_000, estimated: false, month: "2026-12", report: null, ...over,
 });
 const summary = (over: Partial<PortalSummary> = {}): PortalSummary => ({
-  month: "2026-12", monthCents: 136_000, pendingCents: 18_000, pendingCount: 2, dueCents: 94_050, inReview: [], recent: [order()], ...over,
+  month: "2026-12", monthCents: 136_000, monthAdjustmentsCents: 0, pendingCents: 18_000, pendingCount: 2, dueCents: 94_050, inReview: [], recent: [order()], ...over,
 });
 const statement = (over: Partial<PortalStatement> = {}): PortalStatement => ({
   id: "st-1", number: "FC-1001", month: "2026-11", orderCount: 3, totalCents: 94_050, status: "open", dueDate: "2026-12-15",
@@ -82,10 +82,20 @@ describe("Inicio", () => {
     expect(screen.getByText("−$40.50")).toBeInTheDocument();
   });
 
+  it.each([
+    ["en", "Includes −$300.00 in balances and adjustments."], ["es", "Incluye −$300.00 de saldos y ajustes."],
+  ] as const)("los saldos y ajustes del mes se dicen aparte, y sin ellos no hay línea (%s)", (locale, line) => {
+    const { unmount } = home({ monthCents: -21_000, monthAdjustmentsCents: -30_000 }, locale);
+    expect(screen.getByText("−$210.00").parentElement).toHaveTextContent(line);
+    unmount();
+    home({}, locale);
+    expect(document.body).not.toHaveTextContent(/Includes|Incluye/);
+  });
+
   it("una línea por cada mes en revisión, y ninguna si no hay", () => {
-    const { unmount } = home({ inReview: [{ month: "2026-10", totalCents: 50_000 }, { month: "2026-11", totalCents: -1_000 }] });
-    expect(screen.getByText(/October 2026/)).toHaveTextContent("October 2026 is in review: $500.00.");
-    expect(screen.getByText(/November 2026/)).toHaveTextContent("November 2026 is in review: −$10.00.");
+    const { unmount } = home({ inReview: [{ month: "2026-10", totalCents: 50_000, adjustmentsCents: 0 }, { month: "2026-11", totalCents: -1_000, adjustmentsCents: -5_000 }] });
+    expect(screen.getByText(/October 2026/)).toHaveTextContent(/^October 2026 is in review: \$500\.00\.$/);
+    expect(screen.getByText(/November 2026/)).toHaveTextContent("November 2026 is in review: −$10.00. Includes −$50.00 in balances and adjustments.");
     unmount();
     home();
     expect(screen.queryByText(/in review/)).toBeNull();
@@ -187,6 +197,26 @@ describe("la foto", () => {
   });
 });
 
+describe("la foto cuando su pedido sale de la lista", () => {
+  const withPhoto = order({ photoUrl: "/mia" });
+  const others = [order({ number: 9, title: { en: "Rose spray", es: "Spray" } })];
+  it.each([
+    ["Pedidos, lista vacía", () => orders([withPhoto]), { months: [], orders: [] }, "Orders"],
+    ["Pedidos, queda otro", () => orders([withPhoto]), { months: ["2026-12"], orders: others }, "Orders"],
+    ["Inicio, lista vacía", () => home({ recent: [withPhoto] }), summary({ recent: [] }), "Recent orders"],
+  ])("%s: sigue abierta, y al cerrarla el foco va al título", async (_name, start, next, heading) => {
+    start();
+    await userEvent.click(screen.getByRole("button", { name: "View photo: White wreath" }));
+    answers(next);
+    await returnToTab();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "View photo: White wreath", hidden: true })).toBeNull());
+    expect(screen.getByRole("dialog", { name: "White wreath" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("heading", { name: heading })).toHaveFocus();
+  });
+});
+
 describe("al actualizar", () => {
   it("el foco sigue en el mismo pedido aunque entre otro encima", async () => {
     const mine = order({ photoUrl: "/mia" });
@@ -206,7 +236,7 @@ describe("al actualizar", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     await returnToTab();
     await waitFor(() => expect(screen.getByRole("status").textContent!.replace(/\s/g, " "))
-      .toBe("We could not update this page. It shows what we had on Dec 29, 3:42 PM."));
+      .toBe("This page shows what we had on Dec 29, 3:42 PM. We are trying to update it."));
     expect(screen.getByText("$1,360.00")).toBeInTheDocument();
   });
 });
@@ -274,6 +304,13 @@ describe("Pedidos", () => {
 });
 
 describe("Reportes", () => {
+  it.each([["en", "Each report covers one month and the orders confirmed for it."], ["es", "Cada reporte cubre un mes y los pedidos confirmados en él."]] as const)(
+    "explica qué es cada uno (%s)", (locale, about) => {
+      reports([statement()], locale);
+      expect(screen.getByText(about)).toBeInTheDocument();
+    },
+  );
+
   it("uno por pagar: mes, número, total, fecha límite y el PDF en otra pestaña y en su idioma", () => {
     reports([statement()], "es");
     const row = rows()[0];
@@ -348,11 +385,44 @@ describe("Mi link", () => {
     expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(links.url);
   });
 
-  it("el QR se baja en los dos formatos", () => {
-    link();
-    for (const [name, format] of [["Download PNG", "png"], ["Download SVG", "svg"]]) {
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", `/api/partners/a/qr?format=${format}`);
-    }
+  describe("bajar el QR", () => {
+    const saved: { name: string; href: string }[] = [];
+    beforeEach(() => {
+      saved.length = 0;
+      vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: () => "blob:qr", revokeObjectURL: () => {} }));
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        saved.push({ name: this.download, href: this.href });
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+    const download = (name = "Download PNG") => userEvent.click(screen.getByRole("button", { name }));
+
+    it("en los dos formatos", async () => {
+      fetchMock.mockResolvedValue({ ok: true, status: 200, blob: async () => new Blob(["x"]) });
+      link();
+      await download();
+      await download("Download SVG");
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/partners/a/qr?format=png", "/api/partners/a/qr?format=svg"]);
+      expect(saved).toEqual([{ name: "qr-a.png", href: "blob:qr" }, { name: "qr-a.svg", href: "blob:qr" }]);
+    });
+
+    it("con la sesión vencida lleva al acceso y no guarda nada", async () => {
+      fetchMock.mockResolvedValue({ ok: false, status: 401 });
+      link();
+      await download();
+      expect(router.replace).toHaveBeenCalledWith("/en/partners?next=%2Fen%2Fpartners%2Fa");
+      expect(saved).toEqual([]);
+    });
+
+    it("sin conexión o con un fallo lo dice y no guarda nada", async () => {
+      link();
+      await download();
+      expect(await screen.findByRole("alert")).toHaveTextContent("The QR code could not be downloaded. Check your connection and try again.");
+      fetchMock.mockResolvedValue({ ok: false, status: 500 });
+      await download();
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(saved).toEqual([]);
+    });
   });
 
   it.each([["en", "Your link does not earn commission right now."], ["es", "Tu link no suma comisión por ahora."]] as const)(

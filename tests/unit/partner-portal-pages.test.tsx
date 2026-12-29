@@ -44,6 +44,7 @@ const home = await import("@/app/[locale]/partners/[slug]/page");
 const ordersPage = await import("@/app/[locale]/partners/[slug]/orders/page");
 const reportsPage = await import("@/app/[locale]/partners/[slug]/reports/page");
 const linkPage = await import("@/app/[locale]/partners/[slug]/link/page");
+const restPage = await import("@/app/[locale]/partners/[slug]/[...rest]/page");
 const PortalNotFound = (await import("@/app/[locale]/partners/[slug]/not-found")).default;
 const robots = (await import("@/app/robots")).default;
 const sitemap = (await import("@/app/sitemap")).default;
@@ -211,6 +212,16 @@ describe("las cuatro páginas", () => {
   });
 });
 
+describe("una dirección inventada dentro de una funeraria", () => {
+  const openRest = (slug: string) => restPage.default({ params: Promise.resolve({ locale: "en", slug }) });
+  it("comprueba el acceso como las demás y luego no encuentra nada", async () => {
+    await expect(openRest(A)).rejects.toThrow(new RegExp(`^REDIRECT /en/partners\\?next=%2Fen%2Fpartners%2F${A}$`));
+    person(a);
+    signedIn();
+    for (const slug of [A, B]) await expect(openRest(slug)).rejects.toThrow("NOT_FOUND");
+  });
+});
+
 describe("la página no encontrada", () => {
   it.each([["en", "We could not find this page"], ["es", "No encontramos esta página"]] as const)(
     "en su idioma, vuelve al portal y no a la tienda (%s)", (locale, title) => {
@@ -222,11 +233,21 @@ describe("la página no encontrada", () => {
 });
 
 describe("el marco", () => {
+  it("la página no encontrada queda en un solo <main>, con marco y sin él", async () => {
+    person(a);
+    signedIn();
+    for (const slug of [A, B]) {
+      const node = await layout.default({ params: Promise.resolve({ locale: "es", slug }), children: <PortalNotFound /> });
+      expect(draw(node, "es").match(/<main/g)).toHaveLength(1);
+    }
+  });
+
   it("sin permiso no dibuja nada suyo: la página decide", async () => {
     person(a);
-    expect(await openFrame(A)).toBe("<p>contenido</p>");
+    const bare = /^<main [^>]*><p>contenido<\/p><\/main>$/;
+    expect(await openFrame(A)).toMatch(bare);
     signedIn();
-    expect(await openFrame(B)).toBe("<p>contenido</p>");
+    expect(await openFrame(B)).toMatch(bare);
   });
 
   it("con permiso muestra la funeraria, sin nada de su ficha", async () => {

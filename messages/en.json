@@ -3242,7 +3242,7 @@
       "ended": "This agreement ended on {date}. You can see your history until {until}."
     },
     "updating": {
-      "stale": "We could not update this page. It shows what we had on {when}."
+      "stale": "This page shows what we had on {when}. We are trying to update it."
     },
     "home": {
       "title": "Your commission",
@@ -3254,6 +3254,7 @@
       "due_about": "What Maky owes you for closed reports.",
       "due_none": "No closed report is waiting to be paid.",
       "in_review": "{month} is in review: {amount}.",
+      "adjustments": "Includes {amount} in balances and adjustments.",
       "recent": "Recent orders"
     },
     "orders": {
@@ -3293,7 +3294,7 @@
     },
     "reports": {
       "title": "Reports",
-      "about": "One report for each month, with every order in it.",
+      "about": "Each report covers one month and the orders confirmed for it.",
       "none": "No reports yet. Maky sends one after each month with orders.",
       "orders": "{count, plural, one {# order} other {# orders}}",
       "open": "To be paid by {date}",
@@ -3329,7 +3330,8 @@
       "qr_about": "To print on programs, cards or a sign. PNG works for most uses; SVG is for a print shop.",
       "qr_alt": "QR code of your link",
       "qr_png": "Download PNG",
-      "qr_svg": "Download SVG"
+      "qr_svg": "Download SVG",
+      "qr_failed": "The QR code could not be downloaded. Check your connection and try again."
     },
     "not_found": {
       "title": "We could not find this page",
