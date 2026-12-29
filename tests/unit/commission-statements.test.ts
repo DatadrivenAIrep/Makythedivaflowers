@@ -493,6 +493,24 @@ describe("correcciones", () => {
     expect(settledCommission(s.id)).toBe(145_000);
   });
 
+  it("un saldo pendiente después de descartar no propone nada, y al cobrarlo se paga desde lo congelado", async () => {
+    const s = closeJanuary();
+    await editTotal("o2", 250_000);
+    await settleBalance("o2", "maky", "cash");
+    dismiss(s.id, 9_000);
+    await editTotal("o2", 260_000);
+    expect(proposedCorrections(h)).toEqual([]);
+    await refer("o3", null);
+    const [removed] = proposedCorrections(h);
+    expect(removed).toMatchObject({ diffCents: -30_000, orders: [{ orderId: "o3", nowCents: 0 }] });
+    expect(removed.orders).toHaveLength(1);
+    dismiss(s.id, -30_000);
+    await settleBalance("o2", "maky", "cash");
+    expect(proposedCorrections(h)).toMatchObject([{
+      diffCents: 12_000, orders: [{ orderId: "o2", wasCents: 220_000, nowCents: 260_000 }],
+    }]);
+  });
+
   it("al anular se borran sus correcciones, y el reporte nuevo parte de cero", async () => {
     const first = closeJanuary();
     await refer("o3", null);

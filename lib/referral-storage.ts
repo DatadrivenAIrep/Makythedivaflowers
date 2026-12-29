@@ -107,25 +107,30 @@ export async function setReferral(input: {
   runMigrations();
   const { orderId, homeId, actor } = input;
   const via = homeId === null ? null : input.via;
-  const { before, after } = withTransaction(() => {
+  const { before, after, moved } = withTransaction(() => {
     const db = getDb();
     const row = db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as OrderRow | undefined;
     if (!row) throw new ReferralError("order_not_found");
     if (homeId !== null) assertAttributable(rowToOrder(row), homeId);
     const before = readRow(orderId);
-    // Confirming the home it already has must not overwrite how the order got there.
-    if (before && before.homeId === homeId) return { before, after: before };
     const now = new Date().toISOString();
+    // Confirming the home it already has keeps how the order got there, but it
+    // becomes the shop's mark: a later link must not replace it.
+    if (before && before.homeId === homeId) {
+      if (before.actor === actor) return { before, after: before, moved: false };
+      db.prepare("UPDATE order_referrals SET actor = ?, updated_at = ? WHERE order_id = ?").run(actor, now, orderId);
+      return { before, after: readRow(orderId) as Referral, moved: false };
+    }
     db.prepare(
       `INSERT INTO order_referrals (order_id, home_id, via, actor, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(order_id) DO UPDATE SET
          home_id = excluded.home_id, via = excluded.via, actor = excluded.actor, updated_at = excluded.updated_at`,
     ).run(orderId, homeId, via, actor, now, now);
-    return { before, after: readRow(orderId) as Referral };
+    return { before, after: readRow(orderId) as Referral, moved: true };
   });
   // A first «No» is saved so it stops being suggested, but no attribution changed.
-  if (after !== before && (homeId !== null || before?.homeId)) {
+  if (moved && (homeId !== null || before?.homeId)) {
     const label = (r: Referral | null) => r?.homeName ?? "sin funeraria";
     await recordOrderChange({
       orderId, actor, kind: "referral", summary: `Referido: ${label(before)} → ${label(after)}`,

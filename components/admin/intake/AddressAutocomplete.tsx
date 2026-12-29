@@ -23,7 +23,8 @@ type Suggestion = CustomerSuggestion | PlaceSuggestion;
 
 type Props = {
   value: string;
-  onChange: (value: string) => void;
+  /** `replaced`: a Google suggestion was picked, so this is another place even if its details never arrive. */
+  onChange: (value: string, replaced?: boolean) => void;
   onSelect: (address: Address) => void;
   label: string;
 };
@@ -111,7 +112,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label }
       return;
     }
     // Place — need to fetch details for structured address
-    onChange(s.mainText);
+    onChange(s.mainText, true);
     try {
       const res = await fetch(`/api/admin/places/detail?placeId=${encodeURIComponent(s.placeId)}`);
       if (!res.ok) return;

@@ -175,6 +175,38 @@ describe("el nombre del lugar y la dirección", () => {
   });
 });
 
+describe("sugerencia de Google y marca de lugar escrito a mano", () => {
+  it("elegir una sugerencia de Google borra el lugar aunque el detalle falle", async () => {
+    stubServer({
+      "/api/admin/customers/search": () => json({ results: [] }),
+      "/api/admin/places/autocomplete": () => json({ suggestions: [{ placeId: "p1", mainText: "75 Willis Ave", secondaryText: "Mineola, NY" }] }),
+      "/api/admin/places/detail": () => json({ error: "down" }, 500),
+    });
+    render(<Block initial={{ funeral: false, address: address("75 Mineola Ave", { placeName: "Roslyn FH" }) }} />);
+    fireEvent.mouseDown(await screen.findByRole("button", { name: /75 Willis Ave/ }));
+    expect(street().value).toBe("75 Willis Ave");
+    expect(place().value).toBe("");
+  });
+
+  it("una dirección reemplazada entera ya no cuenta como escrita a mano", () => {
+    stubServer();
+    let current: FulfillmentState = {
+      method: "delivery", recipient: { name: "", phone: "" }, address: address("75 Mineola Ave"),
+      window: { date: "2099-01-01", slot: "midday" }, cardMessage: "",
+    };
+    const onChange = vi.fn((v: FulfillmentState) => { current = v; });
+    const ui = () => <FulfillmentBlock value={current} onChange={onChange} />;
+    const view = render(ui());
+    fireEvent.change(place(), { target: { value: "Casa Ruiz" } });
+    view.rerender(ui());
+    // A draft restored into the same form: same name, not typed this time.
+    current = { ...current, address: address("9 Past Ave", { placeName: "Casa Ruiz" }) };
+    view.rerender(ui());
+    fireEvent.change(street(), { target: { value: "40 Past Ave" } });
+    expect(current.address).not.toHaveProperty("placeName");
+  });
+});
+
 describe("Referido por en Nueva orden", () => {
   function start() {
     stubServer({ "/api/admin/funeral-homes": homes });

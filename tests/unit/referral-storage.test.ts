@@ -146,14 +146,18 @@ describe("corrección a mano", () => {
     expect(await assign("o1", a.id)).toMatchObject({ homeId: a.id, homeName: NAME, via: "phone", actor: "maky" });
   });
 
-  it("asignar la funeraria que ya tiene conserva la vía y no escribe nada", async () => {
+  it("confirmar la funeraria que ya tiene la marca como del personal: conserva la vía, sin historial", async () => {
     const a = partner();
+    const b = partner("Otra Funeraria", MINEOLA);
     await order("o1", { source: "web" });
     claimReferralFromCookie("o1", cookie(a.slug!, "qr"), NOW);
-    const first = getReferral("o1");
-    expect(await setReferral({ orderId: "o1", homeId: a.id, via: "confirmed", actor: "maky" })).toEqual(first);
-    expect(getReferral("o1")).toEqual(first);
+    const confirmed = await setReferral({ orderId: "o1", homeId: a.id, via: "confirmed", actor: "maky" });
+    expect(confirmed).toMatchObject({ homeId: a.id, via: "qr", actor: "maky" });
+    expect(confirmed.at).not.toBe(NOW.toISOString());
     expect(await listOrderHistory("o1")).toEqual([]);
+    // A later link must not replace what staff confirmed.
+    claimReferralFromCookie("o1", cookie(b.slug!), NOW);
+    expect(getReferral("o1")).toEqual(confirmed);
   });
 
   it("corregir a mano gana y queda en el historial", async () => {
