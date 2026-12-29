@@ -9,6 +9,7 @@ import { SITE } from "@/data/site";
 import { SMALLER_SYMPATHY_SLUGS, SYMPATHY_PRODUCT_SLUGS } from "@/data/sympathy-pieces";
 import { getActivePartnerBySlug } from "@/lib/funeral-partners";
 import { formatAddressLine } from "@/lib/format";
+import { RememberReferral } from "@/components/sympathy/RememberReferral";
 import { SympathyProductSection } from "@/components/sympathy/SympathySmallerPieces";
 import type { Partner } from "@/types/funeral-partner";
 
@@ -50,6 +51,7 @@ export default async function FuneralHomePage({ params }: Props) {
 
   return (
     <main className="bg-bone text-ink">
+      {partner.slug && <RememberReferral slug={partner.slug} />}
       <header className="mx-auto max-w-[var(--container-max)] px-6 pt-12 md:pt-20">
         <h1 className="max-w-3xl font-display text-4xl leading-[1.05] tracking-tighter text-ink md:text-5xl">
           {t("title", { name: partner.name })}

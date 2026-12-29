@@ -3,7 +3,7 @@
 import "server-only";
 import { getActivePartnerBySlug } from "@/lib/funeral-partners";
 import { siteBaseUrl } from "@/lib/invoice-links";
-import { encodeReferral, REFERRAL_COOKIE, REFERRAL_DAYS } from "@/lib/referral-cookie";
+import { encodeReferral, readReferral, REFERRAL_COOKIE, REFERRAL_DAYS } from "@/lib/referral-cookie";
 import type { Locale } from "@/types/locale";
 import type { Partner } from "@/types/funeral-partner";
 
@@ -45,9 +45,12 @@ function visitorLocale(req: Request): Locale {
 }
 
 // Behind the host's proxy req.url can carry an internal host; the headers carry the public one.
+function publicHost(req: Request): string {
+  return req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
+}
+
 function isLocalRequest(req: Request): boolean {
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
-  const name = host.split(":")[0];
+  const name = publicHost(req).split(":")[0];
   return name === "localhost" || name === "127.0.0.1";
 }
 
@@ -60,6 +63,43 @@ function findPartner(slug: string): Partner | null {
   }
 }
 
+function referralCookie(req: Request, slug: string, via: "web" | "qr"): string {
+  return [
+    `${REFERRAL_COOKIE}=${encodeReferral(slug, via, new Date())}`,
+    "HttpOnly",
+    ...(isLocalRequest(req) ? [] : ["Secure"]),
+    "SameSite=Lax",
+    "Path=/",
+    `Max-Age=${REFERRAL_DAYS * 86_400}`,
+  ].join("; ");
+}
+
+/** Browsers write both headers themselves, so another site's page cannot fake them. */
+function isOwnPage(req: Request): boolean {
+  const site = req.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin";
+  // Older browsers only send Origin.
+  try {
+    return new URL(req.headers.get("origin") ?? "").host === publicHost(req);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The home's page was opened, maybe from an address someone copied: it counts
+ * like its link. A cookie still good for this home stays, so that a QR visit
+ * is not rewritten as web. Always 204: the family never sees this fail.
+ */
+export function rememberReferral(req: Request, slug: string): Response {
+  const headers = new Headers({ "Cache-Control": "private, no-store" });
+  const partner = isOwnPage(req) ? findPartner(slug) : null;
+  if (partner?.slug && readReferral(req.headers.get("cookie"), new Date())?.slug !== partner.slug) {
+    headers.set("Set-Cookie", referralCookie(req, partner.slug, "web"));
+  }
+  return new Response(null, { status: 204, headers });
+}
+
 export function followReferral(req: Request, slug: string, via: "web" | "qr"): Response {
   const locale = visitorLocale(req);
   const partner = findPartner(slug);
@@ -68,16 +108,6 @@ export function followReferral(req: Request, slug: string, via: "web" | "qr"): R
     "Cache-Control": "private, no-store",
     Location: partner?.slug ? `/${locale}/funeral-homes/${partner.slug}` : `/${locale}/sympathy`,
   });
-  if (partner?.slug) {
-    const cookie = [
-      `${REFERRAL_COOKIE}=${encodeReferral(partner.slug, via, new Date())}`,
-      "HttpOnly",
-      ...(isLocalRequest(req) ? [] : ["Secure"]),
-      "SameSite=Lax",
-      "Path=/",
-      `Max-Age=${REFERRAL_DAYS * 86_400}`,
-    ];
-    headers.set("Set-Cookie", cookie.join("; "));
-  }
+  if (partner?.slug) headers.set("Set-Cookie", referralCookie(req, partner.slug, via));
   return new Response(null, { status: 307, headers });
 }

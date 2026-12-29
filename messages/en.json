@@ -338,7 +338,7 @@
       },
       "cookies": {
         "heading": "Cookies and Tracking",
-        "p1": "Our website uses cookies to remember your preferences, keep you signed in, and understand how visitors use our site. You can disable cookies through your browser settings, though this may affect some features of our website. If you arrive from a funeral home's link or QR code, we keep a cookie for 30 days so your order can be credited to that funeral home.",
+        "p1": "Our website uses cookies to remember your preferences, keep you signed in, and understand how visitors use our site. You can disable cookies through your browser settings, though this may affect some features of our website. If you arrive from a funeral home's link or QR code, or open its page on our site, we keep a cookie for 30 days so your order can be credited to that funeral home.",
         "p2": "We may use third-party analytics tools that place their own cookies. These tools help us understand aggregate traffic patterns. We do not use these tools to identify individual visitors."
       },
       "rights": {

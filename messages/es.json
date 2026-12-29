@@ -338,7 +338,7 @@
       },
       "cookies": {
         "heading": "Cookies y seguimiento",
-        "p1": "Nuestro sitio web utiliza cookies para recordar tus preferencias, mantenerte conectado y entender cómo los visitantes usan nuestro sitio. Puedes deshabilitar las cookies a través de la configuración de tu navegador, aunque esto puede afectar algunas funciones de nuestro sitio web. Si llegas desde el enlace o el código QR de una funeraria, guardamos una cookie durante 30 días para atribuirle tu pedido.",
+        "p1": "Nuestro sitio web utiliza cookies para recordar tus preferencias, mantenerte conectado y entender cómo los visitantes usan nuestro sitio. Puedes deshabilitar las cookies a través de la configuración de tu navegador, aunque esto puede afectar algunas funciones de nuestro sitio web. Si llegas desde el enlace o el código QR de una funeraria, o abres su página en nuestro sitio, guardamos una cookie durante 30 días para atribuirle tu pedido.",
         "p2": "Podemos usar herramientas de análisis de terceros que colocan sus propias cookies. Estas herramientas nos ayudan a entender los patrones de tráfico agregados. No usamos estas herramientas para identificar visitantes individuales."
       },
       "rights": {
