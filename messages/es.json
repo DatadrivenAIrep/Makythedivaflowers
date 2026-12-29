@@ -153,6 +153,7 @@
       "max_note": "El máximo que podemos agregar es {amount}."
     },
     "in_memory_of": "En memoria de",
+    "deliver_to_home": "Entregar en {home}",
     "place": "Lugar"
   },
   "confirmation": {

@@ -11,6 +11,7 @@ import type { Stripe as StripeJs, StripeElements } from "@stripe/stripe-js";
 import { Button } from "@/components/ui/Button";
 import { ContactStep } from "@/components/checkout/ContactStep";
 import { DeliveryStep } from "@/components/checkout/DeliveryStep";
+import { useFuneralHomeDelivery } from "@/components/checkout/useFuneralHomeDelivery";
 import { StripePaymentStep } from "@/components/checkout/StripePaymentStep";
 import GiftCardField from "@/components/checkout/GiftCardField";
 import { PromoCodeField, type AppliedPromo } from "@/components/checkout/PromoCodeField";
@@ -24,10 +25,10 @@ import { useCartStore, type CartLine } from "@/lib/cart-store";
 import { useUIStore } from "@/lib/ui-store";
 import { checkoutSchema, type CheckoutInput } from "@/schemas/checkout";
 import { resolveCartLines, cartSubtotalCents } from "@/lib/cart-helpers";
+import { hasSympathyPiece } from "@/lib/sympathy-cart";
 import { computeOrderTotals, computeDeliveryCentsForZip } from "@/lib/totals";
 import { usePricedProducts } from "@/components/catalog/PricedCatalog";
 import type { Locale } from "@/types/locale";
-import type { Address } from "@/types/address";
 import { SPRING } from "@/lib/motion";
 import {
   trackBeginCheckout,
@@ -187,67 +188,11 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
     stripeRef.current = { stripe, elements };
   }, []);
 
-  // A shopper who came through a funeral home's link: the checkout starts out
-  // delivering there. What they type always wins.
-  const [referred, setReferred] = useState(false);
-  const typedPlaceRef = useRef<string | undefined>(undefined);
-  const prefillRef = useRef<{ street1: string; phone: string } | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/referral", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { home?: { name: string; phone: string | null; address: Address } | null } | null) => {
-        const home = d?.home;
-        if (cancelled || !home) return;
-        setReferred(true);
-        // Read now, not when the request left: they may have typed or chosen pickup since.
-        if (form.getValues("delivery.method") !== "delivery") return;
-        const typed = [
-          form.getValues("delivery.address.street1"),
-          form.getValues("delivery.address.placeName"),
-          form.getValues("delivery.recipient.phone"),
-        ];
-        if (typed.some((v) => v?.trim())) return;
-        const { street1, street2, city, state, zip } = home.address;
-        form.setValue("delivery.address.placeName", home.name);
-        form.setValue("delivery.address.street1", street1);
-        form.setValue("delivery.address.street2", street2 ?? "");
-        form.setValue("delivery.address.city", city);
-        form.setValue("delivery.address.state", state);
-        form.setValue("delivery.address.zip", zip);
-        if (home.phone) {
-          form.setValue("delivery.recipient.phone", home.phone);
-          prefillRef.current = { street1, phone: home.phone };
-        }
-        // «Continue» may already have complained about the empty fields.
-        form.clearErrors(["delivery.address", "delivery.recipient.phone"]);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [form]);
+  const sympathyCart = useMemo(() => hasSympathyPiece(resolved.map((r) => r.product)), [resolved]);
+  const funeralHome = useFuneralHomeDelivery(form, sympathyCart);
 
   const method = form.watch("delivery.method");
   const zipValue = form.watch("delivery.address.zip");
-  // The funeral home's phone must not receive the pickup texts. It comes back
-  // with delivery, if nothing was typed over what was prefilled.
-  const phoneTakenOutRef = useRef(false);
-  useEffect(() => {
-    const prefill = prefillRef.current;
-    if (!prefill) return;
-    const phone = form.getValues("delivery.recipient.phone");
-    if (method === "pickup") {
-      if (phone !== prefill.phone) return;
-      form.setValue("delivery.recipient.phone", "");
-      phoneTakenOutRef.current = true;
-    } else if (phoneTakenOutRef.current) {
-      phoneTakenOutRef.current = false;
-      if (phone || form.getValues("delivery.address.street1") !== prefill.street1) return;
-      form.setValue("delivery.recipient.phone", prefill.phone);
-      form.clearErrors("delivery.recipient.phone");
-    }
-  }, [method, form]);
   const isPickup = method === "pickup";
   const zipFee = isPickup ? 0 : computeDeliveryCentsForZip(zipValue ?? "");
   const deliveryPending = !isPickup && zipFee === null;
@@ -567,7 +512,7 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
           onHeaderClick={() => setOpen("delivery")}
           reduce={!!reduce}
         >
-          <DeliveryStep form={form} referred={referred} typedPlaceRef={typedPlaceRef} />
+          <DeliveryStep form={form} funeralHome={funeralHome} />
           {loyaltyNoticeEl}
           <div className="pt-4 flex gap-3">
             <Button type="button" variant="ghost" size="md" onClick={() => setOpen("contact")}>

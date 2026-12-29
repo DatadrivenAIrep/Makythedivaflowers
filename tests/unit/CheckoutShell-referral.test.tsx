@@ -3,15 +3,19 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CheckoutShell } from "@/components/checkout/CheckoutShell";
 
-const { push, cartState, uiState } = vi.hoisted(() => ({
+const { push, cartState, uiState, cartOf } = vi.hoisted(() => {
+  const cartOf = (productId: string) => [{ kind: "catalog" as const, productId, variantId: "standard", addOnIds: [] as string[], qty: 1 }];
+  return ({
+  cartOf,
   push: vi.fn(),
   cartState: {
-    lines: [{ kind: "catalog" as const, productId: "p-arr-m01", variantId: "standard", addOnIds: [] as string[], qty: 1 }],
+    lines: cartOf("p-sym-royal-01"),
     clear: vi.fn(),
     cardMessage: "",
   },
   uiState: { closeDrawer: vi.fn() },
-}));
+  });
+});
 
 vi.mock("next-intl", () => ({ useTranslations: () => (k: string) => k, useLocale: () => "en" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -57,6 +61,7 @@ let fail: (e: Error) => void;
 const fetchMock = vi.fn();
 
 beforeEach(() => {
+  cartState.lines = cartOf("p-sym-royal-01");
   const referral = new Promise<Response>((resolve, reject) => { arrive = resolve; fail = reject; });
   fetchMock.mockReset();
   fetchMock.mockImplementation((url: string) =>
@@ -133,7 +138,9 @@ describe("CheckoutShell for a referred shopper", () => {
     expect(field(id).value).toBe(typed);
     expect(field("ck-city").value).toBe("");
     expect(field("ck-place").value).toBe("");
-    expect(screen.getByText("in_memory_of")).toBeInTheDocument();
+    expect(screen.getByText("recipient_name")).toBeInTheDocument();
+    expect(screen.queryByText("in_memory_of")).toBeNull();
+    expect(screen.getByRole("button", { name: "deliver_to_home" })).toBeInTheDocument();
   });
 
   it("si ya eligió recoger, no lo devuelve a entrega", async () => {
@@ -148,17 +155,144 @@ describe("CheckoutShell for a referred shopper", () => {
     expect(field("ck-street1").value).toBe("");
   });
 
-  it("al cambiar la calle a mano el nombre del lugar se va", async () => {
+  it("otro número de casa quita todo lo que puso la precarga y vuelve el destinatario normal", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await referralAnswers({ ...HOME, address: { ...HOME.address, street2: "Suite 2" } });
+    await reachDeliveryStep(user);
+    expect(field("ck-street2").value).toBe("Suite 2");
+    await user.type(field("ck-rname"), "Rosa Alvarez");
+    await user.clear(field("ck-street1"));
+    await user.type(field("ck-street1"), "9 Party Ln");
+
+    for (const id of ["ck-place", "ck-rphone", "ck-street2", "ck-city", "ck-zip", "ck-rname"]) {
+      expect(field(id).value, id).toBe("");
+    }
+    expect(screen.getByText("recipient_name")).toBeInTheDocument();
+    expect(screen.queryByText("in_memory_of")).toBeNull();
+
+    await user.type(field("ck-rphone"), "5165557777");
+    await user.type(field("ck-city"), "Mineola");
+    await user.type(field("ck-zip"), "11501");
+    const body = await sentForm(user);
+    expect(body.form.delivery.recipient).toEqual({ name: "John Smith", phone: "5165557777" });
+    expect(body.form.delivery.address).toMatchObject({ street1: "9 Party Ln", city: "Mineola", zip: "11501" });
+    expect(body.form.delivery.address.placeName || undefined).toBeUndefined();
+  });
+
+  it("otro número de casa no borra lo que escribió el comprador", async () => {
     const user = userEvent.setup();
     render(<CheckoutShell locale="en" />);
     await referralAnswers();
     await reachDeliveryStep(user);
+    for (const [id, typed] of [["ck-place", "St. Mary Chapel"], ["ck-rphone", "5165559999"], ["ck-city", "Mineola"], ["ck-zip", "11501"]]) {
+      await user.clear(field(id));
+      await user.type(field(id), typed);
+    }
     await user.clear(field("ck-street1"));
     await user.type(field("ck-street1"), "9 Party Ln");
 
-    expect(field("ck-place").value).toBe("");
+    expect(field("ck-place").value).toBe("St. Mary Chapel");
+    expect(field("ck-rphone").value).toBe("5165559999");
+    expect(field("ck-city").value).toBe("Mineola");
+    expect(field("ck-zip").value).toBe("11501");
+  });
+
+  it("otro ZIP completo es otra dirección; a medio escribir todavía no", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await referralAnswers();
+    await reachDeliveryStep(user);
+    await user.type(field("ck-rname"), "Rosa Alvarez");
+    await user.type(field("ck-zip"), "{Backspace}");
+    expect(screen.getByText("in_memory_of")).toBeInTheDocument();
+    await user.type(field("ck-zip"), "9");
+    expect(screen.getByText("recipient_name")).toBeInTheDocument();
+    expect(field("ck-rname").value).toBe("");
+    await user.type(field("ck-zip"), "{Backspace}7");
+    expect(field("ck-rname").value).toBe("Rosa Alvarez");
+  });
+
+  it("recoger pregunta por quien recoge, y ningún nombre pasa de un sentido al otro", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await referralAnswers();
+    await reachDeliveryStep(user);
+    await user.type(field("ck-rname"), "Rosa Alvarez");
+    await user.click(screen.getByText("fulfillment_pickup"));
+    expect(screen.getByText("recipient_name")).toBeInTheDocument();
+    expect(field("ck-rname").value).toBe("");
+    expect(screen.queryByRole("button", { name: "deliver_to_home" })).toBeNull();
+    await user.type(field("ck-rname"), "Robyn Buyer");
+    await user.click(screen.getByText("fulfillment_delivery"));
+    expect(screen.getByText("in_memory_of")).toBeInTheDocument();
+    expect(field("ck-rname").value).toBe("Rosa Alvarez");
+
+    await user.click(screen.getByText("fulfillment_pickup"));
+    expect(field("ck-rname").value).toBe("Robyn Buyer");
+    await user.type(field("ck-rphone"), "5165551234");
+    await user.clear(field("ck-rname"));
     const body = await sentForm(user);
-    expect(body.form.delivery.address).not.toHaveProperty("placeName", HOME.name);
+    expect(body.form.delivery.method).toBe("pickup");
+    expect(body.form.delivery.recipient).toEqual({ name: "John Smith", phone: "5165551234" });
+  });
+
+  it("un nombre ya escrito como destinatario no se convierte en «En memoria de»", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await reachDeliveryStep(user);
+    await user.type(field("ck-rname"), "Maria Lopez");
+    await referralAnswers();
+
+    expect(field("ck-rname").value).toBe("Maria Lopez");
+    expect(screen.getByText("recipient_name")).toBeInTheDocument();
+    expect(field("ck-street1").value).toBe("");
+    expect(screen.getByRole("button", { name: "deliver_to_home" })).toBeInTheDocument();
+  });
+
+  describe("con un pedido que no es de condolencias", () => {
+    beforeEach(() => { cartState.lines = cartOf("p-arr-m01"); });
+
+    it("no precarga nada y deja las etiquetas de siempre", async () => {
+      const user = userEvent.setup();
+      render(<CheckoutShell locale="en" />);
+      await referralAnswers();
+      await reachDeliveryStep(user);
+      for (const id of ["ck-street1", "ck-city", "ck-zip", "ck-rphone"]) expect(field(id).value, id).toBe("");
+      expect(document.getElementById("ck-place")).toBeNull();
+      expect(screen.getByText("recipient_name")).toBeInTheDocument();
+      expect(screen.queryByText("in_memory_of")).toBeNull();
+    });
+
+    it("el botón llena lo mismo, y el nombre ya escrito no se vuelve el del difunto", async () => {
+      const user = userEvent.setup();
+      render(<CheckoutShell locale="en" />);
+      await referralAnswers();
+      await reachDeliveryStep(user);
+      await user.type(field("ck-rname"), "Maria Lopez");
+      await user.click(screen.getByRole("button", { name: "deliver_to_home" }));
+
+      expect(field("ck-place").value).toBe(HOME.name);
+      expect(field("ck-street1").value).toBe("75 Mineola Ave");
+      expect(field("ck-city").value).toBe("Roslyn Heights");
+      expect(field("ck-zip").value).toBe("11577");
+      expect(field("ck-rphone").value).toBe(HOME.phone);
+      expect(screen.getByText("in_memory_of")).toBeInTheDocument();
+      expect(field("ck-rname").value).toBe("");
+      expect(screen.queryByRole("button", { name: "deliver_to_home" })).toBeNull();
+      const body = await sentForm(user);
+      expect(body.form.delivery.recipient.name).toBe("John Smith");
+    });
+
+    it("el botón no pisa el teléfono que ya se escribió", async () => {
+      const user = userEvent.setup();
+      render(<CheckoutShell locale="en" />);
+      await referralAnswers();
+      await reachDeliveryStep(user);
+      await user.type(field("ck-rphone"), "5165559999");
+      await user.click(screen.getByRole("button", { name: "deliver_to_home" }));
+      expect(field("ck-rphone").value).toBe("5165559999");
+    });
   });
 
   it("un lugar escrito por el comprador se queda al corregir la calle", async () => {
@@ -242,5 +376,6 @@ describe("CheckoutShell for a referred shopper", () => {
     await waitFor(() => expect(screen.getByText("recipient_name")).toBeInTheDocument());
     expect(document.getElementById("ck-place")).toBeNull();
     expect(field("ck-street1").value).toBe("");
+    expect(screen.queryByRole("button", { name: "deliver_to_home" })).toBeNull();
   });
 });

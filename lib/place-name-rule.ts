@@ -3,6 +3,11 @@
 
 const houseNumber = (street: string | undefined) => /^\s*(\d+(?:-\d+)?)/.exec(street ?? "")?.[1] ?? "";
 
+/** An emptied street, or another house number. Anything else is a typo being fixed. */
+export function isOtherHouse(before: string | undefined, after: string): boolean {
+  return !after.trim() || houseNumber(after) !== houseNumber(before);
+}
+
 /**
  * Fixing a typo keeps the place name; another house number, or an emptied
  * street, is another place and drops it. Every edit is compared with the one
@@ -15,7 +20,6 @@ export function withTypedStreet<A extends { street1?: string; placeName?: string
   typed: string | undefined,
 ): A {
   const next = { ...address, street1 };
-  const moved = !street1.trim() || houseNumber(street1) !== houseNumber(address.street1);
-  if (moved && next.placeName !== typed) delete next.placeName;
+  if (isOtherHouse(address.street1, street1) && next.placeName !== typed) delete next.placeName;
   return next;
 }

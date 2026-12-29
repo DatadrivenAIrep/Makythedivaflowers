@@ -153,6 +153,7 @@
       "max_note": "The most we can add is {amount}."
     },
     "in_memory_of": "In memory of",
+    "deliver_to_home": "Deliver to {home}",
     "place": "Place"
   },
   "confirmation": {

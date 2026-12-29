@@ -1,6 +1,6 @@
 // components/checkout/DeliveryStep.tsx
 "use client";
-import { useMemo, type MutableRefObject } from "react";
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { UseFormReturn } from "react-hook-form";
 import { FormField } from "@/components/ui/form/FormField";
@@ -12,21 +12,18 @@ import { RadioChips } from "@/components/ui/form/RadioChips";
 import type { CheckoutInput } from "@/schemas/checkout";
 import { trackDeliveryDateSelected } from "@/lib/analytics";
 import { SITE } from "@/data/site";
-import { withTypedStreet } from "@/lib/place-name-rule";
+import type { FuneralHomeDelivery } from "@/components/checkout/useFuneralHomeDelivery";
 
 const SLOTS = ["morning", "midday", "afternoon", "evening"] as const;
 
 type Props = {
   form: UseFormReturn<CheckoutInput>;
-  /** Came through a funeral home's link: it asks who is honored, and where. */
-  referred: boolean;
-  /** What the buyer typed as the place. Held above: this step unmounts when closed. */
-  typedPlaceRef: MutableRefObject<string | undefined>;
+  funeralHome: FuneralHomeDelivery;
 };
 
-export function DeliveryStep({ form, referred, typedPlaceRef }: Props) {
+export function DeliveryStep({ form, funeralHome }: Props) {
   const t = useTranslations("checkout");
-  const { register, formState, watch, setValue, getValues } = form;
+  const { register, formState, watch, setValue } = form;
   const min = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -59,7 +56,7 @@ export function DeliveryStep({ form, referred, typedPlaceRef }: Props) {
       </FormField>
 
       <div className="grid sm:grid-cols-2 gap-5">
-        <FormField label={t(referred ? "in_memory_of" : "recipient_name")} htmlFor="ck-rname" required
+        <FormField label={t(funeralHome.inMemory ? "in_memory_of" : "recipient_name")} htmlFor="ck-rname" required
           error={recipientErrors?.name ? t("errors.name_too_short") : undefined}>
           <TextInput id="ck-rname" aria-invalid={!!recipientErrors?.name || undefined} {...register("delivery.recipient.name")} />
         </FormField>
@@ -90,12 +87,18 @@ export function DeliveryStep({ form, referred, typedPlaceRef }: Props) {
         </div>
       ) : (
         <>
-          {referred && (
+          {funeralHome.offer && (
+            <button type="button" onClick={funeralHome.deliverToHome}
+              className="-my-3 inline-flex min-h-11 items-center text-left text-sm text-ink/70 underline underline-offset-4 hover:text-ink">
+              {t("deliver_to_home", { home: funeralHome.offer })}
+            </button>
+          )}
+          {funeralHome.showPlace && (
             <FormField label={t("place")} htmlFor="ck-place"
               error={addressErrors?.placeName ? t("errors.place_name_too_long") : undefined}>
               <TextInput id="ck-place" aria-invalid={!!addressErrors?.placeName || undefined}
                 {...register("delivery.address.placeName", {
-                  onChange: (e) => { typedPlaceRef.current = e.target.value || undefined; },
+                  onChange: (e) => funeralHome.placeTyped(e.target.value),
                 })} />
             </FormField>
           )}
@@ -104,13 +107,7 @@ export function DeliveryStep({ form, referred, typedPlaceRef }: Props) {
             <TextInput id="ck-street1" autoComplete="address-line1"
               aria-invalid={!!addressErrors?.street1 || undefined}
               {...register("delivery.address.street1", {
-                onChange: (e) => {
-                  const { address } = getValues("delivery") as { address?: { placeName?: string } };
-                  if (!address?.placeName) return;
-                  if (!withTypedStreet({ ...address, street1 }, e.target.value, typedPlaceRef.current).placeName) {
-                    setValue("delivery.address.placeName", "");
-                  }
-                },
+                onChange: (e) => funeralHome.streetChanged(street1, e.target.value),
               })} />
           </FormField>
           <FormField label={t("address_street2")} htmlFor="ck-street2">

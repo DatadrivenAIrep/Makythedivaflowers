@@ -58,6 +58,9 @@ export const SYMPATHY_PRODUCT_SLUGS = [
   "eternal-white",
 ] as const;
 
+/** Smaller sympathy gifts, shown after the service pieces. */
+export const SMALLER_SYMPATHY_SLUGS: readonly string[] = ["serene-lavender", "celestial-peace", "monstera-mood"];
+
 export const SYMPATHY_PIECES: SympathyPiece[] = [
   {
     slug: "beloved-heart",

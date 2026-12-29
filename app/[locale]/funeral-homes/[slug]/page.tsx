@@ -6,10 +6,10 @@ import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { Locale } from "@/types/locale";
 import { SITE } from "@/data/site";
-import { SYMPATHY_PRODUCT_SLUGS } from "@/data/sympathy-pieces";
+import { SMALLER_SYMPATHY_SLUGS, SYMPATHY_PRODUCT_SLUGS } from "@/data/sympathy-pieces";
 import { getActivePartnerBySlug } from "@/lib/funeral-partners";
 import { formatAddressLine } from "@/lib/format";
-import { SMALLER_SLUGS, SympathyProductSection } from "@/components/sympathy/SympathySmallerPieces";
+import { SympathyProductSection } from "@/components/sympathy/SympathySmallerPieces";
 import type { Partner } from "@/types/funeral-partner";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +69,7 @@ export default async function FuneralHomePage({ params }: Props) {
         </p>
         <p className="mt-2 max-w-xl font-sans text-sm leading-relaxed text-ink/75">{t("commission")}</p>
       </header>
-      <SympathyProductSection locale={locale} slugs={[...SYMPATHY_PRODUCT_SLUGS, ...SMALLER_SLUGS]} />
+      <SympathyProductSection locale={locale} slugs={[...SYMPATHY_PRODUCT_SLUGS, ...SMALLER_SYMPATHY_SLUGS]} />
     </main>
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Locale } from "@/types/locale";
 import { getPricedProducts } from "@/lib/product-prices";
-import { SYMPATHY_PRODUCT_SLUGS } from "@/data/sympathy-pieces";
+import { SMALLER_SYMPATHY_SLUGS, SYMPATHY_PRODUCT_SLUGS } from "@/data/sympathy-pieces";
 import { pickLocalized } from "@/types/product";
 import { formatMoneyCents } from "@/lib/format";
 import { startingPriceCents } from "@/data/product-helpers";
@@ -38,11 +38,10 @@ const STANDING: SectionCopy = {
   },
 };
 
-export const SMALLER_SLUGS = ["serene-lavender", "celestial-peace", "monstera-mood"];
 const STANDING_SLUGS: readonly string[] = SYMPATHY_PRODUCT_SLUGS;
 
 export function SympathySmallerPieces({ locale }: { locale: Locale }) {
-  return <SympathyProductSection locale={locale} slugs={SMALLER_SLUGS} copy={SMALLER} />;
+  return <SympathyProductSection locale={locale} slugs={SMALLER_SYMPATHY_SLUGS} copy={SMALLER} />;
 }
 
 export function SympathyStandingPieces({ locale }: { locale: Locale }) {
