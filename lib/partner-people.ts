@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
-import { usPhone10 } from "@/lib/format";
 import { readPartner } from "@/lib/funeral-partners";
 import type { Partner, PartnerPerson } from "@/types/funeral-partner";
 
@@ -26,6 +25,16 @@ const toPerson = (r: Row): PartnerPerson => ({
   id: r.id, name: r.name, phone: r.phone, locale: r.locale, createdAt: r.created_at,
 });
 
+/**
+ * The number that signs in, so a mistyped one is refused, never cut down to
+ * someone else's: 10 digits, or 11 starting with 1.
+ */
+export function partnerPhone10(phone: string): string | null {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return digits;
+  return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : null;
+}
+
 export function listPeople(homeId: string): PartnerPerson[] {
   runMigrations();
   const rows = getDb()
@@ -43,7 +52,7 @@ export function addPerson(
     const home = readPartner(homeId);
     if (!home) throw new PeopleError("partner_not_found");
     if (home.status === "none") throw new PeopleError("no_agreement");
-    const phone = usPhone10(input.phone);
+    const phone = partnerPhone10(input.phone);
     if (!phone) throw new PeopleError("phone_invalid");
     const db = getDb();
     if (db.prepare("SELECT 1 FROM funeral_home_people WHERE home_id = ? AND phone = ? AND removed_at IS NULL").get(homeId, phone)) {
@@ -87,7 +96,7 @@ export function portalOpen(p: Partner, today: string): boolean {
 
 /** The homes this number gets into today, by name. */
 export function homesForPhone(phone: string, today: string): Partner[] {
-  const digits = usPhone10(phone);
+  const digits = partnerPhone10(phone);
   if (!digits) return [];
   runMigrations();
   const rows = getDb()

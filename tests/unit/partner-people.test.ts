@@ -70,6 +70,24 @@ describe("alta", () => {
   });
 });
 
+describe("un número mal escrito se rechaza, nunca se recorta", () => {
+  it.each(["+1 (516) 555-0199", "516.555.0199"])("acepta %s", (phone) => {
+    expect(person(home().id, { phone }).phone).toBe(PHONE);
+  });
+
+  it.each(["51655501990", "+44 20 7946 0958", "15165550199 9"])("rechaza %s", (phone) => {
+    const { id } = home();
+    expectCode(() => person(id, { phone }), "phone_invalid");
+    expect(listPeople(id)).toEqual([]);
+  });
+
+  it("un número demasiado largo no entra a ninguna funeraria", () => {
+    person(home().id);
+    expect(homesForPhone("995165550199", "2027-01-02")).toEqual([]);
+    expect(homesForPhone("+1 (516) 555-0199", "2027-01-02")).toHaveLength(1);
+  });
+});
+
 describe("baja", () => {
   it("quita, borra el código vigente, cierra las sesiones del número y deja volver a agregar", () => {
     const a = home();
