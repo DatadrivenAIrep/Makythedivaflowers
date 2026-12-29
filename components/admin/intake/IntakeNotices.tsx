@@ -7,7 +7,11 @@ import { formatDate } from "@/lib/format-datetime";
 import type { RepeatedOrder } from "@/lib/repeat-order";
 
 /** The order just saved, and what happened with the customer's message. */
-export type SavedOrder = { orderId: string; channel?: string; phone?: string; status?: string; reason?: string };
+export type SavedOrder = {
+  orderId: string; channel?: string; phone?: string; status?: string; reason?: string;
+  /** Saved, but without the funeral home that was picked. */
+  referralFailed?: boolean;
+};
 
 type Props = {
   saved: SavedOrder | null;
@@ -36,6 +40,7 @@ export default function IntakeNotices({ saved, onRetry, onDismiss, repeat, repea
           <AdminButton type="button" variant="ghost" onClick={onDismiss}>{t("banner_dismiss")}</AdminButton>
         </div>
       )}
+      {saved?.referralFailed && <Notice>{t("banner_referral_failed")}</Notice>}
       {saved?.status === "failed" && (
         <Notice action={<AdminButton type="button" icon={ArrowsClockwise} onClick={onRetry}>{t("banner_retry")}</AdminButton>}>
           {t("banner_message_failed", { channel, phone: saved.phone ?? "" })}

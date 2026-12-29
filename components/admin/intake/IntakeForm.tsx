@@ -80,6 +80,7 @@ export default function IntakeForm({
   const router = useRouter();
   const searchParams = useSearchParams();
   const okOrderId = searchParams.get("ok");
+  const referralFailed = searchParams.get("referral") === "failed";
   const prefillPhone = searchParams.get("phone");
   const prefillRecipientPhone = searchParams.get("rphone");
   const prefillRecipientName = searchParams.get("rname");
@@ -90,7 +91,7 @@ export default function IntakeForm({
       setBanner(null);
       return;
     }
-    setBanner({ orderId: okOrderId });
+    setBanner({ orderId: okOrderId, referralFailed });
     fetch(`/api/admin/orders/${encodeURIComponent(okOrderId)}/last-message`)
       .then((r) => (r.ok ? r.json() : null))
       .then((m) => {
@@ -102,7 +103,7 @@ export default function IntakeForm({
         );
       })
       .catch(() => {});
-  }, [okOrderId]);
+  }, [okOrderId, referralFailed]);
 
   useEffect(() => {
     if (prefillPhone) {
@@ -122,13 +123,16 @@ export default function IntakeForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const confirmation = (orderId: string, failed: boolean) =>
+    `/${locale}/admin/intake?ok=${encodeURIComponent(orderId)}${failed ? "&referral=failed" : ""}`;
+
   async function retrySend() {
     if (!banner) return;
     await fetch(`/api/admin/orders/${encodeURIComponent(banner.orderId)}/payment-link`, {
       method: "POST",
     });
     // Re-trigger the banner fetch by replacing the URL with the same ok param.
-    router.replace(`/${locale}/admin/intake?ok=${encodeURIComponent(banner.orderId)}&r=${Date.now()}`);
+    router.replace(`${confirmation(banner.orderId, !!banner.referralFailed)}&r=${Date.now()}`);
   }
 
   const [giftCardCode, setGiftCardCode] = useState("");
@@ -433,8 +437,8 @@ export default function IntakeForm({
           : t("save_error.fields", { fields: why.fields.map((f) => t(f).replace(/\s*\(.*\)$/, "")).join(", ") }));
         return;
       }
-      const { orderId } = await res.json();
-      router.replace(`/${locale}/admin/intake?ok=${encodeURIComponent(orderId)}`);
+      const saved = (await res.json()) as { orderId: string; referralFailed?: boolean };
+      router.replace(confirmation(saved.orderId, !!saved.referralFailed));
       if (draftId) {
         fetch(`/api/admin/orders/drafts/${encodeURIComponent(draftId)}`, { method: "DELETE" }).catch(() => {});
       }

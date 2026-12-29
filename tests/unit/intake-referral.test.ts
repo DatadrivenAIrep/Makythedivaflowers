@@ -79,7 +79,8 @@ describe("Nueva orden: referido por", () => {
     const home = partner();
     const res = await post(body({ referralHomeId: home.id }));
     expect(res.status).toBe(201);
-    const { orderId } = await res.json();
+    const { orderId, ...rest } = await res.json();
+    expect(rest).not.toHaveProperty("referralFailed");
     expect(getReferral(orderId)).toMatchObject({ homeId: home.id, via: "phone", actor: "maky" });
     expect((await listOrderHistory(orderId)).filter((h) => h.kind === "referral").map((h) => h.summary))
       .toEqual([`Referido: sin funeraria → ${NAME}`]);
@@ -96,12 +97,13 @@ describe("Nueva orden: referido por", () => {
     expect(getReferral(orderId)).toBeNull();
   });
 
-  it("si la atribución falla, la orden se guarda igual", async () => {
+  it("si la atribución falla, la orden se guarda igual y la respuesta lo dice", async () => {
     const home = partner();
     vi.spyOn(console, "error").mockImplementation(() => {});
     getDb().exec("DROP TABLE order_referrals");
     const res = await post(body({ referralHomeId: home.id }));
     expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ orderId: expect.any(String), referralFailed: true });
   });
 
   it.each([

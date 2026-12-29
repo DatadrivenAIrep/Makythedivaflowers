@@ -1456,6 +1456,7 @@
     "banner_saved": "Order {orderId} saved · ticket queued",
     "banner_message_sent": "{channel} sent to {phone}",
     "banner_message_skipped": "{channel} not sent ({reason})",
+    "banner_referral_failed": "The order was saved, but not the funeral home that referred it. Open the order and set it under “Referral”.",
     "banner_message_failed": "{channel} to {phone} failed",
     "banner_retry": "Retry",
     "banner_dismiss": "Dismiss",

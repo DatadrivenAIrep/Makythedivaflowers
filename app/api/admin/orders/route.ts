@@ -249,10 +249,12 @@ export async function POST(req: Request) {
     }
   }
 
+  let referralFailed = false;
   if (input.referralHomeId) {
     try {
       await setReferral({ orderId: order.id, homeId: input.referralHomeId, via: "phone", actor });
     } catch (e) {
+      referralFailed = true;
       console.error(JSON.stringify({ event: "intake_referral_failed", orderId: order.id, error: String(e) }));
     }
   }
@@ -324,7 +326,7 @@ export async function POST(req: Request) {
       .catch((e) => console.error(JSON.stringify({ event: "intake_email_failed", error: String(e) })));
   }
 
-  return NextResponse.json({ orderId: order.id, printJobId: job.id }, { status: 201 });
+  return NextResponse.json({ orderId: order.id, printJobId: job.id, ...(referralFailed ? { referralFailed } : {}) }, { status: 201 });
 }
 
 function parseList(sp: URLSearchParams, key: string): string[] | undefined {
