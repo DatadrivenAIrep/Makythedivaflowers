@@ -33,6 +33,8 @@ export function DeliveryStep({ form, referred, typedPlaceRef }: Props) {
     return today.toISOString().slice(0, 10);
   }, []);
   const method = watch("delivery.method");
+  // As rendered, so inside the street's change handler it is still the street before the edit.
+  const street1 = watch("delivery.address.street1");
   const isPickup = method === "pickup";
   const errors = formState.errors.delivery;
   const addressErrors = !isPickup ? (errors as { address?: Record<string, { message?: string }> } | undefined)?.address : undefined;
@@ -103,9 +105,9 @@ export function DeliveryStep({ form, referred, typedPlaceRef }: Props) {
               aria-invalid={!!addressErrors?.street1 || undefined}
               {...register("delivery.address.street1", {
                 onChange: (e) => {
-                  const address = getValues("delivery") as { address?: { street1: string; placeName?: string } };
-                  if (!address.address?.placeName) return;
-                  if (!withTypedStreet(address.address, e.target.value, typedPlaceRef.current).placeName) {
+                  const { address } = getValues("delivery") as { address?: { placeName?: string } };
+                  if (!address?.placeName) return;
+                  if (!withTypedStreet({ ...address, street1 }, e.target.value, typedPlaceRef.current).placeName) {
                     setValue("delivery.address.placeName", "");
                   }
                 },

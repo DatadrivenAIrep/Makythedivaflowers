@@ -1474,6 +1474,7 @@
     "referred_by_none": "Nobody",
     "referred_by_unknown": "The chosen funeral home",
     "referred_by_suggest": "Referred by {name}?",
+    "referred_by_dropped": "The funeral home on this order is no longer an active partner, so it was removed.",
     "funeral_home_has_partnership": "This funeral home is a partner or has commission history, so it can't be removed."
   },
   "admin_gift_cards": {

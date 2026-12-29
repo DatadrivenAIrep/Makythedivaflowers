@@ -5,11 +5,12 @@ import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { issueGiftCard } from "@/lib/gift-card-storage";
 import { addFuneralHome } from "@/lib/funeral-homes";
+import { setReferral } from "@/lib/referral-storage";
 import { setPartnerStatus } from "@/lib/funeral-partners";
 import { encodeReferral } from "@/lib/referral-cookie";
 import { openMonths } from "@/lib/commission-ledger";
 import { changeFulfillmentStatus } from "@/lib/order-mutations";
-import { getOrder } from "@/lib/order-storage";
+import { getOrder, updateOrder } from "@/lib/order-storage";
 import { listOrderHistory } from "@/lib/order-history";
 import { shopDateStr } from "@/lib/tv-slots";
 import { POST } from "@/app/api/checkout/intent/route";
@@ -136,6 +137,52 @@ describe("web checkout attribution", () => {
     const lines = openMonths(home.id, today()).flatMap((m) => m.lines);
     expect(lines.map((l) => [l.orderId, l.baseCents])).toEqual([[data.orderId, order.totals.subtotalCents]]);
     expect(order.totals.subtotalCents).toBeGreaterThan(0);
+  });
+});
+
+describe("el último link cuenta", () => {
+  function two() {
+    const a = partner();
+    const other = addFuneralHome({ name: "Mineola Funeral Home", address: { ...ROSLYN, street1: "200 Willis Ave" } });
+    return { a, b: setPartnerStatus(other.id, "active", today()) };
+  }
+
+  it("un pedido sin pagar abierto por A y retomado por B queda para B, en una sola fila", async () => {
+    const { a, b } = two();
+    const first = await pay(body(), cookie(a.slug!));
+    await pay(body({ orderId: first.data.orderId, tipCents: 500 }), cookie(b.slug!, "qr"));
+    expect(referrals()).toEqual([{ order_id: first.data.orderId, home_id: b.id, via: "qr", actor: "system" }]);
+  });
+
+  it.each([["una funeraria", true], ["un «No»", false]])("lo que marcó la tienda (%s) no cambia con un link", async (_, marked) => {
+    const { a, b } = two();
+    const first = await pay(body(), cookie(a.slug!));
+    const orderId = first.data.orderId;
+    await setReferral({ orderId, homeId: marked ? a.id : null, via: "confirmed", actor: "maky" });
+    if (marked) getDb().exec("UPDATE order_referrals SET actor = 'maky'");
+    const before = referrals();
+    await pay(body({ orderId, tipCents: 500 }), cookie(b.slug!));
+    expect(referrals()).toEqual(before);
+    expect(before).toEqual([expect.objectContaining({ home_id: marked ? a.id : null, actor: "maky" })]);
+  });
+
+  it("con tarjeta de regalo que cubre todo, retomado por B queda para B", async () => {
+    const { a, b } = two();
+    const first = await pay(body(), cookie(a.slug!));
+    const card = issueGiftCard({ initialCents: 100000, recipientEmail: "a@b.com" });
+    const done = await pay(body({ orderId: first.data.orderId, giftCardCode: card.code }), cookie(b.slug!));
+    expect(done.data).toEqual({ paid: true, orderId: first.data.orderId });
+    expect(referrals()).toEqual([{ order_id: first.data.orderId, home_id: b.id, via: "web", actor: "system" }]);
+  });
+
+  it("un pedido ya pagado no se retoma: su atribución no cambia", async () => {
+    const { a, b } = two();
+    const first = await pay(body(), cookie(a.slug!));
+    await updateOrder({ ...(await getOrder(first.data.orderId))!, paymentStatus: "paid" });
+    const next = await pay(body({ orderId: first.data.orderId }), cookie(b.slug!));
+    expect(next.data.orderId).not.toBe(first.data.orderId);
+    expect(referrals()).toContainEqual({ order_id: first.data.orderId, home_id: a.id, via: "web", actor: "system" });
+    expect(referrals()).toContainEqual({ order_id: next.data.orderId, home_id: b.id, via: "web", actor: "system" });
   });
 });
 

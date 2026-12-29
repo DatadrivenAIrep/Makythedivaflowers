@@ -4,40 +4,42 @@ import { useTranslations } from "next-intl";
 import { Select } from "@/components/admin/ui/Field";
 import type { FuneralHome } from "@/lib/funeral-homes";
 
+type Props = {
+  /** Every saved home; null until they load, and then nothing is judged against them. */
+  homes: FuneralHome[] | null;
+  value: string;
+  onChange: (id: string) => void;
+};
+
 /** «Referido por»: the active partners, or nobody. */
-export default function ReferredByField({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export default function ReferredByField({ homes, value, onChange }: Props) {
   const t = useTranslations("admin_intake");
-  // null until the list arrives (or if it never does): nothing is judged against it.
-  const [partners, setPartners] = useState<FuneralHome[] | null>(null);
+  const [dropped, setDropped] = useState(false);
   const emit = useRef(onChange);
   emit.current = onChange;
+  const partners = homes?.filter((h) => h.partnerStatus === "active") ?? [];
+  const listed = partners.some((h) => h.id === value);
 
+  // A draft may name a home that stopped being a partner: say so, not just blank it.
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/admin/funeral-homes", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { homes?: FuneralHome[] } | null) => {
-        if (!cancelled && d?.homes) setPartners(d.homes.filter((h) => h.partnerStatus === "active"));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const listed = partners?.some((h) => h.id === value) ?? false;
-  // A draft may name a home that stopped being a partner.
+    if (!homes || !value || listed) return;
+    setDropped(true);
+    emit.current("");
+  }, [homes, value, listed]);
   useEffect(() => {
-    if (partners && value && !listed) emit.current("");
-  }, [partners, value, listed]);
+    if (value && listed) setDropped(false);
+  }, [value, listed]);
 
   return (
-    <Select label={t("referred_by_label")} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{t("referred_by_none")}</option>
-      {partners?.map((h) => (
-        <option key={h.id} value={h.id}>{h.name}</option>
-      ))}
-      {value && !listed && <option value={value}>{t("referred_by_unknown")}</option>}
-    </Select>
+    <div>
+      <Select label={t("referred_by_label")} value={value} onChange={(e) => { setDropped(false); onChange(e.target.value); }}>
+        <option value="">{t("referred_by_none")}</option>
+        {partners.map((h) => (
+          <option key={h.id} value={h.id}>{h.name}</option>
+        ))}
+        {value && !listed && <option value={value}>{t("referred_by_unknown")}</option>}
+      </Select>
+      {dropped && !value && <p role="status" className="mt-1.5 text-[13px] text-admin-urgent-ink">{t("referred_by_dropped")}</p>}
+    </div>
   );
 }

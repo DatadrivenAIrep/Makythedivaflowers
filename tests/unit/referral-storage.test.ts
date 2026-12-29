@@ -64,7 +64,7 @@ async function expectCode(promise: Promise<unknown>, code: string) {
 const assign = (orderId: string, homeId: string | null) => setReferral({ orderId, homeId, via: "phone", actor: "maky" });
 
 describe("cookie", () => {
-  it("atribuye por cookie una sola vez y conserva la primera atribución al recalcular", async () => {
+  it("atribuye por cookie en una sola fila: el mismo link la conserva, otro link gana", async () => {
     const a = partner();
     const b = partner("Otra", MINEOLA);
     await order("o1", { source: "web" });
@@ -72,8 +72,11 @@ describe("cookie", () => {
     claimReferralFromCookie("o1", cookie(a.slug!, "qr"), NOW);
     const first = getReferral("o1");
     expect(first).toEqual({ homeId: a.id, homeName: NAME, via: "qr", actor: "system", at: NOW.toISOString() });
-    claimReferralFromCookie("o1", cookie(b.slug!), new Date(NOW.getTime() + 60_000));
+    claimReferralFromCookie("o1", cookie(a.slug!), new Date(NOW.getTime() + 60_000));
     expect(getReferral("o1")).toEqual(first);
+    const later = new Date(NOW.getTime() + 120_000);
+    claimReferralFromCookie("o1", cookie(b.slug!), later);
+    expect(getReferral("o1")).toEqual({ homeId: b.id, homeName: "Otra", via: "web", actor: "system", at: later.toISOString() });
     expect(await listOrderHistory("o1")).toEqual([]);
   });
 

@@ -15,6 +15,7 @@ import { money } from "@/components/admin/ui/money";
 import CustomerBlock, { type CustomerSnapshot } from "./CustomerBlock";
 import FulfillmentBlock, { type FulfillmentState } from "./FulfillmentBlock";
 import ReferredByField from "./ReferredByField";
+import { useFuneralHomes } from "./useFuneralHomes";
 import ProductPicker from "./ProductPicker";
 import CartLines from "./CartLines";
 import CartTotals from "./CartTotals";
@@ -133,6 +134,9 @@ export default function IntakeForm({
   const [giftCardCode, setGiftCardCode] = useState("");
   // Never carried by «Repetir orden»: it starts with nobody.
   const [referralHomeId, setReferralHomeId] = useState("");
+  const funeralHomes = useFuneralHomes();
+  const { reload: reloadFuneralHomes } = funeralHomes;
+  useEffect(() => reloadFuneralHomes(), [reloadFuneralHomes]);
   const [payment, setPayment] = useState<PaymentState>(() => ({ ...INITIAL_PAYMENT }));
   // Remounts PaymentBlock (and its typed deposit text) on reset / draft load.
   const [paymentKey, setPaymentKey] = useState(0);
@@ -367,6 +371,11 @@ export default function IntakeForm({
     setTaxExempt(payload.taxExempt);
     setGiftCardCode(payload.giftCardCode ?? "");
     setReferralHomeId(payload.referralHomeId ?? "");
+    // The restored choice is judged against a fresh list, not the one from before.
+    if (payload.referralHomeId) {
+      funeralHomes.forget();
+      reloadFuneralHomes();
+    }
     setPayment(payload.payment ?? { ...INITIAL_PAYMENT });
     setPaymentKey((k) => k + 1);
     setDraftId(id);
@@ -502,9 +511,12 @@ export default function IntakeForm({
                 onChange={setFulfillment}
                 previousCardMessage={repeatInfo?.previousCardMessage}
                 messageLocale={customer.locale}
+                funeralHomes={funeralHomes}
                 referral={referable ? { homeId: referralHomeId, onRefer: setReferralHomeId } : undefined}
               />
-              {referable && <ReferredByField value={referralHomeId} onChange={setReferralHomeId} />}
+              {referable && (
+                <ReferredByField key={paymentKey} homes={funeralHomes.data?.homes ?? null} value={referralHomeId} onChange={setReferralHomeId} />
+              )}
             </Card>
           </div>
           <div className="min-w-0 space-y-5">

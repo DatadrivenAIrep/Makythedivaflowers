@@ -191,6 +191,7 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
   // delivering there. What they type always wins.
   const [referred, setReferred] = useState(false);
   const typedPlaceRef = useRef<string | undefined>(undefined);
+  const prefillRef = useRef<{ street1: string; phone: string } | null>(null);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/referral", { cache: "no-store" })
@@ -214,7 +215,12 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
         form.setValue("delivery.address.city", city);
         form.setValue("delivery.address.state", state);
         form.setValue("delivery.address.zip", zip);
-        if (home.phone) form.setValue("delivery.recipient.phone", home.phone);
+        if (home.phone) {
+          form.setValue("delivery.recipient.phone", home.phone);
+          prefillRef.current = { street1, phone: home.phone };
+        }
+        // «Continue» may already have complained about the empty fields.
+        form.clearErrors(["delivery.address", "delivery.recipient.phone"]);
       })
       .catch(() => {});
     return () => {
@@ -224,6 +230,24 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
 
   const method = form.watch("delivery.method");
   const zipValue = form.watch("delivery.address.zip");
+  // The funeral home's phone must not receive the pickup texts. It comes back
+  // with delivery, if nothing was typed over what was prefilled.
+  const phoneTakenOutRef = useRef(false);
+  useEffect(() => {
+    const prefill = prefillRef.current;
+    if (!prefill) return;
+    const phone = form.getValues("delivery.recipient.phone");
+    if (method === "pickup") {
+      if (phone !== prefill.phone) return;
+      form.setValue("delivery.recipient.phone", "");
+      phoneTakenOutRef.current = true;
+    } else if (phoneTakenOutRef.current) {
+      phoneTakenOutRef.current = false;
+      if (phone || form.getValues("delivery.address.street1") !== prefill.street1) return;
+      form.setValue("delivery.recipient.phone", prefill.phone);
+      form.clearErrors("delivery.recipient.phone");
+    }
+  }, [method, form]);
   const isPickup = method === "pickup";
   const zipFee = isPickup ? 0 : computeDeliveryCentsForZip(zipValue ?? "");
   const deliveryPending = !isPickup && zipFee === null;

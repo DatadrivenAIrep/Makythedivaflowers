@@ -7,9 +7,8 @@ import Field, { LABEL } from "@/components/admin/ui/Field";
 import { sameAddress } from "@/lib/address-key";
 import type { Address } from "@/types/address";
 import { optionRow } from "./option-row";
-import type { FuneralAddress, FuneralHome } from "@/lib/funeral-homes";
-
-type Snapshot = { homes: FuneralHome[]; recent: FuneralAddress[] };
+import type { FuneralHome } from "@/lib/funeral-homes";
+import { useFuneralHomes, type FuneralDirectory, type FuneralSnapshot } from "./useFuneralHomes";
 
 type Props = {
   /** The order's delivery address (empty street when none yet). */
@@ -18,6 +17,8 @@ type Props = {
   onPick: (address: Address) => void;
   /** Only where the order can be referred: the form for a new one. */
   referral?: Referral;
+  /** The form's own copy of the list; without one the picker loads its own. */
+  directory?: FuneralDirectory;
 };
 
 export type Referral = { homeId: string; onRefer: (homeId: string) => void };
@@ -27,25 +28,24 @@ export type Referral = { homeId: string; onRefer: (homeId: string) => void };
  * the addresses of past funeral orders not saved yet, and lets staff name the
  * address on this order so it is one tap next time.
  */
-export default function FuneralHomePicker({ address, onPick, referral }: Props) {
+export default function FuneralHomePicker({ directory, ...props }: Props) {
+  return directory ? <HomeList directory={directory} {...props} /> : <OwnList {...props} />;
+}
+
+function OwnList(props: Omit<Props, "directory">) {
+  return <HomeList directory={useFuneralHomes()} {...props} />;
+}
+
+function HomeList({ address, onPick, referral, directory }: Props & { directory: FuneralDirectory }) {
   const t = useTranslations("admin_intake");
-  const [data, setData] = useState<Snapshot>({ homes: [], recent: [] });
+  const data = directory.data ?? { homes: [], recent: [] };
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"funeral_homes_error" | "funeral_home_has_partnership" | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/admin/funeral-homes", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: Snapshot | null) => {
-        if (!cancelled && d) setData(d);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Every time the list comes into view: a home may have changed since the form opened.
+  const { reload } = directory;
+  useEffect(() => reload(), [reload]);
 
   async function send(method: "POST" | "DELETE", body: unknown) {
     setBusy(true);
@@ -60,7 +60,7 @@ export default function FuneralHomePicker({ address, onPick, referral }: Props) 
         return false;
       }
       if (!res.ok) throw new Error(String(res.status));
-      setData((await res.json()) as Snapshot);
+      directory.replace((await res.json()) as FuneralSnapshot);
       setError(null);
       return true;
     } catch {

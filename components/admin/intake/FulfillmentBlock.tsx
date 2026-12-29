@@ -14,6 +14,7 @@ import { withTypedStreet } from "@/lib/place-name-rule";
 import AddressAutocomplete from "./AddressAutocomplete";
 import CardMessageField from "./CardMessageField";
 import FuneralHomePicker, { type Referral } from "./FuneralHomePicker";
+import type { FuneralDirectory } from "./useFuneralHomes";
 import { optionRow } from "./option-row";
 
 type Method = "in-store" | "delivery" | "pickup";
@@ -44,10 +45,11 @@ type Props = {
   messageLocale?: "en" | "es";
   /** New orders only: lets the funeral home list suggest who referred it. */
   referral?: Referral;
+  funeralHomes?: FuneralDirectory;
 };
 
 /** Who gets it, where and when. Its title is the parent's: the form numbers it, the order's editor does not. */
-export default function FulfillmentBlock({ value, onChange, previousCardMessage, messageLocale, referral }: Props) {
+export default function FulfillmentBlock({ value, onChange, previousCardMessage, messageLocale, referral, funeralHomes }: Props) {
   const t = useTranslations("admin_intake");
   const to = useTranslations("admin_orders");
   const locale = useLocale();
@@ -209,6 +211,7 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
           address={value.address}
           onPick={(address) => onChange({ ...value, method: "delivery", address })}
           referral={referral}
+          directory={funeralHomes}
         />
       )}
       {canRememberDate(value) && (

@@ -1474,6 +1474,7 @@
     "referred_by_none": "Nadie",
     "referred_by_unknown": "La funeraria elegida",
     "referred_by_suggest": "¿Lo refirió {name}?",
+    "referred_by_dropped": "La funeraria marcada ya no es una asociada activa: se quitó.",
     "funeral_home_has_partnership": "Esta funeraria es asociada o tiene historial de comisiones: no se puede quitar."
   },
   "admin_gift_cards": {

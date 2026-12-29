@@ -63,7 +63,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label }
       ).map(
         (c: { name: string; address: Address }) => ({
           kind: "customer" as const,
-          label: `${c.address.street1}, ${c.address.city}`,
+          label: `${c.address.placeName ? `${c.address.placeName} · ` : ""}${c.address.street1}, ${c.address.city}`,
           address: c.address,
           customerName: c.name,
         }),

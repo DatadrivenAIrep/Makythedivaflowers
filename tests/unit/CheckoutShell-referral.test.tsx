@@ -173,6 +173,52 @@ describe("CheckoutShell for a referred shopper", () => {
     expect(field("ck-place").value).toBe("St. Mary Chapel");
   });
 
+  it("corregir una letra de la calle no borra el lugar", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await referralAnswers();
+    await reachDeliveryStep(user);
+    await user.type(field("ck-street1"), "{Backspace}{Backspace}{Backspace}Avenue");
+
+    expect(field("ck-street1").value).toBe("75 Mineola Avenue");
+    expect(field("ck-place").value).toBe(HOME.name);
+  });
+
+  it("al pasar a recoger se quita el teléfono de la funeraria, y al volver regresa", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await referralAnswers();
+    await reachDeliveryStep(user);
+    await user.click(screen.getByText("fulfillment_pickup"));
+    expect(field("ck-rphone").value).toBe("");
+    await user.click(screen.getByText("fulfillment_delivery"));
+    expect(field("ck-rphone").value).toBe(HOME.phone);
+  });
+
+  it("al pasar a recoger respeta un teléfono cambiado por el comprador", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await referralAnswers();
+    await reachDeliveryStep(user);
+    await user.clear(field("ck-rphone"));
+    await user.type(field("ck-rphone"), "5165559999");
+    await user.click(screen.getByText("fulfillment_pickup"));
+    expect(field("ck-rphone").value).toBe("5165559999");
+  });
+
+  it("la precarga quita los errores ya mostrados en lo que llena", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutShell locale="en" />);
+    await reachDeliveryStep(user);
+    await user.click(screen.getByRole("button", { name: "continue" }));
+    expect(await screen.findByText("errors.street_required")).toBeInTheDocument();
+    await referralAnswers();
+
+    for (const error of ["street_required", "city_required", "zip_invalid", "phone_too_short"]) {
+      expect(screen.queryByText(`errors.${error}`)).toBeNull();
+    }
+  });
+
   it("un lugar demasiado largo se avisa y no avanza", async () => {
     const user = userEvent.setup();
     render(<CheckoutShell locale="en" />);

@@ -72,11 +72,15 @@ export function claimReferralFromCookie(orderId: string, cookieHeader: string | 
     if (!click) return;
     const home = getActivePartnerBySlug(click.slug);
     if (!home) return;
-    // OR IGNORE: recalculating a checkout keeps the attribution it already had.
+    // The last link wins over an earlier link's claim, never over what the shop
+    // marked (a «No» included). The same home again keeps how it first arrived.
     getDb()
       .prepare(
-        `INSERT OR IGNORE INTO order_referrals (order_id, home_id, via, actor, created_at, updated_at)
-         VALUES (?, ?, ?, 'system', ?, ?)`,
+        `INSERT INTO order_referrals (order_id, home_id, via, actor, created_at, updated_at)
+         VALUES (?, ?, ?, 'system', ?, ?)
+         ON CONFLICT(order_id) DO UPDATE SET
+           home_id = excluded.home_id, via = excluded.via, updated_at = excluded.updated_at
+         WHERE order_referrals.actor = 'system' AND order_referrals.home_id IS NOT excluded.home_id`,
       )
       .run(orderId, home.id, click.via, now.toISOString(), now.toISOString());
   } catch (e) {
