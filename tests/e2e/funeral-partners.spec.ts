@@ -88,6 +88,10 @@ test("funeral home partner: from its link to a confirmed commission", async ({ p
   await expect(page.getByRole("link", { name: home })).toBeVisible();
   await expectNoOverflow(page, "the Funeral homes list");
 
+  // A dev server reloads every open page when it compiles a new route, which
+  // would undo the family's first press: compile theirs before they arrive.
+  for (const route of ["/en/product/a-thousand-heartbeats", "/en/checkout", "/api/referral"]) await page.request.get(route);
+
   // The family: its own browser, with no panel session.
   const family = await browser.newContext({ locale: "en-US" });
   // The welcome popup opens on a timer, over whatever page a slow first load is on.
@@ -120,6 +124,45 @@ test("funeral home partner: from its link to a confirmed commission", async ({ p
   await expectNoOverflow(shop, "checkout");
   // It stops here: the next step asks Stripe for a card payment.
   await family.close();
+
+  // The home's phone was wrong: it is corrected on its own page.
+  await page.goto(partnerUrl);
+  await page.waitForLoadState("networkidle");
+  const details = page.getByRole("region", { name: "Funeral home details" });
+  await details.getByRole("button", { name: "Change details" }).click();
+  await details.getByLabel("Phone", { exact: true }).fill("5165550143");
+  await expectNoOverflow(page, "the funeral home's details form");
+  await details.getByRole("button", { name: "Save details" }).click();
+  await expect(details.getByText("Details saved.")).toBeVisible();
+  await expect(details.getByText("(516) 555-0143")).toBeVisible();
+
+  // Someone else in the family was sent the page's own address, not the link.
+  const cousin = await browser.newContext({ locale: "en-US" });
+  await cousin.addInitScript(() => window.localStorage.setItem("diva_welcome_offer_seen", String(Date.now())));
+  const other = await cousin.newPage();
+  await other.goto(`/en/funeral-homes/${slug}`);
+  await expect.poll(async () => (await cousin.cookies()).find((c) => c.name === "diva_ref")?.value, { timeout: 120_000 })
+    .toMatch(new RegExp(`^${slug}\\.web\\.`));
+
+  // Their order is a birthday bouquet: nothing is filled in, but the home is one press away.
+  await other.goto("/en/product/a-thousand-heartbeats");
+  await other.getByRole("button", { name: /add to bag/i }).click();
+  await other.getByRole("dialog", { name: /your bag/i }).getByRole("link", { name: /continue to checkout/i }).click();
+  await other.getByRole("textbox", { name: "Your name" }).fill("E2E Cousin");
+  await other.getByRole("textbox", { name: "Email", exact: true }).fill("cousin@example.com");
+  await other.getByLabel(/phone/i).first().fill("5165550101");
+  await other.getByRole("button", { name: /continue/i }).first().click();
+  const deliverThere = other.getByRole("button", { name: `Deliver to ${home}` });
+  await expect(deliverThere).toBeVisible({ timeout: 120_000 });
+  await expect(other.getByRole("textbox", { name: "In memory of" })).toHaveCount(0);
+  await expect(other.getByRole("textbox", { name: /street address/i })).toHaveValue("");
+  await expect(other.getByRole("textbox", { name: /recipient phone/i })).toHaveValue("");
+  await expectNoOverflow(other, "checkout with an ordinary piece");
+  await deliverThere.click();
+  await expect(other.getByRole("textbox", { name: /street address/i })).toHaveValue(street);
+  await expect(other.getByRole("textbox", { name: "Place", exact: true })).toHaveValue(home);
+  await expect(other.getByRole("textbox", { name: /recipient phone/i })).toHaveValue(/516.*555.*0143/);
+  await cousin.close();
 
   // The shop takes a referred order by phone: $200.00 of flowers, not paid yet.
   await page.goto("/en/admin/intake");
