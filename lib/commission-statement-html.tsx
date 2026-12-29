@@ -6,6 +6,7 @@ import React from "react";
 import { SITE } from "@/data/site";
 import type { CommissionStatement, PayoutMethod } from "@/lib/commission-statements";
 import type { Adjustment } from "@/lib/commission-ledger";
+import { commissionMoney as money, monthName } from "@/lib/commission-format";
 import { formatDateOnly } from "@/lib/format-datetime";
 import { formatAddressLine } from "@/lib/format";
 import { getLogoDataUri } from "@/lib/print-styles";
@@ -89,19 +90,6 @@ td{padding:6px 8px 6px 0;border-bottom:1px solid #f0ebe4;vertical-align:top;over
 @page{size:letter;margin:0.6in}
 @media print{body{background:#fff}.toolbar{display:none}.scroll{overflow:visible}.page{margin:0;padding:0;box-shadow:none;max-width:none}}
 `;
-
-// Always with cents: it is what gets paid and filed.
-function money(cents: number, locale: Locale): string {
-  const value = new Intl.NumberFormat(locale === "es" ? "es-US" : "en-US", { style: "currency", currency: "USD" })
-    .format(Math.abs(cents) / 100);
-  return cents < 0 ? `−${value}` : value;
-}
-
-function monthName(month: string, locale: Locale): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", {
-    month: "long", year: "numeric", timeZone: "UTC",
-  });
-}
 
 function termsText(t: Terms, s: Strings, locale: Locale): string {
   const rate =

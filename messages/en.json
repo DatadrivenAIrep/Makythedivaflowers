@@ -3240,6 +3240,101 @@
     "notice": {
       "paused": "This agreement is paused. New orders from your link are not credited right now.",
       "ended": "This agreement ended on {date}. You can see your history until {until}."
+    },
+    "updating": {
+      "stale": "We could not update this page. It shows what we had on {when}."
+    },
+    "home": {
+      "title": "Your commission",
+      "this_month": "This month",
+      "this_month_about": "Commission confirmed so far in {month}.",
+      "pending": "Pending",
+      "pending_about": "{count, plural, =0 {No orders waiting to be confirmed.} one {Estimated for # order until it is confirmed.} other {Estimated for # orders until they are confirmed.}}",
+      "due": "Owed to you",
+      "due_about": "What Maky owes you for closed reports.",
+      "due_none": "No closed report is waiting to be paid.",
+      "in_review": "{month} is in review: {amount}.",
+      "recent": "Recent orders"
+    },
+    "orders": {
+      "title": "Orders",
+      "about": "Your commission is on the price of the flowers, without tax, delivery or tip.",
+      "month": "Month",
+      "all_months": "All months",
+      "status": "Status",
+      "all_statuses": "All statuses",
+      "scheduled": "Scheduled",
+      "delivered": "Delivered",
+      "void": "No commission",
+      "estimate_about": "An amount with ~ is an estimate until the order is confirmed.",
+      "estimated": "Estimated",
+      "base": "on {amount}",
+      "report": "Report {number}",
+      "via_web": "Web link",
+      "via_qr": "QR code",
+      "via_phone": "Phone",
+      "via_director": "Director",
+      "via_confirmed": "Confirmed by the shop",
+      "method_delivery": "Delivery",
+      "method_pickup": "Pickup",
+      "method_in-store": "In-store sale",
+      "see_all": "See all orders",
+      "no_match": "No orders match these filters.",
+      "none": "No orders yet.",
+      "none_share": "No orders yet. Share your link so that families can send flowers.",
+      "go_to_link": "Go to my link"
+    },
+    "photo": {
+      "open": "View photo",
+      "alt": "Photo of the delivered arrangement: {title}",
+      "loading": "Loading the photo…",
+      "failed": "This photo could not be loaded.",
+      "close": "Close"
+    },
+    "reports": {
+      "title": "Reports",
+      "about": "One report for each month, with every order in it.",
+      "none": "No reports yet. Maky sends one after each month with orders.",
+      "orders": "{count, plural, one {# order} other {# orders}}",
+      "open": "To be paid by {date}",
+      "paid": "Paid on {date}",
+      "void": "Void. Nothing is owed for this report.",
+      "settled": "Nothing to pay.",
+      "carried": "Nothing to pay. This balance moves to the next report.",
+      "method_check": "Check",
+      "method_zelle": "Zelle",
+      "method_ach": "ACH",
+      "method_cash": "Cash",
+      "document": "View or save PDF",
+      "document_hint": "{number}, opens in a new tab"
+    },
+    "share": {
+      "title": "My link",
+      "about": "When a family orders through this link, the commission is yours.",
+      "inactive": "Your link does not earn commission right now.",
+      "link": "Your link",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied.",
+      "link_by_hand": "Your link is selected. Copy it from there.",
+      "button_title": "Button for your website",
+      "button_about": "Send this code to whoever looks after your website.",
+      "button_language": "Language of the button",
+      "en": "English",
+      "es": "Spanish",
+      "code": "Button code",
+      "copy_code": "Copy code",
+      "code_copied": "Code copied.",
+      "code_by_hand": "The code is selected. Copy it from there.",
+      "qr_title": "QR code",
+      "qr_about": "To print on programs, cards or a sign. PNG works for most uses; SVG is for a print shop.",
+      "qr_alt": "QR code of your link",
+      "qr_png": "Download PNG",
+      "qr_svg": "Download SVG"
+    },
+    "not_found": {
+      "title": "We could not find this page",
+      "about": "The address may be wrong, or it belongs to another funeral home.",
+      "back": "Go to the portal"
     }
   }
 }

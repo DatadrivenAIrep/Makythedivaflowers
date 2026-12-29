@@ -3240,6 +3240,101 @@
     "notice": {
       "paused": "Este convenio está en pausa. Los pedidos nuevos de tu link no suman comisión por ahora.",
       "ended": "Este convenio terminó el {date}. Puedes ver tu historial hasta el {until}."
+    },
+    "updating": {
+      "stale": "No pudimos actualizar esta página. Muestra lo que teníamos el {when}."
+    },
+    "home": {
+      "title": "Tu comisión",
+      "this_month": "Este mes",
+      "this_month_about": "Comisión confirmada hasta ahora en {month}.",
+      "pending": "Pendiente",
+      "pending_about": "{count, plural, =0 {No hay pedidos por confirmar.} one {Estimado de # pedido hasta que se confirme.} other {Estimado de # pedidos hasta que se confirmen.}}",
+      "due": "Por pagar",
+      "due_about": "Lo que Maky te debe por reportes cerrados.",
+      "due_none": "No hay reportes cerrados por pagar.",
+      "in_review": "{month} está en revisión: {amount}.",
+      "recent": "Pedidos recientes"
+    },
+    "orders": {
+      "title": "Pedidos",
+      "about": "Tu comisión es sobre el precio de las flores, sin impuesto, entrega ni propina.",
+      "month": "Mes",
+      "all_months": "Todos los meses",
+      "status": "Estado",
+      "all_statuses": "Todos los estados",
+      "scheduled": "Programado",
+      "delivered": "Entregado",
+      "void": "Sin comisión",
+      "estimate_about": "Un monto con ~ es un estimado hasta que el pedido se confirme.",
+      "estimated": "Estimado",
+      "base": "sobre {amount}",
+      "report": "Reporte {number}",
+      "via_web": "Link web",
+      "via_qr": "Código QR",
+      "via_phone": "Teléfono",
+      "via_director": "Director",
+      "via_confirmed": "Confirmado por la tienda",
+      "method_delivery": "Entrega",
+      "method_pickup": "Recogida",
+      "method_in-store": "Venta en tienda",
+      "see_all": "Ver todos los pedidos",
+      "no_match": "Ningún pedido coincide con estos filtros.",
+      "none": "Aún no hay pedidos.",
+      "none_share": "Aún no hay pedidos. Comparte tu link para que las familias envíen flores.",
+      "go_to_link": "Ir a mi link"
+    },
+    "photo": {
+      "open": "Ver foto",
+      "alt": "Foto del arreglo entregado: {title}",
+      "loading": "Cargando la foto…",
+      "failed": "No se pudo cargar esta foto.",
+      "close": "Cerrar"
+    },
+    "reports": {
+      "title": "Reportes",
+      "about": "Un reporte por cada mes, con todos sus pedidos.",
+      "none": "Aún no hay reportes. Maky envía uno después de cada mes con pedidos.",
+      "orders": "{count, plural, one {# pedido} other {# pedidos}}",
+      "open": "Por pagar, a más tardar el {date}",
+      "paid": "Pagado el {date}",
+      "void": "Anulado. No se debe nada por este reporte.",
+      "settled": "Sin saldo por pagar.",
+      "carried": "Sin saldo por pagar. Este saldo pasa al reporte siguiente.",
+      "method_check": "Cheque",
+      "method_zelle": "Zelle",
+      "method_ach": "ACH",
+      "method_cash": "Efectivo",
+      "document": "Ver o guardar PDF",
+      "document_hint": "{number}, se abre en otra pestaña"
+    },
+    "share": {
+      "title": "Mi link",
+      "about": "Cuando una familia pide por este link, la comisión es tuya.",
+      "inactive": "Tu link no suma comisión por ahora.",
+      "link": "Tu link",
+      "copy_link": "Copiar link",
+      "link_copied": "Link copiado.",
+      "link_by_hand": "Tu link está seleccionado. Cópialo desde ahí.",
+      "button_title": "Botón para tu página web",
+      "button_about": "Envía este código a quien se encarga de tu página web.",
+      "button_language": "Idioma del botón",
+      "en": "Inglés",
+      "es": "Español",
+      "code": "Código del botón",
+      "copy_code": "Copiar código",
+      "code_copied": "Código copiado.",
+      "code_by_hand": "El código está seleccionado. Cópialo desde ahí.",
+      "qr_title": "Código QR",
+      "qr_about": "Para imprimir en programas, tarjetas o un letrero. PNG sirve para casi todo; SVG es para una imprenta.",
+      "qr_alt": "Código QR de tu link",
+      "qr_png": "Bajar PNG",
+      "qr_svg": "Bajar SVG"
+    },
+    "not_found": {
+      "title": "No encontramos esta página",
+      "about": "Puede que la dirección esté mal o que sea de otra funeraria.",
+      "back": "Ir al portal"
     }
   }
 }

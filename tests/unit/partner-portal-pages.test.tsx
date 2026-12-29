@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
@@ -11,7 +14,7 @@ import { setPartnerStatus } from "@/lib/funeral-partners";
 import { PARTNER_SESSION_COOKIE, signPartnerSession } from "@/lib/partner-auth";
 import { addPerson, removePerson } from "@/lib/partner-people";
 import { SESSION_COOKIE, signSession } from "@/lib/admin-auth";
-import { MINEOLA, at, partner } from "../helpers/funeral-sales";
+import { BUYER, MINEOLA, at, buyerNamed, order, partner, refer } from "../helpers/funeral-sales";
 
 vi.mock("@/lib/order-dispatch", () => ({}));
 vi.mock("@/lib/order-notifications", () => ({}));
@@ -38,6 +41,10 @@ vi.mock("next/navigation", () => ({
 const signIn = await import("@/app/[locale]/partners/page");
 const layout = await import("@/app/[locale]/partners/[slug]/layout");
 const home = await import("@/app/[locale]/partners/[slug]/page");
+const ordersPage = await import("@/app/[locale]/partners/[slug]/orders/page");
+const reportsPage = await import("@/app/[locale]/partners/[slug]/reports/page");
+const linkPage = await import("@/app/[locale]/partners/[slug]/link/page");
+const PortalNotFound = (await import("@/app/[locale]/partners/[slug]/not-found")).default;
 const robots = (await import("@/app/robots")).default;
 const sitemap = (await import("@/app/sitemap")).default;
 
@@ -45,11 +52,14 @@ const A = "roslyn-heights-funeral-home";
 const B = "otra-funeraria";
 const PHONE = "5165550101";
 const NOTES = "NOTAS-DE-LA-CASA";
+let dir: string;
 let a: string;
 let b: string;
 
 beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "diva-portal-pages-"));
   vi.stubEnv("SQLITE_FILE", ":memory:");
+  vi.stubEnv("ORDER_STORAGE_FILE", path.join(dir, "orders.json"));
   vi.stubEnv("INTAKE_SESSION_SECRET", "test-secret-test-secret-test-secret");
   vi.useFakeTimers({ toFake: ["Date"] });
   at("2027-01-05T15:00:00.000Z");
@@ -63,6 +73,7 @@ afterEach(() => {
   closeDb();
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 type Locale = "en" | "es";
@@ -140,6 +151,74 @@ describe("la puerta de cada página", () => {
     removePerson(a, id);
     await expect(openHome(A)).rejects.toThrow("REDIRECT /en/partners?next=");
   });
+});
+
+describe("las cuatro páginas", () => {
+  type Query = Record<string, string | string[]>;
+  const PAGES = [["", home], ["/orders", ordersPage], ["/reports", reportsPage], ["/link", linkPage]] as const;
+  const open = (page: (typeof PAGES)[number][1], slug: string, locale: Locale = "en", query: Query = {}) =>
+    page.default({ params: Promise.resolve({ locale, slug }), searchParams: Promise.resolve(query) });
+
+  it("cada una comprueba el acceso y recuerda su propia dirección", async () => {
+    for (const [path, page] of PAGES) {
+      await expect(open(page, A)).rejects.toThrow(`REDIRECT /en/partners?next=${encodeURIComponent(`/en/partners/${A}${path}`)}`);
+    }
+    person(a);
+    signedIn();
+    for (const [, page] of PAGES) await expect(open(page, B)).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("cada una tiene un solo título, no se guarda y no lleva nada de la ficha ni del comprador", async () => {
+    person(a);
+    signedIn();
+    await order("ord_SECRETO", 45_000);
+    await refer("ord_SECRETO", a);
+    const titles = new Set<unknown>();
+    for (const [, page] of PAGES) {
+      const node = (await open(page, A)) as React.ReactElement;
+      const html = draw(node, "en");
+      expect(html.match(/<h1/g)).toHaveLength(1);
+      for (const secret of [NOTES, a, PHONE, "SECRETO", BUYER.phone, BUYER.cardMessage]) {
+        expect(html + JSON.stringify(node.props)).not.toContain(secret);
+      }
+      expect(buyerNamed(html + JSON.stringify(node.props))).toBe(false);
+      expect(page.dynamic).toBe("force-dynamic");
+      titles.add((await page.generateMetadata({ params: Promise.resolve({ locale: "en", slug: A }) })).title);
+    }
+    expect(titles.size).toBe(4);
+  });
+
+  it("Pedidos lee los filtros de la dirección y pasa por alto los que no valen", async () => {
+    person(a);
+    signedIn();
+    await order("uno", 45_000);
+    await refer("uno", a);
+    const rows = async (query: Query) => (draw(await open(ordersPage, A, "en", query), "en").match(/<li/g) ?? []).length;
+    expect(await rows({ month: "2027-01", status: "scheduled" })).toBe(1);
+    expect(await rows({ status: "void" })).toBe(0);
+    expect(await rows({ month: "2027-02" })).toBe(0);
+    expect(await rows({ month: "enero", status: "pagado" })).toBe(1);
+    expect(await rows({ status: ["void", "x"] })).toBe(1);
+  });
+
+  it("Mi link, en pausa, no ofrece compartir", async () => {
+    person(a);
+    signedIn();
+    expect(text(draw(await open(linkPage, A), "en"))).toContain("Copy link");
+    setPartnerStatus(a, "paused", "2027-01-05");
+    expect(text(draw(await open(linkPage, A), "en"))).not.toContain("Copy link");
+    expect(text(draw(await open(home, A), "en"))).not.toContain("Share your link");
+  });
+});
+
+describe("la página no encontrada", () => {
+  it.each([["en", "We could not find this page"], ["es", "No encontramos esta página"]] as const)(
+    "en su idioma, vuelve al portal y no a la tienda (%s)", (locale, title) => {
+      const html = draw(<PortalNotFound />, locale);
+      expect(text(html)).toContain(title);
+      expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([`/${locale}/partners`]);
+    },
+  );
 });
 
 describe("el marco", () => {

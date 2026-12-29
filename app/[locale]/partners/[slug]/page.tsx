@@ -1,12 +1,16 @@
-import { getTranslations } from "next-intl/server";
-import { requirePortal } from "@/lib/partner-page";
-import type { Locale } from "@/types/locale";
+import { PortalHome } from "@/components/partners/PortalHome";
+import { portalPageTitle, requirePortal, type PortalPageProps } from "@/lib/partner-page";
+import { portalSummary } from "@/lib/partner-portal-view";
 
 export const dynamic = "force-dynamic";
 
-export default async function PortalHomePage({ params }: { params: Promise<{ locale: Locale; slug: string }> }) {
+export const generateMetadata = async ({ params }: PortalPageProps) => portalPageTitle((await params).locale, "home");
+
+export default async function PortalHomePage({ params }: PortalPageProps) {
   const { locale, slug } = await params;
-  await requirePortal(locale, slug, `/${locale}/partners/${slug}`);
-  const t = await getTranslations({ locale, namespace: "partner_portal.frame" });
-  return <h1 className="font-display text-4xl leading-[1.05] tracking-tighter md:text-5xl">{t("home")}</h1>;
+  const { home, today } = await requirePortal(locale, slug, `/${locale}/partners/${slug}`);
+  const loadedAt = new Date().toISOString();
+  return (
+    <PortalHome locale={locale} slug={slug} initial={portalSummary(home, today)} loadedAt={loadedAt} canShare={home.status === "active"} />
+  );
 }
