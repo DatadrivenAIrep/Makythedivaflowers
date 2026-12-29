@@ -1,0 +1,178 @@
+import "server-only";
+import { getDb } from "@/lib/db";
+import { runMigrations } from "@/lib/db-migrate";
+import { withTransaction } from "@/lib/db-tx";
+import { sameAddress } from "@/lib/address-key";
+import { usPhone10 } from "@/lib/format";
+import { getActivePartnerBySlug, listPartners, readPartner } from "@/lib/funeral-partners";
+import { recordOrderChange } from "@/lib/order-history";
+import { rowToOrder, type OrderRow } from "@/lib/order-row";
+import { activeOrderVisibilitySql } from "@/lib/order-visibility";
+import { readReferral } from "@/lib/referral-cookie";
+import { shopDateStr } from "@/lib/tv-slots";
+import type { Address } from "@/types/address";
+import type { Partner, ReferralVia } from "@/types/funeral-partner";
+import type { Order } from "@/types/order";
+
+const SUGGESTION_DAYS = 90;
+
+export type Referral = {
+  homeId: string | null;
+  homeName: string | null;
+  via: ReferralVia | null;
+  actor: string;
+  at: string;
+};
+
+export type PossibleReferral = {
+  orderId: string;
+  orderNumber: number | null;
+  createdAt: string;
+  recipientName: string;
+  homeId: string;
+  homeName: string;
+};
+
+type ReferralErrorCode =
+  | "order_not_found" | "partner_not_found" | "event_order" | "house_account" | "out_of_dates";
+
+export class ReferralError extends Error {
+  code: ReferralErrorCode;
+  constructor(code: ReferralErrorCode) {
+    super(code);
+    this.name = "ReferralError";
+    this.code = code;
+  }
+}
+
+function readRow(orderId: string): Referral | null {
+  const row = getDb()
+    .prepare(
+      `SELECT r.home_id, h.name, r.via, r.actor, r.updated_at
+         FROM order_referrals r LEFT JOIN funeral_homes h ON h.id = r.home_id
+        WHERE r.order_id = ?`,
+    )
+    .get(orderId) as
+    | { home_id: string | null; name: string | null; via: ReferralVia | null; actor: string; updated_at: string }
+    | undefined;
+  return row
+    ? { homeId: row.home_id, homeName: row.name, via: row.via, actor: row.actor, at: row.updated_at }
+    : null;
+}
+
+export function getReferral(orderId: string): Referral | null {
+  runMigrations();
+  return readRow(orderId);
+}
+
+/** Never throws: a lost attribution must not stop a payment. */
+export function claimReferralFromCookie(orderId: string, cookieHeader: string | null, now: Date = new Date()): void {
+  try {
+    const click = readReferral(cookieHeader, now);
+    if (!click) return;
+    const home = getActivePartnerBySlug(click.slug);
+    if (!home) return;
+    // OR IGNORE: recalculating a checkout keeps the attribution it already had.
+    getDb()
+      .prepare(
+        `INSERT OR IGNORE INTO order_referrals (order_id, home_id, via, actor, created_at, updated_at)
+         VALUES (?, ?, ?, 'system', ?, ?)`,
+      )
+      .run(orderId, home.id, click.via, now.toISOString(), now.toISOString());
+  } catch (e) {
+    console.error(JSON.stringify({ event: "referral_claim_failed", orderId, error: String(e) }));
+  }
+}
+
+function assertAttributable(order: Order, homeId: string): void {
+  const home = readPartner(homeId);
+  if (!home || home.status === "none" || !home.startedOn) throw new ReferralError("partner_not_found");
+  if (order.source === "event") throw new ReferralError("event_order");
+  if (order.houseAccountId || order.paymentMethod === "house-account") throw new ReferralError("house_account");
+  const day = shopDateStr(new Date(order.createdAt));
+  if (day < home.startedOn || (home.endedOn && day > home.endedOn)) throw new ReferralError("out_of_dates");
+}
+
+/** What Maky marks by hand, which wins over the cookie. A null home means nobody referred it. */
+export async function setReferral(input: {
+  orderId: string;
+  homeId: string | null;
+  via: ReferralVia;
+  actor: string;
+}): Promise<Referral> {
+  runMigrations();
+  const { orderId, homeId, actor } = input;
+  const via = homeId === null ? null : input.via;
+  const { before, after } = withTransaction(() => {
+    const db = getDb();
+    const row = db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as OrderRow | undefined;
+    if (!row) throw new ReferralError("order_not_found");
+    if (homeId !== null) assertAttributable(rowToOrder(row), homeId);
+    const before = readRow(orderId);
+    if (before && before.homeId === homeId && before.via === via) return { before, after: before };
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO order_referrals (order_id, home_id, via, actor, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(order_id) DO UPDATE SET
+         home_id = excluded.home_id, via = excluded.via, actor = excluded.actor, updated_at = excluded.updated_at`,
+    ).run(orderId, homeId, via, actor, now, now);
+    return { before, after: readRow(orderId) as Referral };
+  });
+  // A first «No» is saved so it stops being suggested, but no attribution changed.
+  if (after !== before && (homeId !== null || before?.homeId)) {
+    const label = (r: Referral | null) => r?.homeName ?? "sin funeraria";
+    await recordOrderChange({
+      orderId, actor, kind: "referral", summary: `Referido: ${label(before)} → ${label(after)}`,
+    });
+  }
+  return after;
+}
+
+type CandidateRow = {
+  id: string; order_number: number | null; created_at: string; recipient_name: string; address_json: string | null;
+};
+
+/** Unanswered deliveries to a partner's address. Never attributed alone: Maky says yes or no. */
+export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
+  const homes = listPartners().filter((h) => h.status === "active");
+  if (homes.length === 0) return [];
+  const since = new Date(now.getTime() - SUGGESTION_DAYS * 86_400_000).toISOString();
+  const rows = getDb()
+    .prepare(
+      `SELECT o.id, o.order_number, o.created_at, o.recipient_name, o.address_json
+         FROM orders o LEFT JOIN order_referrals r ON r.order_id = o.id
+        WHERE r.order_id IS NULL
+          AND o.fulfillment_method = 'delivery' AND o.fulfillment_status != 'canceled'
+          AND o.source != 'event'
+          AND o.house_account_id IS NULL AND COALESCE(o.payment_method, '') != 'house-account'
+          AND ${activeOrderVisibilitySql("o")}
+          AND o.created_at >= ?
+        ORDER BY o.created_at DESC`,
+    )
+    .all(since) as CandidateRow[];
+  return rows.flatMap((r) => {
+    let address: Address;
+    try {
+      address = JSON.parse(r.address_json ?? "") as Address;
+    } catch {
+      return [];
+    }
+    const day = shopDateStr(new Date(r.created_at));
+    const home = homes.find((h) => h.startedOn && day >= h.startedOn && sameAddress(h.address, address));
+    if (!home) return [];
+    return [{
+      orderId: r.id,
+      orderNumber: r.order_number,
+      createdAt: r.created_at,
+      recipientName: r.recipient_name,
+      homeId: home.id,
+      homeName: home.name,
+    }];
+  });
+}
+
+export function buyerLooksLikeHome(order: Order, home: Partner): boolean {
+  const buyer = usPhone10(order.contact.phone);
+  return buyer !== null && buyer === usPhone10(home.phone);
+}
