@@ -3331,6 +3331,7 @@
       "qr_alt": "QR code of your link",
       "qr_png": "Download PNG",
       "qr_svg": "Download SVG",
+      "qr_downloading": "Downloading…",
       "qr_failed": "The QR code could not be downloaded. Check your connection and try again."
     },
     "not_found": {

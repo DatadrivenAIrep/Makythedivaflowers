@@ -406,6 +406,26 @@ describe("Mi link", () => {
       expect(saved).toEqual([{ name: "qr-a.png", href: "blob:qr" }, { name: "qr-a.svg", href: "blob:qr" }]);
     });
 
+    it.each([["en", "Download PNG", "Downloading…"], ["es", "Bajar PNG", "Bajando…"]] as const)(
+      "mientras baja lo dice, y otro toque no guarda dos archivos (%s)", async (locale, name, busy) => {
+        let answer!: (res: unknown) => void;
+        fetchMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+        link({}, locale);
+        const png = screen.getByRole("button", { name });
+        act(() => { png.click(); png.click(); });
+        expect(png).toHaveAttribute("aria-disabled", "true");
+        expect(screen.getByText(busy)).toBeInTheDocument();
+        await userEvent.click(png);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await act(async () => answer({ ok: true, status: 200, blob: async () => new Blob(["x"]) }));
+        expect(saved).toHaveLength(1);
+        expect(screen.queryByText(busy)).toBeNull();
+        expect(png).toHaveAttribute("aria-disabled", "false");
+        await userEvent.click(png);
+        expect(saved).toHaveLength(2);
+      },
+    );
+
     it("con la sesión vencida lleva al acceso y no guarda nada", async () => {
       fetchMock.mockResolvedValue({ ok: false, status: 401 });
       link();

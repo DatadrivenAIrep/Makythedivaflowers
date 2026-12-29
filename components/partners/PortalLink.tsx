@@ -72,8 +72,14 @@ function QrDownloads({ slug }: { slug: string }) {
   const t = useTranslations("partner_portal.share");
   const exit = usePortalExit();
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // State arrives a beat late: a second tap in the same instant would save two files.
+  const inFlight = useRef(false);
 
   async function download(format: QrFormat) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
     setFailed(false);
     try {
       const res = await fetch(qrUrl(slug, format), { cache: "no-store" });
@@ -88,6 +94,9 @@ function QrDownloads({ slug }: { slug: string }) {
       setTimeout(() => URL.revokeObjectURL(file), 60_000);
     } catch {
       setFailed(true);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
     }
   }
 
@@ -95,13 +104,14 @@ function QrDownloads({ slug }: { slug: string }) {
     <>
       <div className="mt-5 flex flex-wrap gap-3">
         {(["png", "svg"] as const).map((format) => (
-          <button key={format} type="button" onClick={() => void download(format)} className={PORTAL_BUTTON}>
+          <button key={format} type="button" aria-disabled={busy} onClick={() => void download(format)} className={`${PORTAL_BUTTON} aria-disabled:opacity-60`}>
             <DownloadSimple aria-hidden size={20} />
             {t(`qr_${format}`)}
           </button>
         ))}
       </div>
-      {failed && <p role="alert" className="mt-3 text-base leading-relaxed text-error">{t("qr_failed")}</p>}
+      <p aria-live="polite" className="mt-3 min-h-6 text-base">{busy && t("qr_downloading")}</p>
+      {failed && <p role="alert" className="text-base leading-relaxed text-error">{t("qr_failed")}</p>}
     </>
   );
 }

@@ -3331,6 +3331,7 @@
       "qr_alt": "Código QR de tu link",
       "qr_png": "Bajar PNG",
       "qr_svg": "Bajar SVG",
+      "qr_downloading": "Bajando…",
       "qr_failed": "No se pudo bajar el código QR. Revisa tu conexión e intenta de nuevo."
     },
     "not_found": {
