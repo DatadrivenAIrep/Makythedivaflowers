@@ -1,5 +1,10 @@
 import type { Terms } from "@/types/funeral-partner";
 
+/** Limits of a manual adjustment, shared by the request schema and the lib. */
+export const ADJUSTMENT_MAX_CENTS = 10_000_000;
+export const REASON_MIN = 3;
+export const REASON_MAX = 200;
+
 export type CommissionInput = { orderId: string; baseCents: number };
 export type CommissionLine = CommissionInput & { commissionCents: number };
 

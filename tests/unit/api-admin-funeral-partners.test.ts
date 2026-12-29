@@ -32,7 +32,10 @@ import { PATCH as statementPatch } from "@/app/api/admin/funeral-homes/statement
 import { GET as documentGet } from "@/app/api/admin/funeral-homes/statements/[sid]/document/route";
 import { PATCH as referralPatch } from "@/app/api/admin/orders/[id]/referral/route";
 import { GET as orderGet } from "@/app/api/admin/orders/[id]/route";
-import { BUYER, MINEOLA, TERMS, at, january, order, partner, refer, sale } from "../helpers/funeral-sales";
+import {
+  BUYER, MINEOLA, SELF_ORDERS, TERMS, at, buyerNamed, january, order, partner, refer, sale, selfOrder, selfSales,
+  type SelfOrder,
+} from "../helpers/funeral-sales";
 
 const ORDER_FILE = path.join(os.tmpdir(), `diva-test-api-funeral-${process.pid}.json`);
 const HOME = "Roslyn Heights Funeral Home";
@@ -113,6 +116,34 @@ it.each(WRITES)("%s: JSON roto da 400", async (_name, handler, method) => {
   const res = await call(handler, method, { id: handler === referralPatch ? "x1" : h, sid: s.id }, { raw: "{nope" });
   expect(res.status).toBe(400);
   expect((await res.json()).error).toBe("invalid_body");
+});
+
+const KINDS = Object.keys(SELF_ORDERS) as SelfOrder[];
+
+describe("el comprador que se entrega a sí mismo", () => {
+  it("no aparece en el resumen ni en la ficha, abierta o cerrada", async () => {
+    await selfSales(h);
+    // Past their date and not handed over, and one delivery nobody is credited for.
+    for (const kind of KINDS) {
+      await selfOrder(kind, {}, `late-${kind}`);
+      await refer(`late-${kind}`, h);
+    }
+    await selfOrder("deliveredToBuyer", {}, "maybe");
+
+    const overview = await (await call(overviewGet, "GET")).text();
+    expect(JSON.parse(overview).undelivered).toHaveLength(4);
+    expect(JSON.parse(overview).possible).toMatchObject([{ orderId: "maybe", recipientName: null }]);
+    expect(buyerNamed(overview)).toBe(false);
+
+    const open = await (await call(detailGet, "GET", { id: h })).text();
+    expect(JSON.parse(open).months[0].lines).toHaveLength(4);
+    expect(JSON.parse(open).pending).toHaveLength(4);
+    expect(buyerNamed(open)).toBe(false);
+
+    const after = await (await close()).text();
+    expect(JSON.parse(after).statements[0].lines).toHaveLength(4);
+    expect(buyerNamed(after)).toBe(false);
+  });
 });
 
 describe("resumen", () => {
@@ -196,7 +227,8 @@ describe("ficha", () => {
     expect(body.links.snippetEs).toContain("Enviar flores");
     expect(body.months.map((m: { month: string }) => m.month)).toEqual(["2027-01", "2027-02"]);
     expect(body.pending.map((o: { orderId: string }) => o.orderId)).toEqual(["p1"]);
-    expect(body).toMatchObject({ statements: [], corrections: [], hasReferredOrders: true, paidThisYearCents: 0 });
+    expect(body).toMatchObject({ statements: [], corrections: [], termsApplyFrom: "2027-03", paidThisYearCents: 0 });
+    expect(body).not.toHaveProperty("hasReferredOrders");
     for (const secret of [BUYER.name, BUYER.phone, BUYER.email, BUYER.cardMessage]) {
       expect(JSON.stringify(body)).not.toContain(secret);
     }
@@ -206,8 +238,18 @@ describe("ficha", () => {
     const plain = addFuneralHome({ name: "Sin Convenio", address: MINEOLA });
     expect(await detail(plain.id)).toMatchObject({
       partner: { id: plain.id, status: "none" }, links: null, months: [], pending: [], statements: [],
-      corrections: [], hasReferredOrders: false, paidThisYearCents: 0, nextTerms: null,
+      corrections: [], termsApplyFrom: "2027-01", paidThisYearCents: 0, nextTerms: null,
     });
+  });
+
+  it("dice desde qué mes regirían condiciones nuevas, con la misma regla que las guarda", async () => {
+    expect((await detail()).termsApplyFrom).toBe("2027-01");
+    // An unpaid web cart is invisible in the panel, but it already counts as history.
+    await order("cart", 10_000, { source: "web" });
+    await refer("cart", h);
+    expect((await detail()).termsApplyFrom).toBe("2027-02");
+    await call(detailPatch, "PATCH", { id: h }, { body: { terms: { ...TERMS, basePct: 25 } } });
+    expect((await detail()).nextTerms).toMatchObject({ month: "2027-02" });
   });
 
   it("404 para una que no existe", async () => {
@@ -332,7 +374,7 @@ describe("ajustes", () => {
   });
 
   it("400, 404, y el de otra funeraria no se borra", async () => {
-    for (const body of [{ amountCents: 0, reason: "cero" }, { amountCents: 1.5, reason: "medio" }, { amountCents: 5, reason: " " }, { amountCents: 5, reason: "x".repeat(201) }, {}]) {
+    for (const body of [{ amountCents: 0, reason: "cero" }, { amountCents: 1.5, reason: "medio" }, { amountCents: 10_000_001, reason: "de más" }, { amountCents: -10_000_001, reason: "de más" }, { amountCents: 1e300, reason: "enorme" }, { amountCents: 5, reason: "ab" }, { amountCents: 5, reason: " " }, { amountCents: 5, reason: "x".repeat(201) }, {}]) {
       await expectError(add(body), 400, "invalid_body");
     }
     await expectError(add({ amountCents: 5, reason: "nadie" }, "nada"), 404, "not_found");
@@ -340,6 +382,22 @@ describe("ajustes", () => {
     await expectError(call(adjustmentDelete, "DELETE", { id: h, adjId: theirs.id }), 404, "not_found");
     await expectError(call(adjustmentDelete, "DELETE", { id: h, adjId: "nada" }), 404, "not_found");
     expect(getDb().prepare("SELECT COUNT(*) AS n FROM commission_adjustments").get()).toEqual({ n: 1 });
+  });
+});
+
+describe("tope de los ajustes", () => {
+  it("acepta justo ±$100,000.00 y motivos de 3 letras", async () => {
+    for (const amountCents of [10_000_000, -10_000_000]) {
+      const res = await call(adjustmentPost, "POST", { id: h }, { body: { amountCents, reason: "abc" } });
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it("la lib también lo rechaza", () => {
+    for (const amountCents of [10_000_001, -10_000_001]) {
+      expect(() => addAdjustment(h, { amountCents, reason: "de más" }, "maky"))
+        .toThrow(expect.objectContaining({ code: "adjustment_invalid" }));
+    }
   });
 });
 

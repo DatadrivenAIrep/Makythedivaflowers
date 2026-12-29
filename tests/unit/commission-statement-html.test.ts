@@ -18,7 +18,7 @@ import {
   addAdjustment, closeMonth, listStatements, markStatementPaid, unmarkStatementPaid, voidStatement,
 } from "@/lib/commission-statements";
 import { getPartner } from "@/lib/funeral-partners";
-import { BUYER, at, january, partner, sale } from "../helpers/funeral-sales";
+import { BUYER, at, buyerNamed, january, partner, sale, selfSales } from "../helpers/funeral-sales";
 
 const ORDER_FILE = path.join(os.tmpdir(), `diva-test-statement-html-${process.pid}.json`);
 const RECIPIENT = `Rosa <script>alert(1)</script> & "Pérez"`;
@@ -73,6 +73,17 @@ describe("reporte imprimible", () => {
       }
       voidStatement(listStatements(h)[0].id);
     }
+  });
+
+  it.each([
+    ["en", ["In-store sale", "Pickup", "Delivery"]],
+    ["es", ["Venta en tienda", "Recogida", "Entrega"]],
+  ] as const)("cuando quien recibe es el comprador dice solo cómo salió (%s)", async (locale, labels) => {
+    await selfSales(h);
+    const out = await html(close(), locale);
+    expect(buyerNamed(out)).toBe(false);
+    for (const label of labels) expect(out).toContain(`<td>${label}</td>`);
+    expect(out.match(/<td class="order">/g)).toHaveLength(4);
   });
 
   it("en español, con la fecha de entrega del día de la tienda", async () => {

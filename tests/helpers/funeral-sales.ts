@@ -68,3 +68,42 @@ export async function january(homeId: string, recipient?: string) {
   await sale(homeId, "o3", 100_000, "2027-01-20T15:00:00.000Z");
   at("2027-02-01T15:00:00.000Z");
 }
+
+/** The ways an order ends up with the buyer as its own recipient. */
+export const SELF_ORDERS = {
+  counter: { method: "in-store", name: BUYER.name, phone: BUYER.phone },
+  pickupByName: { method: "pickup", name: "  beatriz   COMPRADÓRA ", phone: "" },
+  pickupByPhone: { method: "pickup", name: "Bea C.", phone: "+1 (516) 999-8877" },
+  deliveredToBuyer: { method: "delivery", name: BUYER.name, phone: "" },
+} as const;
+export type SelfOrder = keyof typeof SELF_ORDERS;
+
+/** An order whose saved recipient is the buyer; its id is the kind unless `id` says otherwise. */
+export async function selfOrder(kind: SelfOrder, over: Partial<Order> = {}, id: string = kind) {
+  const { method, name, phone } = SELF_ORDERS[kind];
+  const recipient = { name, phone };
+  const window = { date: "2027-01-10", slot: "morning" as const };
+  const fulfillment: Order["fulfillment"] =
+    method === "delivery" ? { method, recipient, address: ROSLYN, window }
+    : method === "pickup" ? { method, recipient, window }
+    : { method, recipient };
+  await order(id, 10_000, { fulfillment, ...over });
+}
+
+/** Each of them referred, paid and handed over in January. Leaves the clock on February 1. */
+export async function selfSales(homeId: string) {
+  for (const kind of Object.keys(SELF_ORDERS) as SelfOrder[]) {
+    await selfOrder(kind);
+    await refer(kind, homeId);
+    at("2027-01-10T15:00:00.000Z");
+    await markPaidManual(kind, { method: "cash" });
+    await changeFulfillmentStatus(kind, "delivered");
+  }
+  at("2027-02-01T15:00:00.000Z");
+}
+
+/** Fails on any spelling of the buyer the seeds use. */
+export function buyerNamed(text: string): boolean {
+  const plain = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return ["beatriz", "compradora", "bea c."].some((part) => plain.includes(part));
+}

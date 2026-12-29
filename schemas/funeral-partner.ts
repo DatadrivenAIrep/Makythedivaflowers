@@ -1,9 +1,7 @@
 import { z } from "zod";
+import { ADJUSTMENT_MAX_CENTS, REASON_MAX, REASON_MIN } from "@/lib/commission";
+import { isRealDay } from "@/lib/format-datetime";
 
-const isRealDay = (day: string) => {
-  const date = new Date(`${day}T12:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
-};
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay);
 const cents = z.number().int().refine(Number.isSafeInteger);
 const id = z.string().min(1).max(100);
@@ -31,8 +29,8 @@ export const partnerPatch = z.object({
 export const monthBody = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });
 
 export const adjustmentBody = z.object({
-  amountCents: cents.refine((n) => n !== 0),
-  reason: z.string().trim().min(1).max(200),
+  amountCents: cents.min(-ADJUSTMENT_MAX_CENTS).max(ADJUSTMENT_MAX_CENTS).refine((n) => n !== 0),
+  reason: z.string().trim().min(REASON_MIN).max(REASON_MAX),
 });
 
 export const correctionBody = z.object({

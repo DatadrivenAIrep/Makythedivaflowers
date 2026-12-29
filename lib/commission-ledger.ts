@@ -3,12 +3,13 @@ import { PRODUCTS } from "@/data/products";
 import { commissionBaseCents, commissionOn, computeCommission } from "@/lib/commission";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
+import { deliveryName } from "@/lib/delivery-name";
 import { PartnerError, monthOf, nextMonth, readPartner, termsFor } from "@/lib/funeral-partners";
 import type { OrderRow } from "@/lib/order-row";
 import { activeOrderVisibilitySql } from "@/lib/order-visibility";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import type { ReferralVia, Terms } from "@/types/funeral-partner";
-import type { CartLine } from "@/types/order";
+import type { CartLine, OrderFulfillment } from "@/types/order";
 
 // Nothing about an open month is stored: it is derived from the orders every
 // time, so there is no row to lose or to count twice.
@@ -24,7 +25,9 @@ export type ReferredOrder = {
   via: ReferralVia;
   /** First piece, plus " +2" when the order has two more lines. */
   title: { en: string; es: string };
-  recipientName: string;
+  method: OrderFulfillment["method"];
+  /** The delivery or service name; null when there is none but the buyer's (see deliveryName). */
+  recipientName: string | null;
   /** Delivery or pickup day; for an in-store sale, the day it was made. */
   dueDate: string;
   state: "pending" | "confirmed" | "void";
@@ -96,7 +99,14 @@ function toReferredOrder(r: ReferredRow, today: string): ReferredOrder {
     createdAt: r.created_at,
     via: r.via,
     title: orderTitle(JSON.parse(r.lines_json) as CartLine[]),
-    recipientName: r.recipient_name,
+    method: r.fulfillment_method as OrderFulfillment["method"],
+    recipientName: deliveryName({
+      method: r.fulfillment_method as OrderFulfillment["method"],
+      recipientName: r.recipient_name,
+      recipientPhone: r.recipient_phone,
+      buyerName: r.contact_name,
+      buyerPhone: r.contact_phone,
+    }),
     dueDate,
     state,
     baseCents: commissionBaseCents({

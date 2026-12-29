@@ -225,27 +225,39 @@ function validTerms({ basePct, topPct, thresholdCents, payDays }: Terms): boolea
   );
 }
 
-/**
- * Once a home has referred orders or statements, new terms start next month so
- * what was already earned keeps its rate. Before that, they correct the terms
- * in force.
- */
-function writeTerms(homeId: string, terms: Terms, today: string): { month: string } {
-  const cur = requirePartner(homeId);
-  if (!validTerms(terms)) throw new PartnerError("terms_invalid");
-  const db = getDb();
-  const hasHistory = !!db
+function hasCommissionHistory(homeId: string): boolean {
+  return !!getDb()
     .prepare(
       `SELECT 1 FROM order_referrals WHERE home_id = ?
        UNION ALL SELECT 1 FROM commission_statements WHERE home_id = ?`,
     )
     .get(homeId, homeId);
-  let month = monthOf(today);
-  if (hasHistory) {
-    month = nextMonth(month);
-  } else {
-    if (cur.startedOn && monthOf(cur.startedOn) > month) month = monthOf(cur.startedOn);
-    db.prepare("DELETE FROM funeral_home_terms WHERE home_id = ? AND effective_month > ?").run(homeId, month);
+}
+
+/**
+ * Once a home has referred orders or statements, new terms start next month so
+ * what was already earned keeps its rate. Before that, they correct the terms
+ * in force.
+ */
+function startMonth(partner: Partner, hasHistory: boolean, today: string): string {
+  const month = monthOf(today);
+  if (hasHistory) return nextMonth(month);
+  return partner.startedOn && monthOf(partner.startedOn) > month ? monthOf(partner.startedOn) : month;
+}
+
+/** The month terms saved today would start in. */
+export function termsApplyFrom(homeId: string, today: string): string {
+  runMigrations();
+  return startMonth(requirePartner(homeId), hasCommissionHistory(homeId), today);
+}
+
+function writeTerms(homeId: string, terms: Terms, today: string): { month: string } {
+  const cur = requirePartner(homeId);
+  if (!validTerms(terms)) throw new PartnerError("terms_invalid");
+  const hasHistory = hasCommissionHistory(homeId);
+  const month = startMonth(cur, hasHistory, today);
+  if (!hasHistory) {
+    getDb().prepare("DELETE FROM funeral_home_terms WHERE home_id = ? AND effective_month > ?").run(homeId, month);
   }
   insertTerms(homeId, month, terms);
   return { month };

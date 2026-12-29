@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
 import { sameAddress } from "@/lib/address-key";
+import { deliveryName } from "@/lib/delivery-name";
 import { usPhone10 } from "@/lib/format";
 import { getActivePartnerBySlug, getPartner, listPartners, readPartner } from "@/lib/funeral-partners";
 import { recordOrderChange } from "@/lib/order-history";
@@ -28,7 +29,8 @@ export type PossibleReferral = {
   orderId: string;
   orderNumber: number | null;
   createdAt: string;
-  recipientName: string;
+  /** null when the only name is the buyer's. */
+  recipientName: string | null;
   homeId: string;
   homeName: string;
 };
@@ -140,7 +142,8 @@ export async function setReferral(input: {
 }
 
 type CandidateRow = {
-  id: string; order_number: number | null; created_at: string; recipient_name: string; address_json: string | null;
+  id: string; order_number: number | null; created_at: string; address_json: string | null;
+  recipient_name: string; recipient_phone: string; contact_name: string | null; contact_phone: string;
 };
 
 /** Unanswered deliveries to a partner's address. Never attributed alone: Maky says yes or no. */
@@ -150,7 +153,8 @@ export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
   const since = new Date(now.getTime() - SUGGESTION_DAYS * 86_400_000).toISOString();
   const rows = getDb()
     .prepare(
-      `SELECT o.id, o.order_number, o.created_at, o.recipient_name, o.address_json
+      `SELECT o.id, o.order_number, o.created_at, o.address_json,
+              o.recipient_name, o.recipient_phone, o.contact_name, o.contact_phone
          FROM orders o LEFT JOIN order_referrals r ON r.order_id = o.id
         WHERE r.order_id IS NULL
           AND o.fulfillment_method = 'delivery' AND o.fulfillment_status != 'canceled'
@@ -175,7 +179,13 @@ export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
       orderId: r.id,
       orderNumber: r.order_number,
       createdAt: r.created_at,
-      recipientName: r.recipient_name,
+      recipientName: deliveryName({
+        method: "delivery",
+        recipientName: r.recipient_name,
+        recipientPhone: r.recipient_phone,
+        buyerName: r.contact_name,
+        buyerPhone: r.contact_phone,
+      }),
       homeId: home.id,
       homeName: home.name,
     }];

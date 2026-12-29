@@ -1,9 +1,10 @@
 import "server-only";
-import { commissionOn } from "@/lib/commission";
+import { ADJUSTMENT_MAX_CENTS, REASON_MAX, REASON_MIN, commissionOn } from "@/lib/commission";
 import { openMonths, referredOrders, type Adjustment, type MonthLine } from "@/lib/commission-ledger";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
+import { isRealDay } from "@/lib/format-datetime";
 import { monthOf, nextMonth, readPartner } from "@/lib/funeral-partners";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import type { Terms } from "@/types/funeral-partner";
@@ -11,8 +12,6 @@ import type { Terms } from "@/types/funeral-partner";
 // Closing a month freezes it. A closed statement is never rewritten: whatever
 // changes later becomes an adjustment in an open month.
 
-const REASON_MIN = 3;
-const REASON_MAX = 200;
 const REFERENCE_MAX = 120;
 
 export type StatementStatus = "open" | "paid" | "settled" | "void";
@@ -212,11 +211,6 @@ export function closeMonth(homeId: string, month: string, today: string, actor: 
   });
 }
 
-function isRealDay(day: string): boolean {
-  const date = new Date(`${day}T12:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
-}
-
 function setPayment(
   id: string,
   status: "open" | "paid",
@@ -274,7 +268,8 @@ export function addAdjustment(homeId: string, p: { amountCents: number; reason: 
   return withTransaction(() => {
     requireAgreement(homeId);
     const reason = p.reason.trim();
-    const validAmount = Number.isSafeInteger(p.amountCents) && p.amountCents !== 0;
+    const validAmount =
+      Number.isInteger(p.amountCents) && p.amountCents !== 0 && Math.abs(p.amountCents) <= ADJUSTMENT_MAX_CENTS;
     if (!validAmount || reason.length < REASON_MIN || reason.length > REASON_MAX) {
       throw new CommissionError("adjustment_invalid");
     }

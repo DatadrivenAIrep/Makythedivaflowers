@@ -8,7 +8,9 @@ import {
   listStatements, paidInYear, proposedCorrections, type CommissionStatement, type Correction,
 } from "@/lib/commission-statements";
 import { listFuneralHomes } from "@/lib/funeral-homes";
-import { getPartner, listPartners, monthOf, termsFor, upcomingTerms } from "@/lib/funeral-partners";
+import {
+  getPartner, listPartners, monthOf, termsApplyFrom, termsFor, upcomingTerms,
+} from "@/lib/funeral-partners";
 import { buttonSnippet, referralQrUrl, referralUrl } from "@/lib/referral-link";
 import { possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
 import type { Partner, Terms } from "@/types/funeral-partner";
@@ -23,7 +25,7 @@ export type Overview = {
   candidates: { id: string; name: string; city: string }[];
   possible: PossibleReferral[];
   /** Referred orders past their date that nobody marked delivered. */
-  undelivered: { homeId: string; homeName: string; orderId: string; orderNumber: number | null; recipientName: string; dueDate: string }[];
+  undelivered: { homeId: string; homeName: string; orderId: string; orderNumber: number | null; recipientName: string | null; dueDate: string }[];
   toClose: { homeId: string; homeName: string; month: string }[];
   toPay: { homeId: string; homeName: string; statementId: string; number: string; totalCents: number; dueDate: string }[];
 };
@@ -37,7 +39,8 @@ export type PartnerDetail = {
   pending: ReferredOrder[];
   statements: CommissionStatement[];
   corrections: Correction[];
-  hasReferredOrders: boolean;
+  /** The month new terms would start in if saved today. */
+  termsApplyFrom: string;
   paidThisYearCents: number;
 };
 
@@ -114,7 +117,7 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
     pending: agreed ? pendingOrders(id, today, orders) : [],
     statements: listStatements(id),
     corrections: proposedCorrections(id),
-    hasReferredOrders: orders.length > 0,
+    termsApplyFrom: termsApplyFrom(id, today),
     paidThisYearCents: paidInYear(id, today.slice(0, 4)),
   };
 }

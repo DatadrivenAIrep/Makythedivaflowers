@@ -34,6 +34,7 @@ const STRINGS = {
     paid: (date: string) => `Paid ${date}`,
     carry: (number: string) => `Balance carried from ${number}`,
     correction: (number: string) => `Correction to ${number}`,
+    noName: { "in-store": "In-store sale", pickup: "Pickup", delivery: "Delivery" },
     vias: { web: "Web link", qr: "QR code", phone: "Phone", director: "Director", confirmed: "Confirmed by shop" },
     methods: { check: "Check", zelle: "Zelle", ach: "ACH", cash: "Cash" },
   },
@@ -49,6 +50,7 @@ const STRINGS = {
     paid: (date: string) => `Pagado el ${date}`,
     carry: (number: string) => `Saldo de ${number}`,
     correction: (number: string) => `Corrección de ${number}`,
+    noName: { "in-store": "Venta en tienda", pickup: "Recogida", delivery: "Entrega" },
     vias: { web: "Link web", qr: "Código QR", phone: "Teléfono", director: "Director", confirmed: "Confirmado por la tienda" },
     methods: { check: "Cheque", zelle: "Zelle", ach: "ACH", cash: "Efectivo" },
   },
@@ -171,7 +173,7 @@ function Report({ st, p, locale, logoUri }: { st: CommissionStatement; p: Partne
                     <td className="order">{l.orderNumber === null ? "—" : `#${l.orderNumber}`}</td>
                     <td>{l.confirmedAt ? date(shopDateStr(new Date(l.confirmedAt))) : "—"}</td>
                     <td>{l.title[locale]}</td>
-                    <td>{l.recipientName}</td>
+                    <td>{l.recipientName ?? s.noName[l.method]}</td>
                     <td>{s.vias[l.via]}</td>
                     <td className="num">{money(l.baseCents, locale)}</td>
                     <td className="num">{money(l.commissionCents, locale)}</td>

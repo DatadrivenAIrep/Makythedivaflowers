@@ -9,6 +9,8 @@ vi.mock("@/lib/order-dispatch", () => ({
 }));
 vi.mock("@/lib/order-notifications", () => ({ notifyOrderPaid: vi.fn(async () => {}) }));
 
+import { closeMonth } from "@/lib/commission-statements";
+import { BUYER, buyerNamed, selfOrder, selfSales } from "../helpers/funeral-sales";
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
@@ -120,7 +122,7 @@ describe("estado de cada pedido", () => {
     expect(one("o1")).toEqual({
       orderId: "o1", orderNumber: expect.any(Number), createdAt: "2027-01-05T15:00:00.000Z", via: "phone",
       title: { en: "Corona", es: "Corona" }, recipientName: "Familia Pérez", dueDate: "2027-01-16",
-      state: "pending", baseCents: 10_000, delivered: false, confirmedAt: null, hasBalance: true, paidNotDelivered: false,
+      state: "pending", baseCents: 10_000, delivered: false, confirmedAt: null, method: "delivery", hasBalance: true, paidNotDelivered: false,
     });
     at("2027-01-10T15:00:00.000Z");
     await markPaidManual("o1", { method: "cash" });
@@ -427,5 +429,33 @@ describe("lo pendiente", () => {
     await editOrder("o1", { totalsOverride: { subtotalCents: 15_000, deliveryCents: 0, taxCents: 0, totalCents: 15_000 } }, "maky");
     expect(one("o1")).toMatchObject({ state: "pending", hasBalance: true });
     expect(pendingEstimate(home, "2027-02-10").count).toBe(0);
+  });
+});
+
+describe("nombre de la entrega", () => {
+  beforeEach(() => vi.stubEnv("SQLITE_FILE", ":memory:"));
+
+  it("es null cuando quien recibe es el comprador, también en lo que se congela", async () => {
+    const { id } = setPartnerStatus(addFuneralHome({ name: "Propia", address: ROSLYN }).id, "active", "2027-01-01");
+    await selfSales(id);
+    await selfOrder("pickupByName", { contact: { name: "Otra Persona", phone: "5165550000" } }, "gift");
+    await selfOrder("deliveredToBuyer", { contact: { name: "Otra Persona", phone: BUYER.phone } }, "samePhone");
+    for (const orderId of ["gift", "samePhone"]) {
+      await setReferral({ orderId, homeId: id, via: "phone", actor: "maky" });
+    }
+    const orders = referredOrders(id, "2027-02-01");
+    expect(Object.fromEntries(orders.map((o) => [o.orderId, [o.method, o.recipientName]]))).toEqual({
+      counter: ["in-store", null],
+      pickupByName: ["pickup", null],
+      pickupByPhone: ["pickup", null],
+      deliveredToBuyer: ["delivery", null],
+      gift: ["pickup", "  beatriz   COMPRADÓRA "],
+      // A shared phone only counts for a pickup: a delivery goes to someone at an address.
+      samePhone: ["delivery", BUYER.name],
+    });
+    closeMonth(id, "2027-01", "2027-02-01", "maky");
+    const { lines_json } = getDb().prepare("SELECT lines_json FROM commission_statements").get() as { lines_json: string };
+    expect(JSON.parse(lines_json)).toHaveLength(4);
+    expect(buyerNamed(lines_json)).toBe(false);
   });
 });
