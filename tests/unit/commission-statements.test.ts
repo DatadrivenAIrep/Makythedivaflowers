@@ -14,7 +14,8 @@ vi.mock("@/lib/order-notifications", () => ({ notifyOrderPaid: vi.fn(async () =>
 
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
-import { openMonths } from "@/lib/commission-ledger";
+import { commissionOn } from "@/lib/commission";
+import { openMonths, referredOrders } from "@/lib/commission-ledger";
 import {
   addAdjustment, closeMonth, getStatement, listStatements, markStatementPaid, paidInYear,
   proposedCorrections, removeAdjustment, resolveCorrection, unmarkStatementPaid, voidStatement,
@@ -307,6 +308,18 @@ describe("correcciones", () => {
     resolveCorrection({ statementId, action: "accept", expectedDiffCents }, "maky");
   const dismiss = (statementId: string, expectedDiffCents: number) =>
     resolveCorrection({ statementId, action: "dismiss", expectedDiffCents }, "maky");
+  /** What the home is owed for the statement by now: the frozen commission and the accepted corrections. */
+  function settledCommission(statementId: string): number {
+    const s = getStatement(statementId)!;
+    const accepted = getDb()
+      .prepare("SELECT amount_cents, bases_json FROM commission_adjustments WHERE source_statement_id = ? AND kind = 'correction' AND dismissed = 0 ORDER BY rowid")
+      .all(statementId) as { amount_cents: number; bases_json: string }[];
+    const bases: Record<string, number> = Object.fromEntries(s.lines.map((l) => [l.orderId, l.baseCents]));
+    for (const a of accepted) Object.assign(bases, JSON.parse(a.bases_json));
+    const owed = s.commissionCents + accepted.reduce((sum, a) => sum + a.amount_cents, 0);
+    expect(commissionOn(Object.values(bases).reduce((sum, b) => sum + b, 0), s.terms)).toBe(owed);
+    return owed;
+  }
 
   it("quitar $1,000 del mes de $6,200 propone −$300", async () => {
     const s = closeJanuary();
@@ -340,9 +353,6 @@ describe("correcciones", () => {
     expect(february()).toMatchObject({
       adjustments: [{ amountCents: -30_000, kind: "correction", reason: "Corrección de FC-1001" }], totalCents: -30_000,
     });
-    // It goes back to the home: the $300 is owed again, though no base differs from the statement.
-    await refer("o3", h);
-    expect(proposedCorrections(h)).toMatchObject([{ diffCents: 30_000, orders: [] }]);
   });
 
   it("descartar no suma y no se propone otra vez, pero un cambio nuevo sí", async () => {
@@ -351,9 +361,87 @@ describe("correcciones", () => {
     dismiss(s.id, -30_000);
     expect(proposedCorrections(h)).toEqual([]);
     expect(february()).toMatchObject({ adjustments: [], totalCents: 0 });
-    // $5,000 left: $1,000 of commission, $60 less than the $1,060 already dealt with.
+    // o3 stays at its $1,000: only what o2 changes, $6,200 to $6,000.
     await editTotal("o2", 200_000);
-    expect(proposedCorrections(h)).toMatchObject([{ diffCents: -6_000, orders: [{ orderId: "o2" }, { orderId: "o3" }] }]);
+    expect(proposedCorrections(h)).toMatchObject([{ diffCents: -6_000, orders: [{ orderId: "o2", wasCents: 220_000, nowCents: 200_000 }] }]);
+    expect(proposedCorrections(h)[0].orders).toHaveLength(1);
+  });
+
+  it("un pedido descartado que vuelve no se cobra ni se paga otra vez", async () => {
+    const s = closeJanuary();
+    await refer("o3", null);
+    dismiss(s.id, -30_000);
+    await refer("o3", h);
+    expect(proposedCorrections(h)).toEqual([]);
+    await editTotal("o3", 50_000);
+    expect(proposedCorrections(h)).toMatchObject([{ diffCents: -15_000, orders: [{ orderId: "o3", wasCents: 100_000, nowCents: 50_000 }] }]);
+    expect(settledCommission(s.id)).toBe(136_000);
+  });
+
+  it("un aumento descartado que se deshace no propone nada", async () => {
+    const s = closeJanuary();
+    await editTotal("o2", 250_000);
+    await settleBalance("o2", "maky", "cash");
+    dismiss(s.id, 9_000);
+    expect(proposedCorrections(h)).toEqual([]);
+    await editTotal("o2", 220_000);
+    expect(proposedCorrections(h)).toEqual([]);
+  });
+
+  it("un pedido aceptado que vuelve se propone de nuevo, con el pedido a la vista", async () => {
+    const s = closeJanuary();
+    await refer("o3", null);
+    accept(s.id, -30_000);
+    expect(settledCommission(s.id)).toBe(106_000);
+    await refer("o3", h);
+    expect(proposedCorrections(h)).toMatchObject([{ diffCents: 30_000, orders: [{ orderId: "o3", wasCents: 0, nowCents: 100_000 }] }]);
+    accept(s.id, 30_000);
+    expect(proposedCorrections(h)).toEqual([]);
+    expect(settledCommission(s.id)).toBe(136_000);
+  });
+
+  it("aceptar un cambio olvida lo que se había descartado de ese pedido", async () => {
+    const s = closeJanuary();
+    await refer("o3", null);
+    dismiss(s.id, -30_000);
+    await refer("o3", h);
+    await editTotal("o3", 50_000);
+    accept(s.id, -15_000);
+    expect(settledCommission(s.id)).toBe(121_000);
+    await refer("o3", null);
+    expect(proposedCorrections(h)).toMatchObject([{ diffCents: -15_000, orders: [{ orderId: "o3", wasCents: 50_000, nowCents: 0 }] }]);
+  });
+
+  it("aceptar otro pedido no revive lo descartado", async () => {
+    const s = closeJanuary();
+    await refer("o3", null);
+    dismiss(s.id, -30_000);
+    await editTotal("o2", 200_000);
+    accept(s.id, -6_000);
+    expect(proposedCorrections(h)).toEqual([]);
+    expect(settledCommission(s.id)).toBe(130_000);
+  });
+
+  it("tras aceptar todos los cambios se debe la comisión de las bases actuales, y toda propuesta trae pedidos", async () => {
+    const s = closeJanuary();
+    const changes = [
+      () => refer("o3", null),
+      () => editTotal("o1", 123_457),
+      () => editTotal("o2", 33_333),
+      () => refer("o3", h),
+      () => editTotal("o1", 299_999),
+      () => refer("o1", null),
+      () => refer("o1", h),
+    ];
+    for (const change of changes) {
+      await change();
+      const [proposed] = proposedCorrections(h);
+      expect(proposed.orders.length).toBeGreaterThan(0);
+      accept(s.id, proposed.diffCents);
+      expect(proposedCorrections(h)).toEqual([]);
+      const nowCents = referredOrders(h, "2027-02-10").reduce((sum, o) => sum + o.baseCents, 0);
+      expect(settledCommission(s.id)).toBe(commissionOn(nowCents, TERMS));
+    }
   });
 
   it("aceptar con un monto viejo da correction_changed", async () => {
@@ -376,6 +464,20 @@ describe("correcciones", () => {
     expect(proposedCorrections(h)).toMatchObject([{ diffCents: 9_000, orders: [{ orderId: "o2", wasCents: 220_000, nowCents: 250_000 }] }]);
   });
 
+  it("un pedido que debe no tapa el cambio de otro, y al pagarse aparece el suyo", async () => {
+    closeJanuary();
+    await editTotal("o2", 250_000);
+    await refer("o3", null);
+    const [owing] = proposedCorrections(h);
+    expect(owing).toMatchObject({ diffCents: -30_000, orders: [{ orderId: "o3", nowCents: 0 }] });
+    expect(owing.orders).toHaveLength(1);
+    await settleBalance("o2", "maky", "cash");
+    expect(proposedCorrections(h)).toMatchObject([{
+      diffCents: -21_000,
+      orders: [{ orderId: "o2", wasCents: 220_000, nowCents: 250_000 }, { orderId: "o3", wasCents: 100_000, nowCents: 0 }],
+    }]);
+  });
+
   it("un saldo nuevo después de una corrección aceptada no propone devolverla", async () => {
     const s = closeJanuary();
     await editTotal("o2", 250_000);
@@ -383,8 +485,28 @@ describe("correcciones", () => {
     accept(s.id, 9_000);
     await editTotal("o2", 260_000);
     expect(proposedCorrections(h)).toEqual([]);
+    await refer("o3", null);
+    expect(proposedCorrections(h)).toMatchObject([{ diffCents: -30_000, orders: [{ orderId: "o3" }] }]);
+    await refer("o3", h);
     await settleBalance("o2", "maky", "cash");
-    expect(proposedCorrections(h)).toMatchObject([{ diffCents: 3_000 }]);
+    expect(proposedCorrections(h)).toMatchObject([{ diffCents: 3_000, orders: [{ orderId: "o2", wasCents: 250_000, nowCents: 260_000 }] }]);
+    expect(settledCommission(s.id)).toBe(145_000);
+  });
+
+  it("al anular se borran sus correcciones, y el reporte nuevo parte de cero", async () => {
+    const first = closeJanuary();
+    await refer("o3", null);
+    accept(first.id, -30_000);
+    await editTotal("o2", 200_000);
+    dismiss(first.id, -6_000);
+    voidStatement(first.id);
+    expect(getDb().prepare("SELECT COUNT(*) AS n FROM commission_adjustments").get()).toEqual({ n: 0 });
+    const second = closeJanuary();
+    expect(second).toMatchObject({ number: "FC-1002", salesCents: 500_000, commissionCents: 100_000, adjustments: [], totalCents: 100_000 });
+    expect(proposedCorrections(h)).toEqual([]);
+    await refer("o3", h);
+    expect(proposedCorrections(h)).toEqual([]);
+    expect(february()).toMatchObject({ lines: [{ orderId: "o3", late: true }] });
   });
 
   it("reatribuir un pedido cerrado a otra funeraria lo resta de una y lo suma en el mes abierto de la otra", async () => {

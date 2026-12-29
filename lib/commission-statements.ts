@@ -44,7 +44,7 @@ export type Correction = {
   number: string;
   month: string;
   diffCents: number;
-  /** The orders whose base is not the frozen one. Empty when a change already corrected was undone. */
+  /** What changed: `wasCents` is the base last settled, by the statement or by an accepted correction. */
   orders: { orderId: string; orderNumber: number | null; wasCents: number; nowCents: number }[];
 };
 
@@ -70,6 +70,9 @@ type Row = {
   due_date: string; status: StatementStatus;
   paid_on: string | null; paid_method: PayoutMethod | null; paid_reference: string | null; created_at: string;
 };
+
+/** Commission base of each order, by order id. */
+type Bases = Record<string, number>;
 
 function toStatement(r: Row): CommissionStatement {
   return {
@@ -131,17 +134,20 @@ function insertAdjustment(
   homeId: string,
   a: Pick<Adjustment, "amountCents" | "reason" | "kind">,
   actor: string,
-  source: { statementId?: string; dismissed?: boolean } = {},
+  source: { statementId?: string; dismissed?: boolean; bases?: Bases } = {},
 ): Adjustment {
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
   getDb()
     .prepare(
       `INSERT INTO commission_adjustments
-         (id, home_id, amount_cents, reason, kind, source_statement_id, dismissed, actor, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, home_id, amount_cents, reason, kind, source_statement_id, dismissed, bases_json, actor, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, homeId, a.amountCents, a.reason, a.kind, source.statementId ?? null, source.dismissed ? 1 : 0, actor, createdAt);
+    .run(
+      id, homeId, a.amountCents, a.reason, a.kind, source.statementId ?? null, source.dismissed ? 1 : 0,
+      source.bases ? JSON.stringify(source.bases) : null, actor, createdAt,
+    );
   return { id, amountCents: a.amountCents, reason: a.reason, kind: a.kind, createdAt };
 }
 
@@ -289,42 +295,57 @@ export function removeAdjustment(id: string): void {
   });
 }
 
+/**
+ * Replays the corrections already resolved for a statement. `settled` is the
+ * base each order was last paid on, so its commission is always the frozen one
+ * plus the accepted corrections. `ignored` is a change Maky dismissed: it stays
+ * out while the order keeps that base, and it never becomes a debt.
+ */
+function resolvedBases(s: CommissionStatement): { settled: Map<string, number>; ignored: Map<string, number> } {
+  const settled = new Map(s.lines.map((l) => [l.orderId, l.baseCents]));
+  const ignored = new Map<string, number>();
+  const rows = getDb()
+    .prepare(
+      `SELECT dismissed, bases_json FROM commission_adjustments
+        WHERE source_statement_id = ? AND kind = 'correction' ORDER BY rowid`,
+    )
+    .all(s.id) as { dismissed: number; bases_json: string }[];
+  for (const row of rows) {
+    for (const [orderId, cents] of Object.entries(JSON.parse(row.bases_json) as Bases)) {
+      if (row.dismissed) {
+        ignored.set(orderId, cents);
+      } else {
+        settled.set(orderId, cents);
+        ignored.delete(orderId);
+      }
+    }
+  }
+  return { settled, ignored };
+}
+
 /** Closed months that would come out different today, oldest first. Nothing changes until Maky accepts. */
 export function proposedCorrections(homeId: string): Correction[] {
   runMigrations();
   const live = listStatements(homeId).filter((s) => s.status !== "void").reverse();
   if (live.length === 0) return [];
   const current = new Map(referredOrders(homeId, shopDateStr(new Date())).map((o) => [o.orderId, o]));
-  const resolvedFor = getDb().prepare(
-    `SELECT COUNT(*) AS count, COALESCE(SUM(amount_cents), 0) AS cents
-       FROM commission_adjustments WHERE source_statement_id = ? AND kind = 'correction'`,
-  );
   return live.flatMap((s) => {
-    const resolved = resolvedFor.get(s.id) as { count: number; cents: number };
-    let owed = false;
-    const bases = s.lines.map((line) => {
-      const order = current.get(line.orderId);
-      if (!order || order.state === "void") return 0;
+    const { settled, ignored } = resolvedBases(s);
+    const orders = s.lines.map(({ orderId, orderNumber }) => {
+      const wasCents = settled.get(orderId) as number;
+      const order = current.get(orderId);
+      const currentCents = order && order.state !== "void" ? order.baseCents : 0;
       // Delivery cannot be undone, so a counted order goes back to pending only for money.
-      if (order.state === "pending" && order.hasBalance) {
-        owed = true;
-        return line.baseCents;
-      }
-      return order.baseCents;
+      const owes = order?.state === "pending" && order.hasBalance;
+      const nowCents = owes || ignored.get(orderId) === currentCents ? wasCents : currentCents;
+      return { orderId, orderNumber, wasCents, nowCents };
     });
-    // The frozen base may be older than a correction already resolved: going back
-    // to it would propose undoing that correction. Wait until the balance is paid.
-    if (owed && resolved.count > 0) return [];
-
-    const recalculated = commissionOn(bases.reduce((sum, cents) => sum + cents, 0), s.terms);
-    const diffCents = recalculated - s.commissionCents - resolved.cents;
+    const commissionOf = (base: "wasCents" | "nowCents") =>
+      commissionOn(orders.reduce((sum, o) => sum + o[base], 0), s.terms);
+    const diffCents = commissionOf("nowCents") - commissionOf("wasCents");
     if (diffCents === 0) return [];
-    const orders = s.lines.flatMap((line, i) =>
-      bases[i] === line.baseCents
-        ? []
-        : [{ orderId: line.orderId, orderNumber: line.orderNumber, wasCents: line.baseCents, nowCents: bases[i] }],
-    );
-    return [{ statementId: s.id, number: s.number, month: s.month, diffCents, orders }];
+    const changed = orders.filter((o) => o.nowCents !== o.wasCents);
+    return [{ statementId: s.id, number: s.number, month: s.month, diffCents, orders: changed }];
   });
 }
 
@@ -339,7 +360,11 @@ export function resolveCorrection(
     if (!proposed || proposed.diffCents !== p.expectedDiffCents) throw new CommissionError("correction_changed");
     insertAdjustment(
       homeId, { amountCents: proposed.diffCents, reason: `Corrección de ${number}`, kind: "correction" }, actor,
-      { statementId: p.statementId, dismissed: p.action === "dismiss" },
+      {
+        statementId: p.statementId,
+        dismissed: p.action === "dismiss",
+        bases: Object.fromEntries(proposed.orders.map((o) => [o.orderId, o.nowCents])),
+      },
     );
   });
 }

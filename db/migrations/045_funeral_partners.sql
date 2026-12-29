@@ -41,6 +41,7 @@ CREATE TABLE commission_adjustments (
   kind TEXT NOT NULL,                       -- manual | correction | carry
   source_statement_id TEXT,                 -- correction y carry: el reporte que los originó
   dismissed INTEGER NOT NULL DEFAULT 0,     -- corrección descartada: no suma, pero no se vuelve a proponer
+  bases_json TEXT,                          -- correction: { pedido: base } de los pedidos que cambiaron
   statement_id TEXT,                        -- NULL = aún sin reporte
   actor TEXT NOT NULL, created_at TEXT NOT NULL
 );
