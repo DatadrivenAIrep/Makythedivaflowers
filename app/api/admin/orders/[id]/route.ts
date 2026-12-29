@@ -17,7 +17,7 @@ import { preferencesForRecipient } from "@/lib/date-preferences-storage";
 import { dateRewardsEnabled } from "@/lib/date-rewards-flags";
 import { getDeliveryPhoto, deliveryPhotoPath } from "@/lib/delivery-photos";
 import { withPlaceName } from "@/schemas/place-name";
-import { referralView } from "@/lib/referral-storage";
+import { referralState, referralView } from "@/lib/referral-storage";
 import type { Order } from "@/types/order";
 
 export const runtime = "nodejs";
@@ -25,10 +25,10 @@ export const runtime = "nodejs";
 /** The commission is a side matter: failing to read it must not hide the order. */
 function safeReferral(order: Order) {
   try {
-    return referralView(order);
+    return { referral: referralView(order), referralState: referralState(order.id) };
   } catch (e) {
     console.error(JSON.stringify({ event: "referral_read_failed", orderId: order.id, error: String(e) }));
-    return null;
+    return { referral: null, referralState: null };
   }
 }
 
@@ -58,7 +58,7 @@ export async function GET(
   return NextResponse.json({
     order, customer, messages, history, houseAccount, recipientAvoid,
     balanceCents: orderBalanceCents(order),
-    referral: safeReferral(order),
+    ...safeReferral(order),
     digitalCard: card ? digitalCardView(card) : null,
     deliveryPhoto: photo ? { url: deliveryPhotoPath(photo.token), createdAt: photo.createdAt } : null,
   });

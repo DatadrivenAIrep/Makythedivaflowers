@@ -1,0 +1,279 @@
+"use client";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
+import AdminButton from "@/components/admin/dashboard/AdminButton";
+import OrderDetailDrawer from "@/components/admin/dashboard/OrderDetailDrawer";
+import Notice from "@/components/admin/ui/Notice";
+import PageHeading from "@/components/admin/ui/PageHeading";
+import type { Outcome } from "@/components/admin/ui/Result";
+import { money } from "@/components/admin/ui/money";
+import type { Adjustment, MonthView } from "@/lib/commission-ledger";
+import type { CommissionStatement, Correction } from "@/lib/commission-statements";
+import type { PartnerDetail } from "@/lib/funeral-partner-overview";
+import { formatDateOnly } from "@/lib/format-datetime";
+import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
+import AdjustmentModal from "./AdjustmentModal";
+import ConfirmDialog, { type Ask } from "./ConfirmDialog";
+import CorrectionsNotice from "./CorrectionsNotice";
+import LinkCard from "./LinkCard";
+import MonthCard, { useReason } from "./MonthCard";
+import PartnerStatusTag from "./PartnerStatusTag";
+import PayoutModal from "./PayoutModal";
+import StatementsCard from "./StatementsCard";
+import TermsCard, { type StatusAction } from "./TermsCard";
+import { errorKey } from "./errors";
+import { monthName, signedMoney, totalMoney, type Locale } from "./shared";
+
+type Props = { locale: Locale; initial: PartnerDetail };
+/** Which block was pressed: what came of it shows there. */
+type Place = "corrections" | "month" | "statements" | "agreement";
+/** `refused`: the server said no, so nothing was written. */
+type Result = "done" | "refused" | "unknown";
+
+const firstOfNext = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+};
+
+export default function PartnerDetailView({ locale, initial }: Props) {
+  const t = useTranslations("admin_funeral_homes");
+  const reason = useReason();
+  const [data, setData] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState<(Outcome & { at: Place }) | null>(null);
+  const [stale, setStale] = useState(false);
+  const [asking, setAsking] = useState<Ask | null>(null);
+  const [adjusting, setAdjusting] = useState<{ month: string; error: string | null } | null>(null);
+  const [paying, setPaying] = useState<CommissionStatement | null>(null);
+  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  const [savedTerms, setSavedTerms] = useState(0);
+  // State arrives a beat late: a second press in the same instant would write twice.
+  const inFlight = useRef(false);
+  // Only the newest reading counts.
+  const readId = useRef(0);
+
+  const { partner } = data;
+  const api = `/api/admin/funeral-homes/${partner.id}`;
+  const current = shopDateStr(new Date()).slice(0, 7);
+  const thisMonth = data.months.find((m) => m.month === current);
+  const toClose = data.months.filter((m) => m.month < current && (m.lines.length > 0 || m.adjustments.length > 0));
+  const about = { home: partner.name };
+
+  async function reload() {
+    const id = ++readId.current;
+    try {
+      const res = await fetch(api, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const fresh = (await res.json()) as PartnerDetail;
+      if (id !== readId.current) return;
+      setData(fresh);
+      setStale(false);
+    } catch {
+      if (id === readId.current) setStale(true);
+    }
+  }
+
+  /** Every write answers with the home as it now is; any failure reads it again. */
+  async function act(
+    at: Place, method: string, url: string, body: unknown,
+    done: string | ((fresh: PartnerDetail) => string),
+  ): Promise<{ result: Result; error: string | null }> {
+    if (inFlight.current) return { result: "refused", error: null };
+    inFlight.current = true;
+    setBusy(true);
+    setFlash(null);
+    let result: Result = "unknown";
+    let error: string | null = null;
+    try {
+      const res = await fetch(url, {
+        method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (res.ok) {
+        const fresh = (await res.json()) as PartnerDetail;
+        readId.current++;
+        setData(fresh);
+        setStale(false);
+        setFlash({ at, ok: true, text: typeof done === "string" ? done : done(fresh) });
+        result = "done";
+      } else {
+        const key = await errorKey(res);
+        // A server error without a reason may have written it before failing.
+        result = res.status >= 500 && key === "error_generic" ? "unknown" : "refused";
+        error = t(result === "unknown" ? "error_unknown" : key);
+      }
+    } catch {
+      error = t("error_unknown");
+    }
+    if (error) {
+      setFlash({ at, ok: false, text: error });
+      await reload();
+    }
+    inFlight.current = false;
+    setBusy(false);
+    return { result, error };
+  }
+
+  /** A confirmed action: the dialog goes away once it was tried. */
+  const confirm = (ask: Omit<Ask, "run">, ...request: Parameters<typeof act>) =>
+    setAsking({ ...ask, run: async () => { if (inFlight.current) return; await act(...request); setAsking(null); } });
+
+  function askClose(m: MonthView) {
+    const month = monthName(m.month, locale);
+    const due = addDaysStr(firstOfNext(m.month), m.terms.payDays - 1);
+    const rows: [string, string][] = [
+      [t("orders"), String(m.lines.length)],
+      [t("sales"), money(m.salesCents)],
+      [t("commission"), money(m.commissionCents)],
+      [t("adjustments"), totalMoney(m.adjustmentsCents)],
+      [t("total"), totalMoney(m.totalCents)],
+    ];
+    confirm(
+      {
+        title: t("close_month", { month }),
+        confirm: t("close_month", { month }),
+        body: (
+          <>
+            <p>{t("close_about", { ...about, month })}</p>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 [&>dd]:text-right">
+              {rows.map(([label, value]) => <div key={label} className="contents"><dt className="text-mute-600">{label}</dt><dd className="font-bold">{value}</dd></div>)}
+            </dl>
+            <p>
+              {m.totalCents > 0 ? t("close_due", { date: formatDateOnly(due, locale) })
+                : m.totalCents < 0 ? t("close_negative", { amount: totalMoney(m.totalCents) })
+                : t("close_zero")}
+            </p>
+          </>
+        ),
+      },
+      "month", "POST", `${api}/months`, { month: m.month }, t("closed_done", { month }),
+    );
+  }
+
+  function askResolve(c: Correction, action: "accept" | "dismiss") {
+    const values = { ...about, number: c.number, amount: signedMoney(c.diffCents) };
+    confirm(
+      {
+        title: t(action === "accept" ? "accept_title" : "dismiss_title"),
+        confirm: t(action),
+        body: (<><p>{t("correction_confirm", values)}</p><p>{t(action === "accept" ? "corrections_accept_about" : "corrections_dismiss_about")}</p></>),
+      },
+      "corrections", "POST", `${api}/corrections`,
+      {
+        statementId: c.statementId, action, expectedDiffCents: c.diffCents,
+        orders: c.orders.map(({ orderId, nowCents }) => ({ orderId, nowCents })),
+      },
+      t(action === "accept" ? "accepted_done" : "dismissed_done"),
+    );
+  }
+
+  function askRemove(a: Adjustment, month: string) {
+    confirm(
+      {
+        title: t("remove_title"),
+        confirm: t("remove_confirm"),
+        danger: true,
+        body: <p>{t("remove_about", { ...about, month: monthName(month, locale), amount: signedMoney(a.amountCents), reason: reason(a) })}</p>,
+      },
+      "month", "DELETE", `${api}/adjustments/${a.id}`, undefined, t("removed_done"),
+    );
+  }
+
+  function askStatement(s: CommissionStatement, action: "unpay" | "void") {
+    const values = { ...about, number: s.number, amount: totalMoney(s.totalCents), month: monthName(s.month, locale) };
+    confirm(
+      {
+        title: `${t(action)} ${s.number}`,
+        confirm: `${t(action)} ${s.number}`,
+        danger: action === "void",
+        body: <p>{t(`${action}_about`, values)}</p>,
+      },
+      "statements", "PATCH", `/api/admin/funeral-homes/statements/${s.id}`, { action }, t(`${action}_done`, values),
+    );
+  }
+
+  function askStatus(status: StatusAction, slug?: string) {
+    const label = t({ active: "activate", paused: "pause", ended: "end_agreement" }[status]);
+    confirm(
+      {
+        title: `${label}: ${partner.name}`,
+        confirm: label,
+        danger: status === "ended",
+        body: <p>{t(`${status}_about`)}</p>,
+      },
+      "agreement", "PATCH", api, { status, ...(slug ? { slug } : {}) }, t(`${status}_done`),
+    );
+  }
+
+  function askTerms(terms: PartnerDetail["terms"]) {
+    const month = monthName(data.termsApplyFrom, locale);
+    confirm(
+      { title: t("save_terms"), confirm: t("save_terms"), body: <p>{t("terms_confirm", { ...about, month })}</p> },
+      "agreement", "PATCH", api, { terms },
+      (fresh) => { setSavedTerms((n) => n + 1); return t("terms_saved", { month: monthName(fresh.termsApplyFrom, locale) }); },
+    );
+  }
+
+  async function addAdjustment(body: { amountCents: number; reason: string }) {
+    if (!adjusting || inFlight.current) return;
+    const { result, error } = await act("month", "POST", `${api}/adjustments`, body, t("adjustment_done", { amount: signedMoney(body.amountCents) }));
+    // Refused: nothing was written, so what is typed stays. With no answer it may be in: close and look.
+    setAdjusting((a) => (a && result === "refused" ? { ...a, error } : null));
+  }
+
+  async function pay(body: unknown) {
+    if (!paying || inFlight.current) return;
+    await act("statements", "PATCH", `/api/admin/funeral-homes/statements/${paying.id}`, body, t("paid_done", { number: paying.number }));
+    setPaying(null);
+  }
+
+  // The server puts a new adjustment in the oldest open month that has orders.
+  const adjustMonth = data.months.find((m) => m.lines.length > 0 && m.month <= current)?.month ?? data.months.at(-1)?.month ?? current;
+  const outcome = (at: Place) => (flash?.at === at ? flash : null);
+  const monthProps = { locale, busy, onRemoveAdjustment: askRemove, onOpenOrder: setOpenOrderId };
+
+  return (
+    <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
+      <Link href={`/${locale}/admin/funeral-homes`} className="mb-1 inline-flex min-h-11 items-center gap-1.5 text-[15px] text-rouge hover:underline">
+        <ArrowLeft size={16} weight="bold" aria-hidden /> {t("back_to_list")}
+      </Link>
+      <div className="[overflow-wrap:anywhere]">
+        <PageHeading title={partner.name} description={`${partner.address.street1}, ${partner.address.city}, ${partner.address.state} ${partner.address.zip}`} />
+      </div>
+      <div className="mt-2"><PartnerStatusTag status={partner.status} /></div>
+
+      <div className="mt-4 flex flex-col gap-4">
+        {stale && <Notice action={<AdminButton onClick={() => void reload()}>{t("retry")}</AdminButton>}>{t("list_stale")}</Notice>}
+
+        <CorrectionsNotice locale={locale} corrections={data.corrections} busy={busy} outcome={outcome("corrections")} onResolve={askResolve} />
+
+        {thisMonth && (
+          <MonthCard {...monthProps} view={thisMonth} outcome={outcome("month")}
+            pending={{ orders: data.pending, terms: data.terms }}
+            onAdjust={() => setAdjusting({ month: adjustMonth, error: null })} />
+        )}
+        {toClose.map((m, i) => (
+          <MonthCard key={m.month} {...monthProps} view={m}
+            close={{ blockedBy: i === 0 ? null : monthName(toClose[0].month, locale), onClose: () => askClose(m) }} />
+        ))}
+
+        <StatementsCard locale={locale} statements={data.statements} paidThisYearCents={data.paidThisYearCents} busy={busy}
+          outcome={outcome("statements")} onPay={setPaying} onUnpay={(s) => askStatement(s, "unpay")} onVoid={(s) => askStatement(s, "void")} />
+
+        <TermsCard locale={locale} data={data} busy={busy} outcome={outcome("agreement")} saved={savedTerms}
+          onStatus={askStatus} onSaveTerms={askTerms} />
+
+        {data.links && <LinkCard locale={locale} homeId={partner.id} status={partner.status} links={data.links} />}
+      </div>
+
+      {asking && <ConfirmDialog ask={asking} busy={busy} onClose={() => setAsking(null)} />}
+      {adjusting && (
+        <AdjustmentModal homeName={partner.name} month={monthName(adjusting.month, locale)} busy={busy} error={adjusting.error}
+          onSubmit={(body) => void addAdjustment(body)} onClose={() => setAdjusting(null)} />
+      )}
+      {paying && <PayoutModal homeName={partner.name} statement={paying} busy={busy} onSubmit={(body) => void pay(body)} onClose={() => setPaying(null)} />}
+      {openOrderId && <OrderDetailDrawer orderId={openOrderId} onClose={() => { setOpenOrderId(null); void reload(); }} onChanged={() => void reload()} />}
+    </div>
+  );
+}

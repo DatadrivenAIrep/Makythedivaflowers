@@ -12,6 +12,7 @@ import { formatDateOnly } from "@/lib/format-datetime";
 import type { Overview } from "@/lib/funeral-partner-overview";
 import { shopDateStr } from "@/lib/tv-slots";
 import { errorKey } from "./errors";
+import { monthName, orderRef } from "./shared";
 
 type Props = {
   locale: "en" | "es";
@@ -22,11 +23,6 @@ type Props = {
 
 const ROW = "flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-admin-line py-3 last:border-0 last:pb-0";
 const LINK = "inline-flex min-h-11 min-w-0 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink";
-
-const orderRef = (o: { orderNumber: number | null; orderId: string }) => `#${o.orderNumber ?? o.orderId.slice(-6)}`;
-
-const monthName = (month: string, locale: string) =>
-  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (

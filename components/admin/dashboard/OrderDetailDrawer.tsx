@@ -23,10 +23,12 @@ import OrderHistoryList from "./OrderHistoryList";
 import DigitalCardSection from "./DigitalCardSection";
 import DeliverSheet from "./DeliverSheet";
 import InvoiceSendPanel from "./InvoiceSendPanel";
+import OrderReferral from "./OrderReferral";
 import { hasDigitalCard } from "@/lib/digital-card-offer";
 import type { Order, OrderChange } from "@/types/order";
 import type { OrderEditPatch } from "@/lib/order-edit";
 import type { DigitalCardView } from "@/types/digital-card";
+import type { ReferralState, ReferralView } from "@/lib/referral-storage";
 
 type Message = {
   id: string; channel: string; template: string; locale: string;
@@ -43,6 +45,8 @@ type DetailResp = {
   houseAccount?: { id: string; name: string; billed: boolean } | null;
   deliveryPhoto?: { url: string; createdAt: string } | null;
   recipientAvoid?: string[];
+  referral?: ReferralView | null;
+  referralState?: ReferralState | null;
 };
 
 type Props = {
@@ -363,6 +367,14 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
               <blockquote className="whitespace-pre-line rounded-xl bg-admin-soft px-3 py-2.5 font-display italic text-mute-600 [overflow-wrap:anywhere]">&quot;{f.cardMessage}&quot;</blockquote>
             )}
           </Section>
+
+          <OrderReferral
+            key={order.id}
+            order={order}
+            referral={data.referral ?? null}
+            state={data.referralState ?? null}
+            onChanged={reload}
+          />
 
           <DigitalCardSection
             key={data.order.id}

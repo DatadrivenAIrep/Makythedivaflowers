@@ -190,6 +190,27 @@ export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
   });
 }
 
+export type ReferralState = {
+  /** The shop marked or answered it, so it is not only what a link claimed. */
+  confirmedByShop: boolean;
+  /** A closed month counted it: changing it becomes a correction. */
+  inStatement: boolean;
+  /** An unanswered delivery to a partner's address. */
+  suggestedHomeId: string | null;
+};
+
+export function referralState(orderId: string): ReferralState {
+  const referral = getReferral(orderId);
+  const counted = getDb()
+    .prepare("SELECT 1 FROM commission_statements WHERE status != 'void' AND instr(lines_json, ?) > 0")
+    .get(`"orderId":${JSON.stringify(orderId)}`);
+  return {
+    confirmedByShop: referral !== null && referral.actor !== "system",
+    inStatement: !!counted,
+    suggestedHomeId: referral ? null : (possibleReferrals().find((p) => p.orderId === orderId)?.homeId ?? null),
+  };
+}
+
 export function buyerLooksLikeHome(order: Order, home: Partner): boolean {
   const buyer = usPhone10(order.contact.phone);
   return buyer !== null && buyer === usPhone10(home.phone);

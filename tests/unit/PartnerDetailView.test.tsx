@@ -1,0 +1,343 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import esMessages from "@/messages/es.json";
+import PartnerDetailView from "@/components/admin/funeral-homes/PartnerDetailView";
+import type { PartnerDetail } from "@/lib/funeral-partner-overview";
+import type { CommissionStatement } from "@/lib/commission-statements";
+import type { MonthLine, MonthView, ReferredOrder } from "@/lib/commission-ledger";
+
+vi.mock("@/components/admin/dashboard/OrderDetailDrawer", () => ({
+  default: ({ orderId }: { orderId: string }) => <div role="dialog" aria-label="orden">{orderId}</div>,
+}));
+
+const TERMS = { basePct: 20, topPct: 30, thresholdCents: null, payDays: 15 };
+const order = (over: Partial<ReferredOrder> = {}): ReferredOrder => ({
+  orderId: "o1", orderNumber: 12, createdAt: "2027-01-10T15:00:00.000Z", via: "web",
+  title: { en: "Standing spray", es: "Corona" }, method: "delivery", recipientName: "Familia Pérez",
+  dueDate: "2027-01-12", state: "confirmed", baseCents: 100_000, delivered: true,
+  confirmedAt: "2027-01-12T15:00:00.000Z", hasBalance: false, paidNotDelivered: false, ...over,
+});
+const line = (over: Partial<MonthLine> = {}): MonthLine => ({ ...order(), commissionCents: 20_000, late: false, ...over });
+const month = (m: string, over: Partial<MonthView> = {}): MonthView => ({
+  month: m, terms: TERMS, lines: [], adjustments: [], salesCents: 0, commissionCents: 0, adjustmentsCents: 0, totalCents: 0, ...over,
+});
+const JAN = month("2027-01", { lines: [line()], salesCents: 100_000, commissionCents: 20_000, totalCents: 20_000 });
+const FEB = month("2027-02", { lines: [line({ orderId: "o2", orderNumber: 13 })], salesCents: 100_000, commissionCents: 20_000, totalCents: 20_000 });
+const statement = (over: Partial<CommissionStatement> = {}): CommissionStatement => ({
+  id: "st_1", number: "FC-1001", homeId: "fh_1", month: "2026-12", terms: TERMS, lines: [], adjustments: [],
+  salesCents: 225_000, commissionCents: 45_000, adjustmentsCents: 0, totalCents: 45_000, dueDate: "2027-01-15",
+  status: "open", paidOn: null, paidMethod: null, paidReference: null, createdAt: "2027-01-02T15:00:00.000Z", ...over,
+});
+const detail = (over: Partial<PartnerDetail> = {}): PartnerDetail => ({
+  partner: {
+    id: "fh_1", name: "Roslyn Funeral Home",
+    address: { street1: "75 Mineola Ave", city: "Roslyn Heights", state: "NY", zip: "11577", country: "US" },
+    status: "active", slug: "roslyn", startedOn: "2026-12-01", endedOn: null, w9Received: false, notes: null,
+  },
+  terms: TERMS, nextTerms: null,
+  links: {
+    url: "https://x.test/f/roslyn", qrUrl: "https://x.test/f/roslyn/qr",
+    snippetEn: '<a href="https://x.test/f/roslyn">Send flowers</a>', snippetEs: '<a href="https://x.test/f/roslyn">Enviar flores</a>',
+  },
+  months: [month("2027-03")], pending: [], statements: [], corrections: [],
+  termsApplyFrom: "2027-04", paidThisYearCents: 0, ...over,
+});
+
+type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+function stub(handler: Handler) {
+  const mock = vi.fn(async (url: string, init?: RequestInit) => handler(url, init));
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}
+const writes = (mock: ReturnType<typeof stub>) => mock.mock.calls.filter(([, i]) => i?.method);
+const bodyOf = (call: unknown[]) => JSON.parse((call[1] as RequestInit).body as string);
+const wrap = (initial: PartnerDetail) => render(
+  <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
+    <PartnerDetailView locale="es" initial={initial} />
+  </NextIntlClientProvider>,
+);
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const dialog = () => screen.getByRole("dialog");
+const press = (name: string | RegExp) => fireEvent.click(within(dialog()).getByRole("button", { name }));
+/** Two taps before anything is re-rendered: only a synchronous lock stops the second. */
+const doubleTap = (name: string | RegExp) => {
+  const button = within(dialog()).getByRole("button", { name }) as HTMLButtonElement;
+  act(() => { button.click(); button.click(); });
+};
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-10T15:00:00.000Z") }));
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe("cerrar un mes", () => {
+  const initial = detail({ months: [JAN, FEB, month("2027-03")] });
+
+  it("pide confirmación con el total y manda {month} una sola vez", async () => {
+    const mock = stub(() => json(detail({ statements: [statement({ month: "2027-01" })] }), 201));
+    wrap(initial);
+    click("Cerrar enero de 2027");
+    expect(writes(mock)).toHaveLength(0);
+    expect(dialog()).toHaveTextContent("Roslyn Funeral Home");
+    expect(dialog()).toHaveTextContent("enero de 2027");
+    expect(dialog()).toHaveTextContent("$200.00");
+    expect(dialog()).toHaveTextContent("15 feb 2027");
+    doubleTap("Cerrar enero de 2027");
+    expect(await screen.findByText("FC-1001")).toBeInTheDocument();
+    expect(writes(mock)).toHaveLength(1);
+    expect(writes(mock)[0][0]).toBe("/api/admin/funeral-homes/fh_1/months");
+    expect(bodyOf(writes(mock)[0])).toEqual({ month: "2027-01" });
+  });
+
+  it("solo deja cerrar el más viejo y dice cuál falta", () => {
+    wrap(initial);
+    expect(screen.getByRole("button", { name: "Cerrar febrero de 2027" })).toBeDisabled();
+    expect(screen.getByText("Cierra primero enero de 2027.")).toBeInTheDocument();
+  });
+
+  it("already_closed recarga y lo explica", async () => {
+    const mock = stub((_, init) => init?.method
+      ? json({ error: "already_closed" }, 409)
+      : json(detail({ statements: [statement({ month: "2027-01" })] })));
+    wrap(initial);
+    click("Cerrar enero de 2027");
+    press("Cerrar enero de 2027");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ese mes ya estaba cerrado");
+    expect(await screen.findByText("FC-1001")).toBeInTheDocument();
+    expect(screen.queryByText(/already_closed/)).toBeNull();
+    expect(mock.mock.calls.some(([u, i]) => u === "/api/admin/funeral-homes/fh_1" && !i?.method)).toBe(true);
+  });
+
+  it("un total negativo se explica como saldo que pasa al mes siguiente", () => {
+    wrap(detail({
+      months: [month("2027-01", {
+        adjustments: [{ id: "a1", amountCents: -5_000, reason: "Devolución", kind: "manual", createdAt: "2027-01-05T15:00:00.000Z" }],
+        adjustmentsCents: -5_000, totalCents: -5_000,
+      }), month("2027-03")],
+    }));
+    click("Cerrar enero de 2027");
+    expect(dialog()).toHaveTextContent("−$50.00");
+    expect(dialog()).toHaveTextContent("pasa al mes siguiente");
+  });
+});
+
+describe("correcciones", () => {
+  const correction = {
+    statementId: "st_1", number: "FC-1001", month: "2026-12", diffCents: -30_000,
+    orders: [{ orderId: "o9", orderNumber: 9, wasCents: 150_000, nowCents: 0 }],
+  };
+  const initial = detail({ corrections: [correction], statements: [statement()] });
+
+  it("muestra la diferencia y los pedidos, y manda lo que se vio", async () => {
+    const mock = stub(() => json(detail()));
+    wrap(initial);
+    expect(screen.getByText(/−\$300\.00/)).toBeInTheDocument();
+    expect(screen.getByText("#9: $1,500.00 → $0.00")).toBeInTheDocument();
+    expect(screen.getByText(/como ajuste en el próximo reporte/)).toBeInTheDocument();
+    expect(screen.getByText(/no se cobra ni se paga/)).toBeInTheDocument();
+    click("Aceptar");
+    expect(dialog()).toHaveTextContent("FC-1001");
+    expect(dialog()).toHaveTextContent("−$300.00");
+    doubleTap("Aceptar");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull());
+    expect(writes(mock)).toHaveLength(1);
+    expect(writes(mock)[0][0]).toBe("/api/admin/funeral-homes/fh_1/corrections");
+    expect(bodyOf(writes(mock)[0])).toEqual({
+      statementId: "st_1", action: "accept", expectedDiffCents: -30_000, orders: [{ orderId: "o9", nowCents: 0 }],
+    });
+  });
+
+  it("correction_changed recarga y pide mirar otra vez", async () => {
+    const newer = { ...correction, diffCents: -10_000 };
+    stub((_, init) => init?.method
+      ? json({ error: "correction_changed" }, 409)
+      : json(detail({ corrections: [newer], statements: [statement()] })));
+    wrap(initial);
+    click("Descartar");
+    press("Descartar");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mira otra vez");
+    expect(await screen.findByText(/−\$100\.00/)).toBeInTheDocument();
+  });
+});
+
+describe("reportes", () => {
+  it("paga con fecha de hoy, método y referencia", async () => {
+    const mock = stub(() => json(detail({
+      statements: [statement({ status: "paid", paidOn: "2027-03-10", paidMethod: "zelle", paidReference: "Z-55" })],
+    })));
+    wrap(detail({ statements: [statement()] }));
+    click("Marcar pagado FC-1001");
+    expect(screen.getByLabelText("Fecha del pago")).toHaveValue("2027-03-10");
+    expect(dialog()).toHaveTextContent("Roslyn Funeral Home");
+    expect(dialog()).toHaveTextContent("FC-1001");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Zelle" }));
+    type("Referencia (opcional)", "Z-55");
+    doubleTap("Marcar pagado $450.00");
+    expect(await screen.findByText(/Pagado el 10 mar 2027 · Zelle · Z-55/)).toBeInTheDocument();
+    expect(writes(mock)).toHaveLength(1);
+    expect(writes(mock)[0][0]).toBe("/api/admin/funeral-homes/statements/st_1");
+    expect(bodyOf(writes(mock)[0])).toEqual({ action: "pay", paidOn: "2027-03-10", method: "zelle", reference: "Z-55" });
+  });
+
+  it("abre el documento en otra pestaña, en inglés o en español", () => {
+    wrap(detail({ statements: [statement()] }));
+    const en = screen.getByRole("link", { name: /Ver o imprimir FC-1001 en inglés/ });
+    expect(en).toHaveAttribute("href", "/api/admin/funeral-homes/statements/st_1/document?locale=en");
+    expect(en).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: /FC-1001 en español/ }))
+      .toHaveAttribute("href", "/api/admin/funeral-homes/statements/st_1/document?locale=es");
+  });
+
+  it("anular pide confirmación; un pagado solo ofrece deshacer y dice por qué", async () => {
+    const mock = stub(() => json(detail()));
+    wrap(detail({ statements: [statement()] }));
+    click("Anular FC-1001");
+    expect(writes(mock)).toHaveLength(0);
+    press("Anular FC-1001");
+    await waitFor(() => expect(writes(mock)).toHaveLength(1));
+    expect(bodyOf(writes(mock)[0])).toEqual({ action: "void" });
+  });
+
+  it("pagado: deshacer el pago con confirmación; los anteriores no se anulan", async () => {
+    const mock = stub(() => json(detail({ statements: [statement()] })));
+    wrap(detail({
+      statements: [
+        statement({ status: "paid", paidOn: "2027-01-10", paidMethod: "check" }),
+        statement({ id: "st_0", number: "FC-1000", month: "2026-11" }),
+      ],
+    }));
+    expect(screen.queryByRole("button", { name: /^Anular/ })).toBeNull();
+    expect(screen.getByText(/primero deshaz el pago/)).toBeInTheDocument();
+    expect(screen.getByText(/Solo se puede anular el reporte más reciente/)).toBeInTheDocument();
+    click("Deshacer pago FC-1001");
+    press("Deshacer pago FC-1001");
+    await waitFor(() => expect(writes(mock)).toHaveLength(1));
+    expect(bodyOf(writes(mock)[0])).toEqual({ action: "unpay" });
+  });
+
+  it("sin respuesta no deja la página vacía y manda a revisar", async () => {
+    stub(() => { throw new Error("offline"); });
+    wrap(detail({ statements: [statement()] }));
+    click("Anular FC-1001");
+    press("Anular FC-1001");
+    expect(await screen.findByText(/No hubo respuesta/)).toBeInTheDocument();
+    expect(screen.getByText("FC-1001")).toBeInTheDocument();
+  });
+});
+
+describe("mes en curso", () => {
+  it("el pendiente lleva «~» y explica por qué puede cambiar", () => {
+    wrap(detail({ pending: [order({ state: "pending", delivered: false, confirmedAt: null, recipientName: null })] }));
+    expect(screen.getByText("~$200.00")).toBeInTheDocument();
+    expect(screen.getByText(/pagados y entregados/)).toBeInTheDocument();
+    expect(screen.getByText(/Entrega/, { selector: "button" })).toBeInTheDocument();
+  });
+
+  it("un ajuste para restar manda el monto negativo una sola vez", async () => {
+    const mock = stub(() => json(detail()));
+    wrap(detail());
+    click("Agregar ajuste");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Restar" }));
+    type("Monto", "12,50");
+    type("Motivo", "ab");
+    expect(within(dialog()).getByRole("button", { name: /Restar \$12\.50/ })).toBeDisabled();
+    type("Motivo", "Flores dañadas");
+    expect(dialog()).toHaveTextContent("Roslyn Funeral Home");
+    expect(dialog()).toHaveTextContent("marzo de 2027");
+    doubleTap(/Restar \$12\.50/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(writes(mock)).toHaveLength(1);
+    expect(bodyOf(writes(mock)[0])).toEqual({ amountCents: -1250, reason: "Flores dañadas" });
+  });
+
+  it("quita un ajuste abierto, con confirmación; los del sistema no", async () => {
+    const mock = stub(() => json(detail()));
+    wrap(detail({
+      months: [month("2027-03", {
+        adjustments: [
+          { id: "a1", amountCents: 5_000, reason: "Bono", kind: "manual", createdAt: "2027-03-05T15:00:00.000Z" },
+          { id: "a2", amountCents: -1_000, reason: "Saldo de FC-1001", kind: "carry", createdAt: "2027-03-05T15:00:00.000Z" },
+        ],
+      })],
+    }));
+    expect(screen.getAllByRole("button", { name: /^Quitar/ })).toHaveLength(1);
+    click("Quitar Bono");
+    press("Quitar ajuste");
+    await waitFor(() => expect(writes(mock)).toHaveLength(1));
+    expect(writes(mock)[0]).toEqual(["/api/admin/funeral-homes/fh_1/adjustments/a1", expect.objectContaining({ method: "DELETE" })]);
+  });
+});
+
+describe("convenio, condiciones y link", () => {
+  it("las condiciones dicen desde cuándo rigen, antes y después de guardar", async () => {
+    const mock = stub(() => json(detail({ termsApplyFrom: "2027-05", nextTerms: { month: "2027-05", terms: { ...TERMS, basePct: 25 } } })));
+    wrap(detail());
+    click("Cambiar condiciones");
+    expect(screen.getByText("Se aplicarían desde abril de 2027.")).toBeInTheDocument();
+    type("Porcentaje base", "25");
+    type("Subir de porcentaje a partir de (opcional)", "5,000");
+    click("Guardar condiciones");
+    expect(dialog()).toHaveTextContent("Roslyn Funeral Home");
+    press("Guardar condiciones");
+    expect(await screen.findByText("Guardado. Rigen desde mayo de 2027.")).toBeInTheDocument();
+    expect(bodyOf(writes(mock)[0])).toEqual({ terms: { basePct: 25, topPct: 30, thresholdCents: 500_000, payDays: 15 } });
+    expect(screen.getByText(/Desde mayo de 2027:/)).toBeInTheDocument();
+  });
+
+  it("terminar el convenio explica y pide confirmación", async () => {
+    const mock = stub(() => json(detail()));
+    wrap(detail());
+    click("Terminar convenio");
+    expect(writes(mock)).toHaveLength(0);
+    expect(dialog()).toHaveTextContent("Los pedidos ya referidos siguen contando");
+    press("Terminar convenio");
+    await waitFor(() => expect(writes(mock)).toHaveLength(1));
+    expect(bodyOf(writes(mock)[0])).toEqual({ status: "ended" });
+  });
+
+  it("sin convenio deja escribir el link y lo manda al activar", async () => {
+    const mock = stub(() => json(detail()));
+    const base = detail();
+    wrap(detail({ partner: { ...base.partner, status: "none", slug: null, startedOn: null }, links: null, months: [] }));
+    expect(screen.queryByRole("button", { name: "Copiar link" })).toBeNull();
+    type("Nombre del link", "roslyn-fh");
+    click("Activar");
+    press("Activar");
+    await waitFor(() => expect(writes(mock)).toHaveLength(1));
+    expect(bodyOf(writes(mock)[0])).toEqual({ status: "active", slug: "roslyn-fh" });
+  });
+
+  it("ya activada no deja cambiar el link", () => {
+    wrap(detail());
+    expect(screen.queryByLabelText("Nombre del link")).toBeNull();
+  });
+
+  it("copiar link y botón lo anuncia", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    wrap(detail());
+    click("Copiar link");
+    expect(await screen.findByText("Link copiado.")).toBeInTheDocument();
+    expect(writeText).toHaveBeenLastCalledWith("https://x.test/f/roslyn");
+    click("Copiar código del botón");
+    expect(await screen.findByText("Código del botón copiado.")).toBeInTheDocument();
+    expect(writeText).toHaveBeenLastCalledWith(detail().links!.snippetEn);
+    expect(screen.getByRole("link", { name: "Descargar QR (PNG)" })).toHaveAttribute("href", "/api/admin/funeral-homes/fh_1/qr?format=png");
+    expect(screen.getByRole("link", { name: "Descargar QR (SVG)" })).toHaveAttribute("href", "/api/admin/funeral-homes/fh_1/qr?format=svg");
+  });
+
+  it("sin portapapeles selecciona el texto y lo dice", async () => {
+    vi.stubGlobal("navigator", {});
+    wrap(detail());
+    click("Copiar link");
+    expect(await screen.findByText(/Quedó seleccionado/)).toBeInTheDocument();
+    const field = screen.getByLabelText("Link") as HTMLTextAreaElement;
+    expect(field.selectionEnd! - field.selectionStart!).toBe("https://x.test/f/roslyn".length);
+  });
+
+  it("la vista previa del botón no se puede tocar", () => {
+    wrap(detail());
+    expect(screen.getByTestId("button-preview")).toHaveAttribute("inert");
+  });
+});

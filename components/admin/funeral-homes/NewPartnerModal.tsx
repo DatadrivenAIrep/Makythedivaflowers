@@ -7,12 +7,12 @@ import AddressAutocomplete from "@/components/admin/intake/AddressAutocomplete";
 import Field, { Select } from "@/components/admin/ui/Field";
 import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
 import Notice from "@/components/admin/ui/Notice";
-import { money, readAmount } from "@/components/admin/ui/money";
 import { DEFAULT_TERMS, SLUG_MAX, slugify } from "@/lib/funeral-partner-defaults";
 import type { Overview } from "@/lib/funeral-partner-overview";
 import { siteBaseUrl } from "@/lib/site-url";
-import type { Terms } from "@/types/funeral-partner";
+import TermsFields, { draftOf } from "./TermsFields";
 import { errorKey } from "./errors";
+import { readTerms } from "./shared";
 
 type Props = {
   locale: "en" | "es"; candidates: Overview["candidates"]; onClose: () => void;
@@ -38,19 +38,6 @@ async function ask(url: string, method?: string, body?: unknown): Promise<Respon
   return res;
 }
 
-const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : NaN);
-
-/** null when what is typed is not a set of terms the server would take. */
-function readTerms(base: string, top: string, threshold: string, payDays: string): Terms | null {
-  const t = {
-    basePct: whole(base), topPct: whole(top),
-    thresholdCents: threshold.trim() ? readAmount(threshold) : null,
-    payDays: whole(payDays),
-  };
-  const thresholdOk = !threshold.trim() || (t.thresholdCents !== null && t.thresholdCents > 0);
-  return t.basePct <= t.topPct && t.topPct <= 30 && t.payDays <= 365 && thresholdOk ? t : null;
-}
-
 export default function NewPartnerModal({ locale, candidates, onClose, onStale }: Props) {
   const t = useTranslations("admin_funeral_homes");
   const router = useRouter();
@@ -58,10 +45,7 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
   const [home, setHome] = useState<NewHome>({ name: "", street1: "", city: "", state: "NY", zip: "" });
   const [phone, setPhone] = useState("");
   const [typedSlug, setTypedSlug] = useState<string | null>(null);
-  const [base, setBase] = useState(String(DEFAULT_TERMS.basePct));
-  const [top, setTop] = useState(String(DEFAULT_TERMS.topPct));
-  const [threshold, setThreshold] = useState("");
-  const [payDays, setPayDays] = useState(String(DEFAULT_TERMS.payDays));
+  const [draft, setDraft] = useState(() => draftOf(DEFAULT_TERMS));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // State arrives a beat late: a second press in the same instant would create two homes.
@@ -74,7 +58,7 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
 
   const picked = candidates.find((c) => c.id === homeId);
   const slug = typedSlug ?? slugify(picked?.name ?? home.name);
-  const terms = readTerms(base, top, threshold, payDays);
+  const terms = readTerms(draft.base, draft.top, draft.threshold, draft.payDays);
   const complete = picked !== undefined || (
     home.name.trim().length >= 2 && home.street1.trim().length >= 3 && home.city.trim().length >= 2 &&
     home.state.trim().length === 2 && /^\d{5}(-\d{4})?$/.test(home.zip.trim())
@@ -195,19 +179,7 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
         </div>
         <fieldset className="space-y-3">
           <legend className="mb-2 font-display text-lg text-ink">{t("form_terms")}</legend>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={t("form_base")} inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} />
-            <Field label={t("form_top")} inputMode="numeric" value={top} onChange={(e) => setTop(e.target.value)} />
-          </div>
-          <Field label={t("form_threshold")} sign="$" inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
-          <Field label={t("form_pay_days")} inputMode="numeric" value={payDays} onChange={(e) => setPayDays(e.target.value)} />
-          {terms === null ? <Notice>{t("error_terms_invalid")}</Notice> : (
-            <p className="text-[15px] text-mute-600">
-              {terms.thresholdCents === null
-                ? t("threshold_none", { base: terms.basePct })
-                : t("threshold_some", { amount: money(terms.thresholdCents), base: terms.basePct, top: terms.topPct })}
-            </p>
-          )}
+          <TermsFields draft={draft} terms={terms} onChange={setDraft} />
         </fieldset>
       </form>
     </Modal>

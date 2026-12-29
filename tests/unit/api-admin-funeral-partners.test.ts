@@ -536,6 +536,20 @@ describe("referido de una orden", () => {
     await expectError(patch("ev", { homeId: h }), 409, "event_order");
   });
 
+  it("el detalle dice si está contada en un mes cerrado, si la marcó la tienda y a quién sugerir", async () => {
+    const state = async (id: string) => (await (await call(orderGet, "GET", { id })).json()).referralState;
+    await january(h);
+    await order("sug", 10_000, {}, { address: getPartner(h)!.address });
+    expect(await state("sug")).toEqual({ confirmedByShop: false, inStatement: false, suggestedHomeId: h });
+    await patch("sug", { homeId: null });
+    expect(await state("sug")).toEqual({ confirmedByShop: true, inStatement: false, suggestedHomeId: null });
+    refer("o1", h);
+    getDb().prepare("UPDATE order_referrals SET actor = 'system' WHERE order_id = 'o1'").run();
+    expect(await state("o1")).toEqual({ confirmedByShop: false, inStatement: false, suggestedHomeId: null });
+    closed();
+    expect((await state("o1")).inStatement).toBe(true);
+  });
+
   it("si no se puede leer el referido, el detalle de la orden sale igual", async () => {
     await order("o1", 10_000);
     getDb().exec("ALTER TABLE order_referrals RENAME TO broken");
