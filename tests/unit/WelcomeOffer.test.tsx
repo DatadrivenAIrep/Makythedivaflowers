@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WelcomeOffer } from "@/components/conversion/WelcomeOffer";
 
@@ -55,6 +55,14 @@ describe("WelcomeOffer", () => {
   it("stays away from the admin", async () => {
     pathname = "/es/admin/dashboard";
     await appear();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("never offers a discount on a funeral home's page", async () => {
+    pathname = "/en/funeral-homes/roslyn-heights";
+    render(<WelcomeOffer locale="es" />);
+    // Flushed inside act, or the dialog would not be in the DOM yet and this would pass anyway.
+    await act(() => vi.advanceTimersByTimeAsync(9000));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
