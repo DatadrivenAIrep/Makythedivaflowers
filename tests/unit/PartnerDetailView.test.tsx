@@ -324,10 +324,8 @@ describe("dónde sale el resultado", () => {
 });
 
 describe("con datos viejos, las ventanas no mandan nada", () => {
-  it.each([
-    ["la confirmación", "Anular FC-1001", "Anular FC-1001"],
-    ["el pago", "Marcar pagado FC-1001", "Marcar pagado $450.00"],
-  ])("%s se bloquea, y al volver a cargar se cierra", async (_name, open, submit) => {
+  it("la confirmación se bloquea, y al volver a cargar se cierra", async () => {
+    const open = "Anular FC-1001", submit = open;
     let offline = true;
     const mock = stub(() => {
       if (offline) throw new Error("offline");
@@ -357,6 +355,67 @@ describe("con datos viejos, las ventanas no mandan nada", () => {
     fireEvent.click(await within(dialog_()).findByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(mock.mock.calls.length).toBe(2));
     expect(within(dialog_()).getByRole("button", { name: "Anular FC-1001" })).toBeDisabled();
+  });
+});
+
+describe("reintentar un pago", () => {
+  function fill() {
+    click("Marcar pagado FC-1001");
+    type("Fecha del pago", "2027-03-05");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Zelle" }));
+    type("Referencia (opcional)", "Z-55");
+  }
+  const send = () => within(dialog()).getByRole("button", { name: "Marcar pagado $450.00" });
+  const kept = () => {
+    expect(screen.getByLabelText("Fecha del pago")).toHaveValue("2027-03-05");
+    expect(within(dialog()).getByRole("button", { name: "Zelle" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Referencia (opcional)")).toHaveValue("Z-55");
+  };
+
+  it("sin respuesta ni recarga queda bloqueado; al recargar el mismo reporte sigue lo escrito y se puede enviar", async () => {
+    let offline = true;
+    const mock = stub((_, init) => {
+      if (offline) throw new Error("offline");
+      return json(detail({ statements: [init?.method ? statement({ status: "paid", paidOn: "2027-03-05", paidMethod: "zelle", paidReference: "Z-55" }) : statement()] }));
+    });
+    wrap(detail({ statements: [statement()] }));
+    fill();
+    fireEvent.click(send());
+    fireEvent.click(await within(dialog()).findByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(mock.mock.calls.length).toBe(3));
+    kept();
+    expect(send()).toBeDisabled();
+    offline = false;
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(send()).toBeEnabled());
+    kept();
+    expect(within(dialog()).getByRole("alert")).toHaveTextContent("sigue por pagar");
+    fireEvent.click(send());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(bodyOf(writes(mock)[1])).toEqual({ action: "pay", paidOn: "2027-03-05", method: "zelle", reference: "Z-55" });
+  });
+
+  it("si el servidor lo rechaza y el reporte sigue igual, el motivo sale en la ventana y lo escrito queda", async () => {
+    stub((_, init) => init?.method ? json({ error: "paid_invalid" }, 409) : json(detail({ statements: [statement()] })));
+    wrap(detail({ statements: [statement()] }));
+    fill();
+    fireEvent.click(send());
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("Revisa la fecha y la referencia del pago.");
+    kept();
+    expect(send()).toBeEnabled();
+  });
+
+  it.each([
+    ["ya está pagado", [statement({ status: "paid", paidOn: "2027-03-05", paidMethod: "zelle" })]],
+    ["tiene otro total", [statement({ totalCents: 50_000 })]],
+    ["ya no está", []],
+  ])("si al recargar %s, se cierra y dice por qué", async (_, statements) => {
+    stub((_url, init) => { if (init?.method) throw new Error("offline"); return json(detail({ statements })); });
+    wrap(detail({ statements: [statement()] }));
+    fill();
+    fireEvent.click(send());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("alert")).toHaveTextContent("El reporte FC-1001 cambió");
   });
 });
 

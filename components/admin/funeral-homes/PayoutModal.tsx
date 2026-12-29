@@ -5,11 +5,11 @@ import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Choices from "@/components/admin/ui/Choices";
 import Field from "@/components/admin/ui/Field";
 import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
+import Notice from "@/components/admin/ui/Notice";
 import { money } from "@/components/admin/ui/money";
 import type { CommissionStatement, PayoutMethod } from "@/lib/commission-statements";
 import { isRealDay } from "@/lib/format-datetime";
 import { shopDateStr } from "@/lib/tv-slots";
-import StaleNotice from "./StaleNotice";
 import { monthName, type Locale } from "./shared";
 
 export const PAYOUT_METHODS: PayoutMethod[] = ["check", "zelle", "ach", "cash"];
@@ -21,12 +21,14 @@ type Props = {
   busy: boolean;
   /** The page may be out of date: nothing is sent until it is read again. */
   stale: boolean;
+  /** Why it was not sent, or why it cannot be: what is typed stays. */
+  error: string | null;
   onReload: () => void;
   onSubmit: (body: { action: "pay"; paidOn: string; method: PayoutMethod; reference?: string }) => void;
   onClose: () => void;
 };
 
-export default function PayoutModal({ locale, homeName, statement, busy, stale, onReload, onSubmit, onClose }: Props) {
+export default function PayoutModal({ locale, homeName, statement, busy, stale, error, onReload, onSubmit, onClose }: Props) {
   const t = useTranslations("admin_funeral_homes");
   const [paidOn, setPaidOn] = useState(() => shopDateStr(new Date()));
   const [method, setMethod] = useState<PayoutMethod>("check");
@@ -48,10 +50,12 @@ export default function PayoutModal({ locale, homeName, statement, busy, stale, 
 
   return (
     <Modal title={t("payout_title", { number: statement.number })} closeLabel={t("close")} onClose={onClose} dismissible={!busy} footer={
-      <div className="flex flex-wrap justify-end gap-2">
-        {stale && <StaleNotice onReload={onReload} />}
-        <AdminButton disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
-        <AdminButton type="submit" form="payout" variant="primary" disabled={busy || stale || !dateOk}>{t("payout_submit", { amount })}</AdminButton>
+      <div className="space-y-3">
+        {error && <Notice action={stale && <AdminButton onClick={onReload}>{t("retry")}</AdminButton>}>{error}</Notice>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <AdminButton disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
+          <AdminButton type="submit" form="payout" variant="primary" disabled={busy || stale || !dateOk}>{t("payout_submit", { amount })}</AdminButton>
+        </div>
       </div>
     }>
       <form id="payout" onKeyDown={ignoreHeldEnter} onSubmit={submit} className="space-y-4">

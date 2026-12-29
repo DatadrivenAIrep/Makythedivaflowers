@@ -2382,6 +2382,8 @@
     "paid_done": "Report {number} was marked paid.",
     "void_needs_unpay": "To void it, undo the payment first.",
     "void_only_latest": "Only the most recent report can be voided.",
+    "payout_still_open": "There was no answer, and the report is still unpaid. You can send it again.",
+    "payout_changed": "Report {number} changed and the payment window was closed. Check below how it stands before you go on.",
     "payout_title": "Pay {number}",
     "payout_about": "Payment of {amount} to {home} for report {number} ({month}).",
     "payout_date": "Payment date",

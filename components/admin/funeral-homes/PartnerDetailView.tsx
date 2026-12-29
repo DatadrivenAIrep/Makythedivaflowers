@@ -49,6 +49,9 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const [asking, setAsking] = useState<Ask | null>(null);
   const [adjusting, setAdjusting] = useState<{ month: string; card: string; error: string | null; unknown?: boolean } | null>(null);
   const [paying, setPaying] = useState<CommissionStatement | null>(null);
+  const [payError, setPayError] = useState<{ text: string; unknown: boolean } | null>(null);
+  // Read after a reload, when the state of the render that asked for it is old.
+  const payingNow = useRef<CommissionStatement | null>(null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const sentence = useTermsSentence();
   const [savedTerms, setSavedTerms] = useState(0);
@@ -65,6 +68,20 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const toClose = data.months.filter((m) => m.month < current && (m.lines.length > 0 || m.adjustments.length > 0));
   const about = { home: partner.name };
 
+  function openPayment(s: CommissionStatement | null) {
+    payingNow.current = s;
+    setPaying(s);
+    setPayError(null);
+  }
+
+  /** What was typed for a payment stays while its report is the same one: still open, for the same total. */
+  function settlePayment(fresh: PartnerDetail) {
+    const s = payingNow.current;
+    if (!s || fresh.statements.some((x) => x.id === s.id && x.status === "open" && x.totalCents === s.totalCents)) return;
+    openPayment(null);
+    setFlash({ at: "statements", ok: false, text: t("payout_changed", { number: s.number }) });
+  }
+
   async function reload(): Promise<boolean> {
     const id = ++readId.current;
     try {
@@ -74,6 +91,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
       if (id !== readId.current) return false;
       setData(fresh);
       setStale(false);
+      settlePayment(fresh);
       return true;
     } catch {
       if (id === readId.current) setStale(true);
@@ -81,12 +99,10 @@ export default function PartnerDetailView({ locale, initial }: Props) {
     }
   }
 
-  // The confirmation and the payment window were written from the figures that
-  // have just been replaced: close them, so whoever acts reads the new ones.
+  // The confirmation was written from the figures that have just been replaced:
+  // close it, so whoever acts reads the new ones.
   async function reloadAndClose() {
-    if (!(await reload())) return;
-    setAsking(null);
-    setPaying(null);
+    if (await reload()) setAsking(null);
   }
 
   /** Every write answers with the home as it now is; any failure reads it again. */
@@ -246,8 +262,10 @@ export default function PartnerDetailView({ locale, initial }: Props) {
 
   async function pay(body: unknown) {
     if (!paying || inFlight.current) return;
-    await act("statements", "PATCH", `/api/admin/funeral-homes/statements/${paying.id}`, body, t("paid_done", { number: paying.number }));
-    setPaying(null);
+    const { result, error } = await act("statements", "PATCH", `/api/admin/funeral-homes/statements/${paying.id}`, body, t("paid_done", { number: paying.number }));
+    if (result === "done") openPayment(null);
+    // Closed already when the report changed.
+    else if (error && payingNow.current) setPayError({ text: error, unknown: result === "unknown" });
   }
 
   // The server puts a new adjustment in the oldest open month that has orders.
@@ -266,6 +284,9 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const adjustError = !adjusting?.error ? null
     : adjusting.unknown ? t(stale ? "error_unknown_stale" : "adjustment_retry_safe")
     : stale ? `${adjusting.error} ${t("list_stale")}` : adjusting.error;
+  const paymentError = !payError ? (stale ? t("list_stale") : null)
+    : payError.unknown ? t(stale ? "error_unknown_stale" : "payout_still_open")
+    : stale ? `${payError.text} ${t("list_stale")}` : payError.text;
   const monthProps = { locale, buyerIsHome: data.buyerIsHome, busy: locked, onRemoveAdjustment: askRemove, onOpenOrder: setOpenOrderId };
 
   return (
@@ -296,7 +317,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         ))}
 
         <StatementsCard locale={locale} statements={data.statements} paidThisYearCents={data.paidThisYearCents} busy={locked}
-          outcome={outcome("statements")} onPay={setPaying} onUnpay={(s) => askStatement(s, "unpay")} onVoid={(s) => askStatement(s, "void")} />
+          outcome={outcome("statements")} onPay={openPayment} onUnpay={(s) => askStatement(s, "unpay")} onVoid={(s) => askStatement(s, "void")} />
 
         <HomeCard partner={partner} busy={locked} outcome={outcome("home")} saved={savedHome} onSave={(patch) => void saveHome(patch)} />
 
@@ -312,7 +333,10 @@ export default function PartnerDetailView({ locale, initial }: Props) {
           onReload={() => void reload()}
           onSubmit={(body) => void addAdjustment(body)} onClose={() => setAdjusting(null)} />
       )}
-      {paying && <PayoutModal locale={locale} homeName={partner.name} statement={paying} busy={busy} stale={stale} onReload={() => void reloadAndClose()} onSubmit={(body) => void pay(body)} onClose={() => setPaying(null)} />}
+      {paying && (
+        <PayoutModal locale={locale} homeName={partner.name} statement={paying} busy={busy} stale={stale} error={paymentError}
+          onReload={() => void reload()} onSubmit={(body) => void pay(body)} onClose={() => openPayment(null)} />
+      )}
       {openOrderId && <OrderDetailDrawer orderId={openOrderId} onClose={() => { setOpenOrderId(null); void reload(); }} onChanged={() => void reload()} />}
     </div>
   );

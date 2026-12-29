@@ -2382,6 +2382,8 @@
     "paid_done": "El reporte {number} quedó pagado.",
     "void_needs_unpay": "Para anularlo, primero deshaz el pago.",
     "void_only_latest": "Solo se puede anular el reporte más reciente.",
+    "payout_still_open": "No hubo respuesta, y el reporte sigue por pagar. Puedes enviarlo otra vez.",
+    "payout_changed": "El reporte {number} cambió y la ventana del pago se cerró. Mira abajo cómo quedó antes de seguir.",
     "payout_title": "Pagar {number}",
     "payout_about": "Pago de {amount} a {home} por el reporte {number} ({month}).",
     "payout_date": "Fecha del pago",
