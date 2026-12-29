@@ -21,7 +21,9 @@ export async function withPortal(
   } catch (e) {
     // Never the message: it can carry what was being read.
     const frames = e instanceof Error ? e.stack?.split("\n").filter((l) => l.startsWith("    at ")).join("\n") : "";
-    console.error(`[partner-portal] ${new URL(req.url).pathname}: ${e instanceof Error ? e.name : "unknown"}\n${frames}`);
+    const code = (e as { code?: unknown } | null)?.code;
+    const what = [e instanceof Error ? e.name : "unknown", typeof code === "string" && code].filter(Boolean).join(" ");
+    console.error(`[partner-portal] ${new URL(req.url).pathname}: ${what}\n${frames}`);
     res = errorResponse("server_error", 500);
   }
   res.headers.set("Cache-Control", "private, no-store");

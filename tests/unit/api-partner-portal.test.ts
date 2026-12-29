@@ -24,6 +24,7 @@ import { runMigrations } from "@/lib/db-migrate";
 import { getPartner, setPartnerStatus } from "@/lib/funeral-partners";
 import { PARTNER_SESSION_COOKIE, signPartnerSession } from "@/lib/partner-auth";
 import { addPerson, removePerson } from "@/lib/partner-people";
+import { withPortal } from "@/lib/partner-portal-http";
 import { portalOrders, portalStatements, portalSummary } from "@/lib/partner-portal-view";
 import { GET as summaryGet } from "@/app/api/partners/[slug]/summary/route";
 import { GET as ordersGet } from "@/app/api/partners/[slug]/orders/route";
@@ -159,6 +160,9 @@ describe("datos", () => {
     expect(await names("?status=scheduled")).toEqual(["Familia Pendiente"]);
     expect(await names("?status=delivered&month=2027-02")).toEqual([]);
     expect(await names("?status=void")).toEqual([]);
+    await order("ord_secreto-3", 10_000, { status: "canceled" }, { recipient: "Familia Cancelada", day: "2027-02-21" });
+    await refer("ord_secreto-3", h);
+    expect(await names("?status=void")).toEqual(["Familia Cancelada"]);
   });
 
   it.each([
@@ -168,14 +172,22 @@ describe("datos", () => {
     await expectError(call(ordersGet, { slug: A }, `?${query}`), 400, "invalid_body");
   });
 
-  it("un fallo inesperado es un 500 sin caché y sin datos personales en el registro", async () => {
+  const failure = () => Object.assign(new Error(`falló para ${BUYER.name} ${PHONE_A}`), { code: "ERR_SQLITE_ERROR" });
+  const failingRoute = (req: Request, { params }: { params: Promise<Params> }) =>
+    params.then(({ slug }) => withPortal(req, slug, () => Promise.reject(failure())));
+
+  it.each([
+    ["que falla de inmediato", statementsGet, () => {
+      vi.mocked(portalStatements).mockImplementationOnce(() => { throw failure(); });
+    }],
+    ["que rechaza su promesa", failingRoute, () => {}],
+  ])("una ruta %s es un 500 sin caché, con su dirección y código en el registro y sin datos personales", async (_name, handler, arrange) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(portalStatements).mockImplementationOnce(() => {
-      throw new Error(`falló para ${BUYER.name} ${PHONE_A}`);
-    });
-    await expectError(call(statementsGet, { slug: A }), 500, "server_error");
+    arrange();
+    await expectError(call(handler, { slug: A }), 500, "server_error");
     expect(log).toHaveBeenCalledTimes(1);
     const logged = log.mock.calls[0].map(String).join(" ");
+    expect(logged).toContain("[partner-portal] /x: Error ERR_SQLITE_ERROR");
     expect(logged).not.toContain(PHONE_A);
     expect(buyerNamed(logged)).toBe(false);
     log.mockRestore();
