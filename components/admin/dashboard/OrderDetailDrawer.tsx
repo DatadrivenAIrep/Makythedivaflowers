@@ -369,7 +369,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
           </Section>
 
           <OrderReferral
-            key={order.id}
+            key={`referral-${order.id}`}
             order={order}
             referral={data.referral ?? null}
             state={data.referralState ?? null}

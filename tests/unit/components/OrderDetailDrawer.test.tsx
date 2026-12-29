@@ -128,3 +128,11 @@ it("shows the place name above the address and keeps it out of the map link", as
   expect(place.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(link.getAttribute("href")).not.toContain("Fairchild");
 });
+
+it("no repite claves entre sus bloques", async () => {
+  const logged = vi.spyOn(console, "error");
+  render(<OrderDetailDrawer orderId="o1" onClose={() => {}} onChanged={() => {}} />);
+  await waitFor(() => expect(screen.getByText(/Feliz cumple/)).toBeInTheDocument());
+  expect(logged.mock.calls.filter(([message]) => String(message).includes("same key"))).toEqual([]);
+  logged.mockRestore();
+});
