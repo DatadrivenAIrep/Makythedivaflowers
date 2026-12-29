@@ -27,6 +27,7 @@ import { resolveCartLines, cartSubtotalCents } from "@/lib/cart-helpers";
 import { computeOrderTotals, computeDeliveryCentsForZip } from "@/lib/totals";
 import { usePricedProducts } from "@/components/catalog/PricedCatalog";
 import type { Locale } from "@/types/locale";
+import type { Address } from "@/types/address";
 import { SPRING } from "@/lib/motion";
 import {
   trackBeginCheckout,
@@ -186,6 +187,41 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
     stripeRef.current = { stripe, elements };
   }, []);
 
+  // A shopper who came through a funeral home's link: the checkout starts out
+  // delivering there. What they type always wins.
+  const [referred, setReferred] = useState(false);
+  const typedPlaceRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/referral", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { home?: { name: string; phone: string | null; address: Address } | null } | null) => {
+        const home = d?.home;
+        if (cancelled || !home) return;
+        setReferred(true);
+        // Read now, not when the request left: they may have typed or chosen pickup since.
+        if (form.getValues("delivery.method") !== "delivery") return;
+        const typed = [
+          form.getValues("delivery.address.street1"),
+          form.getValues("delivery.address.placeName"),
+          form.getValues("delivery.recipient.phone"),
+        ];
+        if (typed.some((v) => v?.trim())) return;
+        const { street1, street2, city, state, zip } = home.address;
+        form.setValue("delivery.address.placeName", home.name);
+        form.setValue("delivery.address.street1", street1);
+        form.setValue("delivery.address.street2", street2 ?? "");
+        form.setValue("delivery.address.city", city);
+        form.setValue("delivery.address.state", state);
+        form.setValue("delivery.address.zip", zip);
+        if (home.phone) form.setValue("delivery.recipient.phone", home.phone);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [form]);
+
   const method = form.watch("delivery.method");
   const zipValue = form.watch("delivery.address.zip");
   const isPickup = method === "pickup";
@@ -329,6 +365,7 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
             "delivery.method",
             "delivery.recipient.name",
             "delivery.recipient.phone",
+            "delivery.address.placeName",
             "delivery.address.street1",
             "delivery.address.city",
             "delivery.address.state",
@@ -506,7 +543,7 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
           onHeaderClick={() => setOpen("delivery")}
           reduce={!!reduce}
         >
-          <DeliveryStep form={form} />
+          <DeliveryStep form={form} referred={referred} typedPlaceRef={typedPlaceRef} />
           {loyaltyNoticeEl}
           <div className="pt-4 flex gap-3">
             <Button type="button" variant="ghost" size="md" onClick={() => setOpen("contact")}>

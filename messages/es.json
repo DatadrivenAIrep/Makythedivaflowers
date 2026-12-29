@@ -111,7 +111,8 @@
       "cart_empty": "Tu bolsa está vacía. Agrega artículos antes de continuar.",
       "unknown_error": "Algo salió mal. Intenta de nuevo o llámanos directamente.",
       "zip_not_in_zone": "Aún no entregamos en ese código postal.",
-      "payment_init_failed": "No pudimos iniciar el pago. Intenta de nuevo."
+      "payment_init_failed": "No pudimos iniciar el pago. Intenta de nuevo.",
+      "place_name_too_long": "El nombre del lugar debe tener 80 caracteres o menos."
     },
     "loyalty_has_reward": "Tienes premios en tu tarjeta",
     "loyalty_use": "Usar premio",
@@ -150,7 +151,9 @@
       "custom": "Otro",
       "custom_label": "Elige el monto",
       "max_note": "El máximo que podemos agregar es {amount}."
-    }
+    },
+    "in_memory_of": "En memoria de",
+    "place": "Lugar"
   },
   "confirmation": {
     "page_title": "Pedido Confirmado — Diva Flowers",
@@ -1307,7 +1310,11 @@
       "gift_card_invalid": "Esa gift card no sirve para esta orden. Revisa el código.",
       "deposit_exceeds_total": "El depósito debe ser menor que el total.",
       "tax_exempt_cert_required": "Escribe el número de certificado.",
-      "unknown": "No se pudo guardar la orden. Intenta de nuevo."
+      "unknown": "No se pudo guardar la orden. Intenta de nuevo.",
+      "partner_not_found": "Esa funeraria ya no es una asociada activa. Elige otra en «Referido por».",
+      "event_order": "Un pedido de evento no puede ser referido.",
+      "house_account": "Una orden a cuenta no puede ser referida.",
+      "place_name_too_long": "El nombre del lugar es muy largo (máximo 80 caracteres)."
     },
     "title_new": "Nuevo pedido",
     "channel_walk_in": "Walk-in",
@@ -1461,7 +1468,13 @@
     "repeat_dropped": "Ya no se vende, elige otro: {items}",
     "repeat_missing": "No encontramos esa orden para repetirla; empieza una nueva.",
     "card_message_previous": "Mensaje de la orden anterior",
-    "card_message_use_previous": "Usar este mensaje"
+    "card_message_use_previous": "Usar este mensaje",
+    "fulfillment_place_label": "Lugar (opcional)",
+    "referred_by_label": "Referido por",
+    "referred_by_none": "Nadie",
+    "referred_by_unknown": "La funeraria elegida",
+    "referred_by_suggest": "¿Lo refirió {name}?",
+    "funeral_home_has_partnership": "Esta funeraria es asociada o tiene historial de comisiones: no se puede quitar."
   },
   "admin_gift_cards": {
     "title": "Gift Cards",

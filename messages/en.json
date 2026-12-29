@@ -111,7 +111,8 @@
       "cart_empty": "Your bag is empty. Add items before checking out.",
       "unknown_error": "Something went wrong. Please try again or call us directly.",
       "zip_not_in_zone": "We don't deliver to that ZIP yet.",
-      "payment_init_failed": "We couldn't start the payment. Please try again."
+      "payment_init_failed": "We couldn't start the payment. Please try again.",
+      "place_name_too_long": "The place name must be 80 characters or fewer."
     },
     "loyalty_has_reward": "You have rewards on your card",
     "loyalty_use": "Use reward",
@@ -150,7 +151,9 @@
       "custom": "Other",
       "custom_label": "Choose your own amount",
       "max_note": "The most we can add is {amount}."
-    }
+    },
+    "in_memory_of": "In memory of",
+    "place": "Place"
   },
   "confirmation": {
     "page_title": "Order Confirmed — Diva Flowers",
@@ -1307,7 +1310,11 @@
       "gift_card_invalid": "That gift card can't be used here. Check the code.",
       "deposit_exceeds_total": "The deposit must be less than the total.",
       "tax_exempt_cert_required": "Enter the certificate number.",
-      "unknown": "The order could not be saved. Try again."
+      "unknown": "The order could not be saved. Try again.",
+      "partner_not_found": "That funeral home is no longer an active partner. Choose another under «Referred by».",
+      "event_order": "An event order can't be referred.",
+      "house_account": "An order on account can't be referred.",
+      "place_name_too_long": "The place name is too long (80 characters at most)."
     },
     "title_new": "New order",
     "channel_walk_in": "Walk-in",
@@ -1461,7 +1468,13 @@
     "repeat_dropped": "No longer on sale, pick another: {items}",
     "repeat_missing": "We couldn't find that order to repeat; start a new one.",
     "card_message_previous": "Card message from the previous order",
-    "card_message_use_previous": "Use this message"
+    "card_message_use_previous": "Use this message",
+    "fulfillment_place_label": "Place (optional)",
+    "referred_by_label": "Referred by",
+    "referred_by_none": "Nobody",
+    "referred_by_unknown": "The chosen funeral home",
+    "referred_by_suggest": "Referred by {name}?",
+    "funeral_home_has_partnership": "This funeral home is a partner or has commission history, so it can't be removed."
   },
   "admin_gift_cards": {
     "title": "Gift Cards",

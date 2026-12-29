@@ -18,6 +18,8 @@ export type DraftPayload = {
   payment: PaymentState;
   /** Staff's explicit exemption choice; absent = follow the customer/account default. */
   taxExempt?: TaxExemptRequest;
+  /** «Referido por»; absent = nobody. */
+  referralHomeId?: string;
 };
 
 /** List-row metadata (no payload). */

@@ -14,6 +14,7 @@ import SectionTitle from "@/components/admin/ui/SectionTitle";
 import { money } from "@/components/admin/ui/money";
 import CustomerBlock, { type CustomerSnapshot } from "./CustomerBlock";
 import FulfillmentBlock, { type FulfillmentState } from "./FulfillmentBlock";
+import ReferredByField from "./ReferredByField";
 import ProductPicker from "./ProductPicker";
 import CartLines from "./CartLines";
 import CartTotals from "./CartTotals";
@@ -130,11 +131,16 @@ export default function IntakeForm({
   }
 
   const [giftCardCode, setGiftCardCode] = useState("");
+  // Never carried by «Repetir orden»: it starts with nobody.
+  const [referralHomeId, setReferralHomeId] = useState("");
   const [payment, setPayment] = useState<PaymentState>(() => ({ ...INITIAL_PAYMENT }));
   // Remounts PaymentBlock (and its typed deposit text) on reset / draft load.
   const [paymentKey, setPaymentKey] = useState(0);
   // The gift-card field is hidden on account orders; drop any code typed earlier.
   useEffect(() => { if (payment.status === "account" && giftCardCode) setGiftCardCode(""); }, [payment.status, giftCardCode]);
+  // Events and orders on account earn no referral: the field goes, and so does the choice.
+  const referable = channel !== "event" && payment.status !== "account";
+  useEffect(() => { if (!referable && referralHomeId) setReferralHomeId(""); }, [referable, referralHomeId]);
   const [linkedAccount, setLinkedAccount] = useState<{ id: string; name: string } | null>(null);
 
   // A phone that belongs to a house-account contact preselects "A cuenta",
@@ -265,6 +271,7 @@ export default function IntakeForm({
     setPromo(null);
     setTaxExempt(undefined);
     setGiftCardCode(init.giftCardCode);
+    setReferralHomeId("");
     setPayment(init.payment);
     setPaymentKey((k) => k + 1);
     setError(null);
@@ -274,7 +281,7 @@ export default function IntakeForm({
   }
 
   function currentPayload(): DraftPayload {
-    return { version: 1, channel, customer, fulfillment, lines, override, giftCardCode, promoCode: promo?.code ?? "", payment, taxExempt };
+    return { version: 1, channel, customer, fulfillment, lines, override, giftCardCode, promoCode: promo?.code ?? "", payment, taxExempt, ...(referralHomeId ? { referralHomeId } : {}) };
   }
 
   function draftLabel(): string {
@@ -359,6 +366,7 @@ export default function IntakeForm({
     );
     setTaxExempt(payload.taxExempt);
     setGiftCardCode(payload.giftCardCode ?? "");
+    setReferralHomeId(payload.referralHomeId ?? "");
     setPayment(payload.payment ?? { ...INITIAL_PAYMENT });
     setPaymentKey((k) => k + 1);
     setDraftId(id);
@@ -397,6 +405,7 @@ export default function IntakeForm({
         promoCode: promo?.code || undefined,
         payment,
         ...(taxExempt ? { taxExempt } : {}),
+        ...(referable && referralHomeId ? { referralHomeId } : {}),
       };
       const res = await fetch("/api/admin/orders", {
         method: "POST",
@@ -493,7 +502,9 @@ export default function IntakeForm({
                 onChange={setFulfillment}
                 previousCardMessage={repeatInfo?.previousCardMessage}
                 messageLocale={customer.locale}
+                referral={referable ? { homeId: referralHomeId, onRefer: setReferralHomeId } : undefined}
               />
+              {referable && <ReferredByField value={referralHomeId} onChange={setReferralHomeId} />}
             </Card>
           </div>
           <div className="min-w-0 space-y-5">

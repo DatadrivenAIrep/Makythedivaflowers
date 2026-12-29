@@ -113,7 +113,9 @@ beforeEach(() => {
         throw new Error(`unexpected fetch ${url}`);
     }
   });
-  vi.stubGlobal("fetch", fetchMock);
+  // The referral lookup on arrival is answered apart from the calls these tests read.
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url === "/api/referral" ? Promise.resolve({ ok: false } as Response) : fetchMock(url, init));
   try { sessionStorage.clear(); } catch { /* jsdom without storage */ }
 });
 afterEach(() => {

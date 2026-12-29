@@ -17,7 +17,8 @@ import IntakeForm from "@/components/admin/intake/IntakeForm";
 beforeEach(() => {
   replace.mockReset();
   // CustomerBlock/AddressAutocomplete fire debounced lookups; keep them benign.
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+  // A fresh Response each time: a body can only be read once.
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     new Response(JSON.stringify({ found: false, orderId: "do_test" }), { status: 200 }),
   );
 });

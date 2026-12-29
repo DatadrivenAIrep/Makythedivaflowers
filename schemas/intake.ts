@@ -117,6 +117,8 @@ export const intakeSchema = z.object({
   // Staff's per-order choice. Absent = the customer's/account's certificate on
   // file decides; the server always resolves the final exemption itself.
   taxExempt: taxExemptRequest.optional(),
+  // The partner funeral home that referred the order.
+  referralHomeId: z.string().min(1).optional(),
   payment,
 })
   .superRefine((data, ctx) => {
