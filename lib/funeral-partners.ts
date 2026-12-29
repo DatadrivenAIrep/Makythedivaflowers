@@ -3,14 +3,14 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
 import { usPhone10 } from "@/lib/format";
+import { DEFAULT_TERMS, SLUG_MAX, slugify } from "@/lib/funeral-partner-defaults";
 import { computeDeliveryCentsForZip } from "@/lib/totals";
 import type { Address } from "@/types/address";
 import type { Partner, PartnerStatus, Terms } from "@/types/funeral-partner";
 
-export const DEFAULT_TERMS: Terms = { basePct: 20, topPct: 30, thresholdCents: null, payDays: 15 };
+export { DEFAULT_TERMS, slugify };
 
 const MAX_PCT = 30;
-const SLUG_MAX = 60;
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export class PartnerError extends Error {
@@ -32,17 +32,6 @@ type TermsRow = {
   effective_month: string; base_pct: number; top_pct: number;
   threshold_cents: number | null; pay_days: number;
 };
-
-export function slugify(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+/, "")
-    .slice(0, SLUG_MAX)
-    .replace(/-+$/, "");
-}
 
 function toPartner(r: Row): Partner {
   return {
