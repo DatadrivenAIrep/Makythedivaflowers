@@ -321,7 +321,7 @@ describe("con datos viejos, las ventanas no mandan nada", () => {
   it.each([
     ["la confirmación", "Anular FC-1001", "Anular FC-1001"],
     ["el pago", "Marcar pagado FC-1001", "Marcar pagado $450.00"],
-  ])("%s se bloquea hasta volver a cargar", async (_name, open, submit) => {
+  ])("%s se bloquea, y al volver a cargar se cierra", async (_name, open, submit) => {
     let offline = true;
     const mock = stub(() => {
       if (offline) throw new Error("offline");
@@ -336,7 +336,21 @@ describe("con datos viejos, las ventanas no mandan nada", () => {
     expect(writes(mock)).toHaveLength(0);
     offline = false;
     fireEvent.click(within(dialog_()).getByRole("button", { name: "Reintentar" }));
-    await waitFor(() => expect(within(dialog_()).getByRole("button", { name: submit })).toBeEnabled());
+    // What the window says was built from the old figures: it closes instead of enabling.
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+    expect(screen.getByRole("dialog")).toHaveAttribute("aria-label", "orden");
+    expect(writes(mock)).toHaveLength(0);
+  });
+
+  it("si «Reintentar» tampoco carga, la ventana sigue abierta", async () => {
+    const mock = stub(() => { throw new Error("offline"); });
+    wrap(detail({ months: [JAN, month("2027-03")], statements: [statement()] }));
+    click(/#12/);
+    click("Anular FC-1001");
+    fireEvent.click(screen.getByRole("button", { name: "releer", hidden: true }));
+    fireEvent.click(await within(dialog_()).findByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(mock.mock.calls.length).toBe(2));
+    expect(within(dialog_()).getByRole("button", { name: "Anular FC-1001" })).toBeDisabled();
   });
 });
 

@@ -63,18 +63,28 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const toClose = data.months.filter((m) => m.month < current && (m.lines.length > 0 || m.adjustments.length > 0));
   const about = { home: partner.name };
 
-  async function reload() {
+  async function reload(): Promise<boolean> {
     const id = ++readId.current;
     try {
       const res = await fetch(api, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
       const fresh = (await res.json()) as PartnerDetail;
-      if (id !== readId.current) return;
+      if (id !== readId.current) return false;
       setData(fresh);
       setStale(false);
+      return true;
     } catch {
       if (id === readId.current) setStale(true);
+      return false;
     }
+  }
+
+  // The confirmation and the payment window were written from the figures that
+  // have just been replaced: close them, so whoever acts reads the new ones.
+  async function reloadAndClose() {
+    if (!(await reload())) return;
+    setAsking(null);
+    setPaying(null);
   }
 
   /** Every write answers with the home as it now is; any failure reads it again. */
@@ -289,13 +299,13 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         {data.links && <LinkCard locale={locale} homeId={partner.id} status={partner.status} links={data.links} />}
       </div>
 
-      {asking && <ConfirmDialog ask={asking} busy={busy} stale={stale} onReload={() => void reload()} onClose={() => setAsking(null)} />}
+      {asking && <ConfirmDialog ask={asking} busy={busy} stale={stale} onReload={() => void reloadAndClose()} onClose={() => setAsking(null)} />}
       {adjusting && (
         <AdjustmentModal homeName={partner.name} month={monthName(adjusting.month, locale)} busy={busy} stale={stale} error={adjustError}
           onReload={() => void reload()}
           onSubmit={(body) => void addAdjustment(body)} onClose={() => setAdjusting(null)} />
       )}
-      {paying && <PayoutModal locale={locale} homeName={partner.name} statement={paying} busy={busy} stale={stale} onReload={() => void reload()} onSubmit={(body) => void pay(body)} onClose={() => setPaying(null)} />}
+      {paying && <PayoutModal locale={locale} homeName={partner.name} statement={paying} busy={busy} stale={stale} onReload={() => void reloadAndClose()} onSubmit={(body) => void pay(body)} onClose={() => setPaying(null)} />}
       {openOrderId && <OrderDetailDrawer orderId={openOrderId} onClose={() => { setOpenOrderId(null); void reload(); }} onChanged={() => void reload()} />}
     </div>
   );
