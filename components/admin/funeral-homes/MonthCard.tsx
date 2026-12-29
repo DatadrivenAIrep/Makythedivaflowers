@@ -8,6 +8,7 @@ import Result, { type Outcome } from "@/components/admin/ui/Result";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import StatusTag from "@/components/admin/ui/StatusTag";
 import { money } from "@/components/admin/ui/money";
+import { TONE_FILL } from "@/components/admin/ui/status-tones";
 import { commissionOn } from "@/lib/commission";
 import type { Adjustment, MonthView, ReferredOrder } from "@/lib/commission-ledger";
 import { formatDateOnly } from "@/lib/format-datetime";
@@ -22,6 +23,8 @@ type Props = {
   pending?: { orders: ReferredOrder[]; terms: Terms };
   /** Only a month that is over. `blockedBy` names the month that has to be closed first. */
   close?: { blockedBy: string | null; onClose: () => void };
+  /** Orders the home may have bought itself. */
+  buyerIsHome: string[];
   busy: boolean;
   outcome?: Outcome | null;
   onAdjust?: () => void;
@@ -41,8 +44,9 @@ export function useReason() {
   };
 }
 
-export default function MonthCard({ locale, view, pending, close, busy, outcome, onAdjust, onRemoveAdjustment, onOpenOrder }: Props) {
+export default function MonthCard({ locale, view, pending, close, buyerIsHome, busy, outcome, onAdjust, onRemoveAdjustment, onOpenOrder }: Props) {
   const t = useTranslations("admin_funeral_homes");
+  const tr = useTranslations("admin_order_referral");
   const reason = useReason();
   const name = monthName(view.month, locale);
   const title = pending ? t("month_current", { month: name }) : t("month_over", { month: name });
@@ -53,6 +57,9 @@ export default function MonthCard({ locale, view, pending, close, busy, outcome,
   const who = (o: ReferredOrder) => o.recipientName ?? t(`kind_${o.method}`);
   const orderButton = (o: ReferredOrder) => (
     <button type="button" className={ORDER_BUTTON} onClick={() => onOpenOrder(o.orderId)}>{orderRef(o)} · {who(o)}</button>
+  );
+  const selfWarning = (o: ReferredOrder) => buyerIsHome.includes(o.orderId) && (
+    <p className={`mb-1 rounded-xl px-3 py-2 text-[13px] font-bold ${TONE_FILL.attention}`}>{tr("buyer_is_home")}</p>
   );
   const figures: [string, string][] = [
     [t("sales"), money(view.salesCents)],
@@ -95,6 +102,7 @@ export default function MonthCard({ locale, view, pending, close, busy, outcome,
                       {t("line_confirmed", { date: formatDateOnly(shopDateStr(new Date(l.confirmedAt as string)), locale) })} · {t(`via_${l.via}`)}
                       {l.late && <StatusTag tone="attention">{t("line_late")}</StatusTag>}
                     </p>
+                    {selfWarning(l)}
                   </div>
                   <p className="ml-auto text-right text-mute-600">
                     {t("line_base", { amount: money(l.baseCents) })}<br />
@@ -109,6 +117,7 @@ export default function MonthCard({ locale, view, pending, close, busy, outcome,
                     <p className="text-[13px] text-mute-600">
                       {t(o.hasBalance ? (o.delivered ? "waiting_payment" : "waiting_both") : "waiting_delivery")} · {t(`via_${o.via}`)}
                     </p>
+                    {selfWarning(o)}
                   </div>
                   <p className="ml-auto text-right text-mute-600">{t("line_base", { amount: money(o.baseCents) })}</p>
                 </li>

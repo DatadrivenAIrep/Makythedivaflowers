@@ -216,6 +216,23 @@ export function buyerLooksLikeHome(order: Order, home: Partner): boolean {
   return buyer !== null && buyer === usPhone10(home.phone);
 }
 
+/**
+ * The orders a home may have bought itself, which only a link credited to it.
+ * Kept apart from the ledger's lines: those are frozen in the home's report.
+ */
+export function ordersBoughtByHome(home: Partner): string[] {
+  const phone = usPhone10(home.phone);
+  if (!phone) return [];
+  runMigrations();
+  const rows = getDb()
+    .prepare(
+      `SELECT o.id, o.contact_phone AS phone FROM order_referrals r JOIN orders o ON o.id = r.order_id
+        WHERE r.home_id = ? AND r.actor = 'system'`,
+    )
+    .all(home.id) as { id: string; phone: string | null }[];
+  return rows.filter((r) => usPhone10(r.phone) === phone).map((r) => r.id);
+}
+
 export type ReferralView = { homeId: string; homeName: string; via: ReferralVia; buyerLooksLikeHome: boolean };
 
 /** What the order's detail shows; null when no home is credited. */

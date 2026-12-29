@@ -50,7 +50,7 @@ const detail = (over: Partial<PartnerDetail> = {}): PartnerDetail => ({
     snippetEn: '<a href="https://x.test/f/roslyn">Send flowers</a>', snippetEs: '<a href="https://x.test/f/roslyn">Enviar flores</a>',
   },
   months: [month("2027-03")], pending: [], statements: [], corrections: [],
-  termsApplyFrom: "2027-04", paidThisYearCents: 0, ...over,
+  termsApplyFrom: "2027-04", paidThisYearCents: 0, buyerIsHome: [], ...over,
 });
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
@@ -381,6 +381,21 @@ describe("fecha del pago", () => {
     click("Marcar pagado FC-1001");
     type("Fecha del pago", day);
     expect(within(dialog()).getByRole("button", { name: "Marcar pagado $450.00" })).toBeEnabled();
+  });
+});
+
+describe("el comprador es la funeraria", () => {
+  const WARN = /El teléfono del comprador es el de la funeraria/;
+  it("lo avisa en la línea del mes, antes de cerrarlo, y en los pendientes", () => {
+    wrap(detail({
+      months: [month("2027-01", { lines: [line(), line({ orderId: "o2", orderNumber: 13 })] }), month("2027-03")],
+      pending: [order({ orderId: "o3", orderNumber: 14, state: "pending" })],
+      buyerIsHome: ["o2", "o3"],
+    }));
+    const row = (name: RegExp) => screen.getByRole("button", { name }).closest("li")!;
+    expect(row(/#12/)).not.toHaveTextContent(WARN);
+    expect(row(/#13/)).toHaveTextContent(WARN);
+    expect(row(/#14/)).toHaveTextContent(WARN);
   });
 });
 

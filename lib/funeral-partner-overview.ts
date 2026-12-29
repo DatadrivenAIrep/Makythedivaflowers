@@ -12,7 +12,7 @@ import {
   getPartner, listPartners, monthOf, termsApplyFrom, termsFor, upcomingTerms,
 } from "@/lib/funeral-partners";
 import { buttonSnippet, referralQrUrl, referralUrl } from "@/lib/referral-link";
-import { possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
+import { ordersBoughtByHome, possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
 import type { Partner, Terms } from "@/types/funeral-partner";
 import type { OrderFulfillment } from "@/types/order";
 
@@ -43,6 +43,8 @@ export type PartnerDetail = {
   /** The month new terms would start in if saved today. */
   termsApplyFrom: string;
   paidThisYearCents: number;
+  /** Orders whose buyer has the home's own phone and the shop has not confirmed. */
+  buyerIsHome: string[];
 };
 
 const byDueDate = (a: { dueDate: string }, b: { dueDate: string }) => a.dueDate.localeCompare(b.dueDate);
@@ -120,5 +122,6 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
     corrections: proposedCorrections(id),
     termsApplyFrom: termsApplyFrom(id, today),
     paidThisYearCents: paidInYear(id, today.slice(0, 4)),
+    buyerIsHome: ordersBoughtByHome(partner),
   };
 }

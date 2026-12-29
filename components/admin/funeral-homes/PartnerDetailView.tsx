@@ -266,7 +266,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const adjustError = !adjusting?.error ? null
     : adjusting.unknown ? t(stale ? "error_unknown_stale" : "adjustment_retry_safe")
     : stale ? `${adjusting.error} ${t("list_stale")}` : adjusting.error;
-  const monthProps = { locale, busy: locked, onRemoveAdjustment: askRemove, onOpenOrder: setOpenOrderId };
+  const monthProps = { locale, buyerIsHome: data.buyerIsHome, busy: locked, onRemoveAdjustment: askRemove, onOpenOrder: setOpenOrderId };
 
   return (
     <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">

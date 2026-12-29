@@ -246,6 +246,23 @@ describe("ficha", () => {
     }
   });
 
+  it("dice qué pedidos compró la propia funeraria, hasta que la tienda lo confirme, y no lo guarda en el reporte", async () => {
+    await call(detailPatch, "PATCH", { id: h }, { body: { phone: "(516) 999-8877" } });
+    await january(h);
+    await order("p1", 30_000, {}, { day: "2027-02-20" });
+    await refer("p1", h);
+    await order("ajeno", 30_000, { contact: { name: "Otra", phone: "5165550000" } });
+    await refer("ajeno", h);
+    // Only what a link claimed: the shop has not looked at it yet.
+    getDb().prepare("UPDATE order_referrals SET actor = 'system' WHERE order_id IN ('o1', 'p1', 'ajeno')").run();
+    expect((await detail()).buyerIsHome.sort()).toEqual(["o1", "p1"]);
+    await refer("p1", h);
+    expect((await detail()).buyerIsHome).toEqual(["o1"]);
+    expect(JSON.stringify(closed())).not.toContain("buyerIsHome");
+    await call(detailPatch, "PATCH", { id: h }, { body: { phone: "" } });
+    expect((await detail()).buyerIsHome).toEqual([]);
+  });
+
   it("una guardada sin convenio responde sin links ni meses", async () => {
     const plain = addFuneralHome({ name: "Sin Convenio", address: MINEOLA });
     expect(await detail(plain.id)).toMatchObject({
