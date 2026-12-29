@@ -14,6 +14,7 @@ import {
 import { buttonSnippet, referralQrUrl, referralUrl } from "@/lib/referral-link";
 import { possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
 import type { Partner, Terms } from "@/types/funeral-partner";
+import type { OrderFulfillment } from "@/types/order";
 
 export type PartnerRow = Partner & {
   monthSalesCents: number; monthCommissionCents: number; pendingCents: number; dueCents: number;
@@ -24,8 +25,8 @@ export type Overview = {
   /** Saved homes without an agreement. */
   candidates: { id: string; name: string; city: string }[];
   possible: PossibleReferral[];
-  /** Referred orders past their date that nobody marked delivered. */
-  undelivered: { homeId: string; homeName: string; orderId: string; orderNumber: number | null; recipientName: string | null; dueDate: string }[];
+  /** Paid orders two days past their date that nobody marked delivered. */
+  undelivered: { homeId: string; homeName: string; orderId: string; orderNumber: number | null; recipientName: string | null; method: OrderFulfillment["method"]; dueDate: string }[];
   toClose: { homeId: string; homeName: string; month: string }[];
   toPay: { homeId: string; homeName: string; statementId: string; number: string; totalCents: number; dueDate: string }[];
 };
@@ -58,9 +59,9 @@ export function getOverview(today: string): Overview {
     const months = openMonths(partner.id, today, orders);
     const open = listStatements(partner.id).filter((s) => s.status === "open");
 
-    for (const { orderId, orderNumber, recipientName, dueDate, state, delivered } of orders) {
-      if (state !== "void" && !delivered && dueDate < today) {
-        undelivered.push({ ...home, orderId, orderNumber, recipientName, dueDate });
+    for (const { orderId, orderNumber, recipientName, method, dueDate, paidNotDelivered } of orders) {
+      if (paidNotDelivered) {
+        undelivered.push({ ...home, orderId, orderNumber, recipientName, method, dueDate });
       }
     }
     for (const m of months) {

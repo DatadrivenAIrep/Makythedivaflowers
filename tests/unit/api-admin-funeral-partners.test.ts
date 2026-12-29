@@ -21,6 +21,7 @@ import { addFuneralHome } from "@/lib/funeral-homes";
 import { getPartner, termsFor } from "@/lib/funeral-partners";
 import { listOrderHistory } from "@/lib/order-history";
 import { getReferral } from "@/lib/referral-storage";
+import { markPaidManual } from "@/lib/order-mutations";
 import { GET as overviewGet } from "@/app/api/admin/funeral-homes/overview/route";
 import { GET as detailGet, PATCH as detailPatch } from "@/app/api/admin/funeral-homes/[id]/route";
 import { GET as qrGet } from "@/app/api/admin/funeral-homes/[id]/qr/route";
@@ -127,6 +128,7 @@ describe("el comprador que se entrega a sí mismo", () => {
     for (const kind of KINDS) {
       await selfOrder(kind, {}, `late-${kind}`);
       await refer(`late-${kind}`, h);
+      await markPaidManual(`late-${kind}`, { method: "cash" });
     }
     await selfOrder("deliveredToBuyer", {}, "maybe");
 
@@ -155,6 +157,8 @@ describe("resumen", () => {
     await refer("late", h);
     await order("failed", 5_000, {}, { day: "2027-01-29" });
     await refer("failed", h);
+    await markPaidManual("late", { method: "cash" });
+    await markPaidManual("failed", { method: "cash" });
     getDb().prepare("UPDATE orders SET fulfillment_status = 'failed' WHERE id = 'failed'").run();
     await order("future", 7_000, {}, { day: "2027-02-20" });
     await refer("future", h);
@@ -175,8 +179,8 @@ describe("resumen", () => {
     expect(body.candidates).toEqual([{ id: plain.id, name: "Sin Convenio", city: "Mineola" }]);
     expect(body.possible.map((p: { orderId: string }) => p.orderId)).toEqual(["maybe"]);
     expect(body.undelivered).toEqual([
-      { homeId: h, homeName: HOME, orderId: "late", orderNumber: expect.any(Number), recipientName: "Señora Ruiz", dueDate: "2027-01-28" },
-      { homeId: h, homeName: HOME, orderId: "failed", orderNumber: expect.any(Number), recipientName: "Familia Pérez", dueDate: "2027-01-29" },
+      { homeId: h, homeName: HOME, orderId: "late", orderNumber: expect.any(Number), recipientName: "Señora Ruiz", method: "delivery", dueDate: "2027-01-28" },
+      { homeId: h, homeName: HOME, orderId: "failed", orderNumber: expect.any(Number), recipientName: "Familia Pérez", method: "delivery", dueDate: "2027-01-29" },
     ]);
     expect(body.toClose).toEqual([{ homeId: other, homeName: "Otra Funeraria", month: "2027-01" }]);
     expect(body.toPay).toEqual([{
@@ -187,11 +191,14 @@ describe("resumen", () => {
     }
   });
 
-  it("lo de hoy todavía no está atrasado", async () => {
-    await order("today", 20_000, {}, { day: "2027-01-28" });
-    await refer("today", h);
-    expect(getOverview("2027-01-28").undelivered).toEqual([]);
-    expect(getOverview("2027-01-29").undelivered.map((u) => u.orderId)).toEqual(["today"]);
+  it("solo avisa de lo pagado, y desde dos días después de su fecha", async () => {
+    await order("paid", 20_000, {}, { day: "2027-01-28" });
+    await order("unpaid", 20_000, {}, { day: "2027-01-28" });
+    await refer("paid", h);
+    await refer("unpaid", h);
+    await markPaidManual("paid", { method: "cash" });
+    expect(getOverview("2027-01-29").undelivered).toEqual([]);
+    expect(getOverview("2027-01-30").undelivered.map((u) => u.orderId)).toEqual(["paid"]);
   });
 
   it("no hace consultas por pedido", async () => {
