@@ -2918,5 +2918,11 @@
     "creating": "Creando…",
     "create_unknown": "No hubo respuesta y puede que el evento ya esté creado. Revisa la lista de eventos antes de repetir.",
     "board_description": "Hojas de producción de bodas y eventos, con sus piezas y materiales."
+  },
+  "funeral_home": {
+    "title": "Flores para las familias de {name}",
+    "delivery": "Entregamos directo en {address}.",
+    "call": "¿Prefieres hablar? Llama al <tel>{phone}</tel>.",
+    "commission": "La funeraria puede recibir una comisión por los pedidos."
   }
 }

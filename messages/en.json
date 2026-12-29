@@ -2918,5 +2918,11 @@
     "creating": "Creating…",
     "create_unknown": "There was no answer and the event may already exist. Check the list of events before trying again.",
     "board_description": "Production sheets for weddings and events, with their pieces and materials."
+  },
+  "funeral_home": {
+    "title": "Flowers for the families of {name}",
+    "delivery": "We deliver directly to {address}.",
+    "call": "Prefer to talk? Call <tel>{phone}</tel>.",
+    "commission": "The funeral home may receive a commission on orders."
   }
 }
