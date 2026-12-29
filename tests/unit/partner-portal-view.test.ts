@@ -85,7 +85,10 @@ describe("privacidad", () => {
         window: { date: "2027-01-10", slot: "morning" }, cardMessage: BUYER.cardMessage,
       },
       promoCode: MARKS.promo, loyaltyRewardLabel: MARKS.reward, takenBy: MARKS.taker, internalNotes: MARKS.note,
+      customerId: MARKS.customer,
     });
+    // Without the seed, "it does not come out" proves nothing.
+    expect(getDb().prepare("SELECT customer_id FROM orders WHERE id = ?").get(id)).toEqual({ customer_id: MARKS.customer });
     await refer(id, h);
     if (!iso) return;
     at(iso);
