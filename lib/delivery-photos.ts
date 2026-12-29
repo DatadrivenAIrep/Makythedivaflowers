@@ -87,6 +87,15 @@ export function listDeliveryPhotoOrderIds(orderIds: string[]): Set<string> {
   return new Set(rows.map((r) => r.order_id));
 }
 
+/** Photo token of each of these orders that has one, in a single query. */
+export function deliveryPhotoTokens(orderIds: string[]): Map<string, string> {
+  runMigrations();
+  const rows = getDb()
+    .prepare("SELECT order_id, token FROM delivery_photos WHERE order_id IN (SELECT value FROM json_each(?))")
+    .all(JSON.stringify(orderIds)) as { order_id: string; token: string }[];
+  return new Map(rows.map((r) => [r.order_id, r.token]));
+}
+
 /** Bytes for a public token, or undefined. Rejects malformed tokens before any fs access. */
 export function readDeliveryPhotoByToken(token: string): Buffer | undefined {
   if (!TOKEN_RE.test(token)) return undefined;
