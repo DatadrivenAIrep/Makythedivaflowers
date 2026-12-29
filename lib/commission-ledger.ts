@@ -14,6 +14,8 @@ import type { CartLine } from "@/types/order";
 // time, so there is no row to lose or to count twice.
 
 const UNDELIVERED_ALERT_DAYS = 2;
+/** The home reads this title: a raw product id would mean nothing to them. */
+const REMOVED_PRODUCT_TITLE = { en: "Arrangement", es: "Arreglo" };
 
 export type ReferredOrder = {
   orderId: string;
@@ -64,7 +66,7 @@ function orderTitle(lines: CartLine[]): ReferredOrder["title"] {
   const title =
     first.kind === "custom"
       ? { en: first.title, es: first.title }
-      : (PRODUCTS.find((p) => p.id === first.productId)?.title ?? { en: first.productId, es: first.productId });
+      : (PRODUCTS.find((p) => p.id === first.productId)?.title ?? REMOVED_PRODUCT_TITLE);
   const more = rest.length > 0 ? ` +${rest.length}` : "";
   return { en: title.en + more, es: title.es + more };
 }
@@ -81,7 +83,7 @@ function toReferredOrder(r: ReferredRow, today: string): ReferredOrder {
     r.house_account_id !== null || r.payment_method === "house-account";
   const state = isVoid ? "void" : paid && delivered ? "confirmed" : "pending";
 
-  // Both dates stay put when the order is edited later.
+  // A later edit moves neither saved date; only the updated_at fallback follows it.
   const deliveredAt = r.delivered_at ?? r.updated_at;
   const confirmedAt = r.paid_at !== null && r.paid_at > deliveredAt ? r.paid_at : deliveredAt;
   const dueDate = r.window_date ?? shopDateStr(new Date(r.created_at));

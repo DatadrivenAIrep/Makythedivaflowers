@@ -243,7 +243,7 @@ describe("estado de cada pedido", () => {
     await referred("retired", { lines: [{ ...heartbeats, productId: "p-retirado" }, custom] });
     expect(one("three")?.title).toEqual({ en: "A Thousand Heartbeats +2", es: "Mil Latidos +2" });
     expect(one("custom")?.title).toEqual({ en: "Corona", es: "Corona" });
-    expect(one("retired")?.title).toEqual({ en: "p-retirado +1", es: "p-retirado +1" });
+    expect(one("retired")?.title).toEqual({ en: "Arrangement +1", es: "Arreglo +1" });
   });
 
   it("la base quita impuesto, propina y entrega; la entrega gratis no la reduce", async () => {
