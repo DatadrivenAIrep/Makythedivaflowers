@@ -23,7 +23,7 @@ beforeEach(() => {
   fetchMock.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const inLocale = (node: React.ReactNode, locale: Locale) => (
   <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]}>{node}</NextIntlClientProvider>
@@ -232,6 +232,7 @@ describe("al actualizar", () => {
 
   it("si no se pudo, conserva las cifras y dice de cuándo son, en hora de Nueva York", async () => {
     const at = "2026-12-29T20:42:00.000Z";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(at) });
     show(<PortalHome locale="en" slug="a" initial={summary()} loadedAt={at} canShare />);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     await returnToTab();
