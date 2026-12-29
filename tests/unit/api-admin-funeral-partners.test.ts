@@ -15,6 +15,7 @@ import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { signSession } from "@/lib/admin-auth";
 import { qrPng, qrSvg } from "@/lib/digital-card-qr";
+import { openMonths } from "@/lib/commission-ledger";
 import { addAdjustment, closeMonth, listStatements } from "@/lib/commission-statements";
 import { getOverview, getPartnerDetail } from "@/lib/funeral-partner-overview";
 import { addFuneralHome } from "@/lib/funeral-homes";
@@ -85,8 +86,12 @@ async function expectError(res: Promise<Response>, status: number, error: string
 }
 
 const detail = async (id = h) => (await call(detailGet, "GET", { id })).json();
-const close = (id = h) => call(monthsPost, "POST", { id }, { body: { month: "2027-01" } });
-const closed = () => closeMonth(h, "2027-01", "2027-02-01", "maky");
+const close = (id = h, expectedTotalCents = 136_000) =>
+  call(monthsPost, "POST", { id }, { body: { month: "2027-01", expectedTotalCents } });
+/** What the page would be showing for that month. */
+const shown = (homeId: string, month: string, today: string) =>
+  openMonths(homeId, today).find((m) => m.month === month)?.totalCents ?? 0;
+const closed = () => closeMonth(h, "2027-01", "2027-02-01", "maky", shown(h, "2027-01", "2027-02-01"));
 
 const ROUTES: [string, unknown, string][] = [
   ["GET overview", overviewGet, "GET"],
@@ -142,7 +147,7 @@ describe("el comprador que se entrega a sí mismo", () => {
     expect(JSON.parse(open).pending).toHaveLength(4);
     expect(buyerNamed(open)).toBe(false);
 
-    const after = await (await close()).text();
+    const after = await (await close(h, JSON.parse(open).months[0].totalCents)).text();
     expect(JSON.parse(after).statements[0].lines).toHaveLength(4);
     expect(buyerNamed(after)).toBe(false);
   });
@@ -151,7 +156,7 @@ describe("el comprador que se entrega a sí mismo", () => {
 describe("resumen", () => {
   it("junta partners, candidatas y los cuatro avisos", async () => {
     await january(h);
-    const statement = closeMonth(h, "2027-01", "2027-02-01", "maky");
+    const statement = closed();
     await sale(other, "jan", 10_000, "2027-01-25T15:00:00.000Z");
     await order("late", 20_000, {}, { day: "2027-01-28", recipient: "Señora Ruiz" });
     await refer("late", h);
@@ -361,14 +366,63 @@ describe("cerrar mes", () => {
 
   it("400 para un mes que no existe, 404 para otra funeraria", async () => {
     for (const month of ["2027-13", "2027-00", "2027-1", "enero"]) {
-      await expectError(call(monthsPost, "POST", { id: h }, { body: { month } }), 400, "invalid_body");
+      await expectError(call(monthsPost, "POST", { id: h }, { body: { month, expectedTotalCents: 0 } }), 400, "invalid_body");
     }
-    await expectError(call(monthsPost, "POST", { id: "nada" }, { body: { month: "2027-01" } }), 404, "not_found");
+    for (const body of [{ month: "2027-01" }, { month: "2027-01", expectedTotalCents: 1.5 }, { month: "2027-01", expectedTotalCents: "0" }]) {
+      await expectError(call(monthsPost, "POST", { id: h }, { body }), 400, "invalid_body");
+    }
+    await expectError(call(monthsPost, "POST", { id: "nada" }, { body: { month: "2027-01", expectedTotalCents: 0 } }), 404, "not_found");
+  });
+
+  it("si el total ya no es el que se vio, month_changed y no escribe nada", async () => {
+    await january(h);
+    addAdjustment(h, { amountCents: 500, reason: "Llegó después" }, "maky");
+    await expectError(close(h, 136_000), 409, "month_changed");
+    expect(listStatements(h)).toEqual([]);
+    expect(getDb().prepare("SELECT statement_id FROM commission_adjustments").all()).toEqual([{ statement_id: null }]);
+    const res = await close(h, 136_500);
+    expect(res.status).toBe(201);
+    // The refusal took no number.
+    expect((await res.json()).statements).toMatchObject([{ number: "FC-1001", totalCents: 136_500 }]);
   });
 });
 
 describe("ajustes", () => {
-  const add = (body: unknown, id = h) => call(adjustmentPost, "POST", { id }, { body });
+  const add = (body: Record<string, unknown>, id = h) =>
+    call(adjustmentPost, "POST", { id }, { body: { id: crypto.randomUUID(), ...body } });
+  const rows = () => getDb().prepare("SELECT id, home_id, amount_cents, reason FROM commission_adjustments").all();
+
+  it("el mismo id repetido responde bien y no suma otra fila", async () => {
+    const body = { id: crypto.randomUUID(), amountCents: 500, reason: "Bono" };
+    expect((await add(body)).status).toBe(200);
+    const again = await add({ ...body, reason: "  Bono " });
+    expect(again.status).toBe(200);
+    expect((await again.json()).months[0].adjustments).toHaveLength(1);
+    expect(rows()).toEqual([{ id: body.id, home_id: h, amount_cents: 500, reason: "Bono" }]);
+  });
+
+  it("el mismo id con otro monto, motivo o funeraria se niega sin escribir", async () => {
+    const body = { id: crypto.randomUUID(), amountCents: 500, reason: "Bono" };
+    await add(body);
+    await expectError(add({ ...body, amountCents: 600 }), 409, "adjustment_id_used");
+    await expectError(add({ ...body, reason: "Otro motivo" }), 409, "adjustment_id_used");
+    await expectError(add(body, other), 409, "adjustment_id_used");
+    expect(rows()).toEqual([{ id: body.id, home_id: h, amount_cents: 500, reason: "Bono" }]);
+  });
+
+  it("dos a la vez con el mismo id dejan una fila", async () => {
+    const body = { id: crypto.randomUUID(), amountCents: 500, reason: "Bono" };
+    const both = await Promise.all([add(body), add(body)]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("exige un id con forma de uuid", async () => {
+    for (const id of [undefined, "", "abc", 7]) {
+      await expectError(add({ id, amountCents: 500, reason: "Bono" }), 400, "invalid_body");
+    }
+    expect(rows()).toEqual([]);
+  });
 
   it("agrega y quita", async () => {
     const res = await add({ amountCents: -500, reason: "  Flores marchitas " });
@@ -395,7 +449,7 @@ describe("ajustes", () => {
 describe("tope de los ajustes", () => {
   it("acepta justo ±$100,000.00 y motivos de 3 letras", async () => {
     for (const amountCents of [10_000_000, -10_000_000]) {
-      const res = await call(adjustmentPost, "POST", { id: h }, { body: { amountCents, reason: "abc" } });
+      const res = await call(adjustmentPost, "POST", { id: h }, { body: { id: crypto.randomUUID(), amountCents, reason: "abc" } });
       expect(res.status).toBe(200);
     }
   });

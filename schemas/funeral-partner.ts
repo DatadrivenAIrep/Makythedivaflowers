@@ -26,9 +26,13 @@ export const partnerPatch = z.object({
   terms: termsBody.optional(),
 });
 
-export const monthBody = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) });
+export const monthBody = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  expectedTotalCents: cents,
+});
 
 export const adjustmentBody = z.object({
+  id: z.uuid(),
   amountCents: cents.min(-ADJUSTMENT_MAX_CENTS).max(ADJUSTMENT_MAX_CENTS).refine((n) => n !== 0),
   reason: z.string().trim().min(REASON_MIN).max(REASON_MAX),
 });

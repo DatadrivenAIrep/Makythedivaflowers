@@ -13,7 +13,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const body = await readBody(req, monthBody);
   if (!body) return invalidBody();
   try {
-    closeMonth(id, body.month, shopDateStr(new Date()), "maky");
+    closeMonth(id, body.month, shopDateStr(new Date()), "maky", body.expectedTotalCents);
   } catch (e) {
     return domainError(e);
   }

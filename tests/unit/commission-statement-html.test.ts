@@ -17,6 +17,7 @@ import { buildCommissionStatementHtml } from "@/lib/commission-statement-html";
 import {
   addAdjustment, closeMonth, listStatements, markStatementPaid, unmarkStatementPaid, voidStatement,
 } from "@/lib/commission-statements";
+import { openMonths } from "@/lib/commission-ledger";
 import { getPartner } from "@/lib/funeral-partners";
 import { BUYER, at, buyerNamed, january, partner, sale, selfSales } from "../helpers/funeral-sales";
 
@@ -39,7 +40,10 @@ afterEach(() => {
   fs.rmSync(ORDER_FILE, { force: true });
 });
 
-const close = () => closeMonth(h, "2027-01", "2027-02-01", "maky");
+/** Closes with the total the page would be showing. */
+const closeShown = (month: string, today: string) =>
+  closeMonth(h, month, today, "maky", openMonths(h, today).find((m) => m.month === month)?.totalCents ?? 0);
+const close = () => closeShown("2027-01", "2027-02-01");
 const html = (s: ReturnType<typeof close>, locale: "en" | "es" = "en") => buildCommissionStatementHtml(s, getPartner(h)!, locale);
 
 describe("reporte imprimible", () => {
@@ -90,7 +94,7 @@ describe("reporte imprimible", () => {
     // 1 de febrero 04:30 UTC todavía es 31 de enero en Nueva York.
     await sale(h, "late", 10_000, "2027-02-01T04:30:00.000Z");
     at("2027-02-02T15:00:00.000Z");
-    const out = await html(closeMonth(h, "2027-01", "2027-02-02", "maky"), "es");
+    const out = await html(closeShown("2027-01", "2027-02-02"), "es");
     for (const text of ["Reporte de comisiones", "enero de 2027", "31 ene 2027", "Teléfono", "Vence el 15 feb 2027"]) {
       expect(out).toContain(text);
     }
@@ -106,7 +110,7 @@ describe("reporte imprimible", () => {
     expect(out).toContain("−$640.00");
     expect(out).toContain("Nothing to pay");
     at("2027-03-01T15:00:00.000Z");
-    const second = closeMonth(h, "2027-02", "2027-03-01", "maky");
+    const second = closeShown("2027-02", "2027-03-01");
     expect(await html(second)).toContain("Balance carried from FC-1001");
     expect(await html(second, "es")).toContain("Saldo de FC-1001");
   });

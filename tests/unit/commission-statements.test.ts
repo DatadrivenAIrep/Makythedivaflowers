@@ -98,7 +98,14 @@ async function january() {
   await sale("o3", 100_000, "2027-01-20T15:00:00.000Z");
   at("2027-02-01T15:00:00.000Z");
 }
-const closeJanuary = (homeId = h) => closeMonth(homeId, "2027-01", "2027-02-01", "maky");
+/** Closes with the total the page would be showing. */
+function close(homeId: string, month: string, today: string) {
+  let shown = 0;
+  // A home without an agreement has no months: closeMonth is the one to refuse it.
+  try { shown = openMonths(homeId, today).find((m) => m.month === month)?.totalCents ?? 0; } catch {}
+  return closeMonth(homeId, month, today, "maky", shown);
+}
+const closeJanuary = (homeId = h) => close(homeId, "2027-01", "2027-02-01");
 const numbers = (homeId = h) => listStatements(homeId).map((s) => `${s.number} ${s.month} ${s.status}`);
 const february = (homeId = h) => openMonths(homeId, "2027-02-10").find((m) => m.month === "2027-02");
 const fails = (code: string) => expect.objectContaining({ name: "CommissionError", code });
@@ -124,7 +131,7 @@ describe("cerrar el mes", () => {
     setTerms(h, { ...TERMS, payDays: 0 }, "2027-01-31");
     expect(closeJanuary().dueDate).toBe("2027-02-15");
     await sale("feb", 10_000, "2027-02-10T15:00:00.000Z");
-    expect(closeMonth(h, "2027-02", "2027-03-01", "maky").dueDate).toBe("2027-02-28");
+    expect(close(h, "2027-02", "2027-03-01").dueDate).toBe("2027-02-28");
   });
 
   it("cerrar dos veces deja un solo reporte", async () => {
@@ -141,7 +148,7 @@ describe("cerrar el mes", () => {
       vi.stubEnv("SQLITE_FILE", path.join(dir, "diva.sqlite"));
       setUp();
       await january();
-      const rivals = [rivalClose(), rivalClose()];
+      const rivals = [rivalClose(136_000), rivalClose(136_000)];
       await Promise.all(rivals.map((r) => r.ready));
       const results = await Promise.all(rivals.map((r) => r.close()));
       expect(results.sort()).toEqual(["FC-1001", "already_closed"]);
@@ -167,30 +174,30 @@ describe("cerrar el mes", () => {
   });
 
   it("no cierra el mes en curso, uno vacío, ni saltándose uno anterior", async () => {
-    expect(() => closeMonth(h, "2027-01", "2027-01-31", "maky")).toThrow(fails("month_not_over"));
-    expect(() => closeMonth(h, "2027-03", "2027-02-01", "maky")).toThrow(fails("month_not_over"));
+    expect(() => close(h, "2027-01", "2027-01-31")).toThrow(fails("month_not_over"));
+    expect(() => close(h, "2027-03", "2027-02-01")).toThrow(fails("month_not_over"));
     expect(() => closeJanuary()).toThrow(fails("nothing_to_close"));
     await sale("o1", 10_000, "2027-01-10T15:00:00.000Z");
     await sale("o2", 10_000, "2027-02-10T15:00:00.000Z");
-    expect(() => closeMonth(h, "2027-02", "2027-03-01", "maky")).toThrow(fails("earlier_month_open"));
+    expect(() => close(h, "2027-02", "2027-03-01")).toThrow(fails("earlier_month_open"));
     expect(listStatements(h)).toEqual([]);
     closeJanuary();
-    expect(closeMonth(h, "2027-02", "2027-03-01", "maky").number).toBe("FC-1002");
+    expect(close(h, "2027-02", "2027-03-01").number).toBe("FC-1002");
   });
 
   it("un mes anterior que solo tiene un ajuste también se cierra primero", async () => {
     at("2027-01-10T15:00:00.000Z");
     addAdjustment(h, { amountCents: 700, reason: "Cortesía" }, "maky");
     await sale("o2", 10_000, "2027-02-10T15:00:00.000Z");
-    expect(() => closeMonth(h, "2027-02", "2027-03-01", "maky")).toThrow(fails("earlier_month_open"));
+    expect(() => close(h, "2027-02", "2027-03-01")).toThrow(fails("earlier_month_open"));
     expect(closeJanuary()).toMatchObject({ salesCents: 0, commissionCents: 0, totalCents: 700, status: "open" });
   });
 
   it("un mes vacío se puede saltar, y después ya no se cierra; tampoco uno anterior al convenio", async () => {
     await sale("o2", 10_000, "2027-02-10T15:00:00.000Z");
-    closeMonth(h, "2027-02", "2027-03-01", "maky");
+    close(h, "2027-02", "2027-03-01");
     for (const month of ["2027-01", "2026-12"]) {
-      expect(() => closeMonth(h, month, "2027-03-01", "maky")).toThrow(fails("nothing_to_close"));
+      expect(() => close(h, month, "2027-03-01")).toThrow(fails("nothing_to_close"));
     }
   });
 
@@ -220,14 +227,14 @@ describe("cerrar el mes", () => {
 });
 
 /** Closes January from a process of its own, once both are loaded. */
-function rivalClose() {
+function rivalClose(expectedTotalCents: number) {
   const script = `
     import(${JSON.stringify(path.resolve("lib/commission-statements.ts"))}).then((mod) => {
       const { closeMonth, listStatements } = mod.closeMonth ? mod : mod.default;
       listStatements(${JSON.stringify(h)});
       process.once("message", () => {
         let out;
-        try { out = closeMonth(${JSON.stringify(h)}, "2027-01", "2027-02-01", "maky").number; } catch (e) { out = e.code ?? String(e); }
+        try { out = closeMonth(${JSON.stringify(h)}, "2027-01", "2027-02-01", "maky", ${expectedTotalCents}).number; } catch (e) { out = e.code ?? String(e); }
         process.send(out, () => process.disconnect());
       });
       process.send("ready");
@@ -243,6 +250,18 @@ function rivalClose() {
   return { ready: next(), close: () => { const out = next(); child.send("go"); return out; } };
 }
 
+describe("el total que se confirmó", () => {
+  it("si el mes ya suma otra cosa, month_changed y no se escribe nada", async () => {
+    await january();
+    const a = addAdjustment(h, { amountCents: 500, reason: "Llegó después" }, "maky");
+    expect(() => closeMonth(h, "2027-01", "2027-02-01", "maky", 136_000)).toThrow(fails("month_changed"));
+    expect(listStatements(h)).toEqual([]);
+    expect(openMonths(h, "2027-02-10")[0]).toMatchObject({ month: "2027-01", adjustments: [a], totalCents: 136_500 });
+    // The refusal took no number.
+    expect(closeMonth(h, "2027-01", "2027-02-01", "maky", 136_500)).toMatchObject({ number: "FC-1001", totalCents: 136_500 });
+  });
+});
+
 describe("saldo negativo", () => {
   it("un total negativo pasa al mes siguiente", async () => {
     await sale("o1", 100_000, "2027-01-10T15:00:00.000Z");
@@ -253,7 +272,7 @@ describe("saldo negativo", () => {
       adjustments: [{ amountCents: -30_000, kind: "carry", reason: "Saldo de FC-1001" }], totalCents: -30_000,
     });
     at("2027-03-01T15:00:00.000Z");
-    expect(closeMonth(h, "2027-02", "2027-03-01", "maky")).toMatchObject({ number: "FC-1002", totalCents: -30_000, status: "settled" });
+    expect(close(h, "2027-02", "2027-03-01")).toMatchObject({ number: "FC-1002", totalCents: -30_000, status: "settled" });
     expect(openMonths(h, "2027-03-10")).toMatchObject([{ month: "2027-03", adjustments: [{ amountCents: -30_000, reason: "Saldo de FC-1002" }] }]);
   });
 
@@ -580,7 +599,7 @@ describe("anular", () => {
     expect(() => voidStatement(jan.id)).toThrow(fails("already_paid"));
     unmarkStatementPaid(jan.id);
     await sale("feb", 10_000, "2027-02-10T15:00:00.000Z");
-    const feb = closeMonth(h, "2027-02", "2027-03-01", "maky");
+    const feb = close(h, "2027-02", "2027-03-01");
     expect(() => voidStatement(jan.id)).toThrow(fails("not_latest"));
     voidStatement(feb.id);
     expect(() => voidStatement(feb.id)).toThrow(fails("not_latest"));
@@ -607,7 +626,7 @@ describe("anular", () => {
     );
     await sale("feb", 200_000, "2027-02-10T15:00:00.000Z");
     at("2027-03-01T15:00:00.000Z");
-    const feb = closeMonth(h, "2027-02", "2027-03-01", "maky");
+    const feb = close(h, "2027-02", "2027-03-01");
     expect(feb).toMatchObject({ commissionCents: 40_000, adjustmentsCents: -30_000, totalCents: 10_000 });
     voidStatement(feb.id);
     expect(february()).toMatchObject({ adjustments: [{ amountCents: -30_000, kind: "correction" }], totalCents: 10_000 });
@@ -673,7 +692,7 @@ describe("pagar", () => {
     expect(paidInYear(h, "2027")).toBe(0);
     markStatementPaid(jan.id, { paidOn: "2027-12-31", method: "ach" });
     await sale("feb", 10_000, "2027-02-10T15:00:00.000Z");
-    const feb = closeMonth(h, "2027-02", "2027-03-01", "maky");
+    const feb = close(h, "2027-02", "2027-03-01");
     markStatementPaid(feb.id, { paidOn: "2028-01-01", method: "ach" });
     expect([paidInYear(h, "2027"), paidInYear(h, "2028"), paidInYear(other, "2027")]).toEqual([136_000, 2_000, 0]);
     expect(numbers()).toEqual(["FC-1002 2027-02 paid", "FC-1001 2027-01 paid"]);

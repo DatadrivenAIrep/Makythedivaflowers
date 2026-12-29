@@ -11,6 +11,7 @@ vi.mock("@/components/admin/dashboard/OrderDetailDrawer", () => ({
   default: ({ orderId }: { orderId: string }) => <div role="dialog" aria-label="orden">{orderId}</div>,
 }));
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TERMS = { basePct: 20, topPct: 30, thresholdCents: null, payDays: 15 };
 const order = (over: Partial<ReferredOrder> = {}): ReferredOrder => ({
   orderId: "o1", orderNumber: 12, createdAt: "2027-01-10T15:00:00.000Z", via: "web",
@@ -74,8 +75,8 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 describe("cerrar un mes", () => {
   const initial = detail({ months: [JAN, FEB, month("2027-03")] });
 
-  it("pide confirmación con el total y manda {month} una sola vez", async () => {
-    const mock = stub(() => json(detail({ statements: [statement({ month: "2027-01" })] }), 201));
+  it("pide confirmación con el total y manda el mes y ese total una sola vez", async () => {
+    const mock = stub(() => json(detail({ statements: [statement({ month: "2027-01", totalCents: 20_000 })] }), 201));
     wrap(initial);
     click("Cerrar enero de 2027");
     expect(writes(mock)).toHaveLength(0);
@@ -87,7 +88,21 @@ describe("cerrar un mes", () => {
     expect(await screen.findByText("FC-1001")).toBeInTheDocument();
     expect(writes(mock)).toHaveLength(1);
     expect(writes(mock)[0][0]).toBe("/api/admin/funeral-homes/fh_1/months");
-    expect(bodyOf(writes(mock)[0])).toEqual({ month: "2027-01" });
+    expect(bodyOf(writes(mock)[0])).toEqual({ month: "2027-01", expectedTotalCents: 20_000 });
+    expect(screen.getByText("Se cerró enero de 2027. Total: $200.00.")).toBeInTheDocument();
+  });
+
+  it("month_changed recarga, avisa y muestra el total nuevo", async () => {
+    stub((_, init) => init?.method
+      ? json({ error: "month_changed" }, 409)
+      : json(detail({ months: [{ ...JAN, totalCents: 25_000 }, month("2027-03")] })));
+    wrap(initial);
+    click("Cerrar enero de 2027");
+    press("Cerrar enero de 2027");
+    expect(await screen.findByRole("alert")).toHaveTextContent("El mes cambió");
+    expect(screen.getByRole("alert")).toHaveTextContent("Revisa el nuevo total");
+    click("Cerrar enero de 2027");
+    expect(dialog()).toHaveTextContent("$250.00");
   });
 
   it("solo deja cerrar el más viejo y dice cuál falta", () => {
@@ -139,6 +154,7 @@ describe("correcciones", () => {
     click("Aceptar");
     expect(dialog()).toHaveTextContent("FC-1001");
     expect(dialog()).toHaveTextContent("−$300.00");
+    expect(dialog()).toHaveTextContent("diciembre de 2026");
     doubleTap("Aceptar");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull());
     expect(writes(mock)).toHaveLength(1);
@@ -171,6 +187,7 @@ describe("reportes", () => {
     expect(screen.getByLabelText("Fecha del pago")).toHaveValue("2027-03-10");
     expect(dialog()).toHaveTextContent("Roslyn Funeral Home");
     expect(dialog()).toHaveTextContent("FC-1001");
+    expect(dialog()).toHaveTextContent("diciembre de 2026");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Zelle" }));
     type("Referencia (opcional)", "Z-55");
     doubleTap("Marcar pagado $450.00");
@@ -211,18 +228,34 @@ describe("reportes", () => {
     expect(screen.getByText(/primero deshaz el pago/)).toBeInTheDocument();
     expect(screen.getByText(/Solo se puede anular el reporte más reciente/)).toBeInTheDocument();
     click("Deshacer pago FC-1001");
+    expect(dialog()).toHaveTextContent("diciembre de 2026");
     press("Deshacer pago FC-1001");
     await waitFor(() => expect(writes(mock)).toHaveLength(1));
     expect(bodyOf(writes(mock)[0])).toEqual({ action: "unpay" });
   });
 
-  it("sin respuesta no deja la página vacía y manda a revisar", async () => {
-    stub(() => { throw new Error("offline"); });
+  it("sin respuesta y sin recarga, pide recargar y bloquea todo hasta lograrlo", async () => {
+    let offline = true;
+    stub(() => {
+      if (offline) throw new Error("offline");
+      return json(detail({ statements: [statement()] }));
+    });
     wrap(detail({ statements: [statement()] }));
     click("Anular FC-1001");
     press("Anular FC-1001");
-    expect(await screen.findByText(/No hubo respuesta/)).toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Vuelve a cargar antes de repetirlo");
+    expect(screen.queryByText(/Revisa abajo/)).toBeNull();
     expect(screen.getByText("FC-1001")).toBeInTheDocument();
+    const writeButtons = () => [
+      "Anular FC-1001", "Marcar pagado FC-1001", "Agregar ajuste", "Cambiar condiciones", "Pausar", "Terminar convenio",
+    ].map((name) => screen.getByRole("button", { name }));
+    for (const button of writeButtons()) expect(button).toBeDisabled();
+    offline = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Anular FC-1001" })).toBeEnabled());
+    for (const button of writeButtons()) expect(button).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Revisa abajo");
   });
 });
 
@@ -248,7 +281,38 @@ describe("mes en curso", () => {
     doubleTap(/Restar \$12\.50/);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes(mock)).toHaveLength(1);
-    expect(bodyOf(writes(mock)[0])).toEqual({ amountCents: -1250, reason: "Flores dañadas" });
+    expect(bodyOf(writes(mock)[0])).toEqual({ id: expect.stringMatching(UUID), amountCents: -1250, reason: "Flores dañadas" });
+  });
+
+  it("sin respuesta el formulario se queda, bloqueado hasta recargar, y repite con el mismo id", async () => {
+    let offline = true;
+    const mock = stub(() => {
+      if (offline) throw new Error("offline");
+      return json(detail());
+    });
+    wrap(detail());
+    const fill = () => {
+      click("Agregar ajuste");
+      type("Monto", "10");
+      type("Motivo", "Bono");
+    };
+    fill();
+    press("Sumar $10.00");
+    await waitFor(() => expect(dialog()).toHaveTextContent("Vuelve a cargar antes de repetirlo"));
+    expect(within(dialog()).getByRole("button", { name: "Sumar $10.00" })).toBeDisabled();
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Bono");
+    offline = false;
+    press("Reintentar");
+    await waitFor(() => expect(within(dialog()).getByRole("button", { name: "Sumar $10.00" })).toBeEnabled());
+    expect(dialog()).toHaveTextContent("no se sumará dos veces");
+    press("Sumar $10.00");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fill();
+    press("Sumar $10.00");
+    await waitFor(() => expect(writes(mock)).toHaveLength(3));
+    const ids = writes(mock).map((w) => bodyOf(w).id);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
   });
 
   it("quita un ajuste abierto, con confirmación; los del sistema no", async () => {
@@ -279,6 +343,9 @@ describe("convenio, condiciones y link", () => {
     type("Subir de porcentaje a partir de (opcional)", "5,000");
     click("Guardar condiciones");
     expect(dialog()).toHaveTextContent("Roslyn Funeral Home");
+    expect(dialog()).toHaveTextContent("abril de 2027");
+    expect(dialog()).toHaveTextContent("las ventas hasta $5,000.00 pagan 25% y lo que pase de ahí paga 30%");
+    expect(dialog()).toHaveTextContent("Se paga dentro de 15 días");
     press("Guardar condiciones");
     expect(await screen.findByText("Guardado. Rigen desde mayo de 2027.")).toBeInTheDocument();
     expect(bodyOf(writes(mock)[0])).toEqual({ terms: { basePct: 25, topPct: 30, thresholdCents: 500_000, payDays: 15 } });

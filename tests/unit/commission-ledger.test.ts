@@ -454,7 +454,7 @@ describe("nombre de la entrega", () => {
       // A delivery goes to someone at an address: only an equal name hides it.
       samePhone: ["delivery", BUYER.name],
     });
-    closeMonth(id, "2027-01", "2027-02-01", "maky");
+    closeMonth(id, "2027-01", "2027-02-01", "maky", openMonths(id, "2027-02-01")[0].totalCents);
     const { lines_json } = getDb().prepare("SELECT lines_json FROM commission_statements").get() as { lines_json: string };
     expect(JSON.parse(lines_json)).toHaveLength(4);
     expect(buyerNamed(lines_json)).toBe(false);

@@ -23,6 +23,7 @@ import PartnerStatusTag from "./PartnerStatusTag";
 import PayoutModal from "./PayoutModal";
 import StatementsCard from "./StatementsCard";
 import TermsCard, { type StatusAction } from "./TermsCard";
+import { useTermsSentence } from "./TermsFields";
 import { errorKey } from "./errors";
 import { monthName, signedMoney, totalMoney, type Locale } from "./shared";
 
@@ -42,12 +43,13 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const reason = useReason();
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<(Outcome & { at: Place }) | null>(null);
+  const [flash, setFlash] = useState<(Outcome & { at: Place; unknown?: boolean }) | null>(null);
   const [stale, setStale] = useState(false);
   const [asking, setAsking] = useState<Ask | null>(null);
-  const [adjusting, setAdjusting] = useState<{ month: string; error: string | null } | null>(null);
+  const [adjusting, setAdjusting] = useState<{ month: string; error: string | null; unknown?: boolean } | null>(null);
   const [paying, setPaying] = useState<CommissionStatement | null>(null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  const sentence = useTermsSentence();
   const [savedTerms, setSavedTerms] = useState(0);
   // State arrives a beat late: a second press in the same instant would write twice.
   const inFlight = useRef(false);
@@ -107,7 +109,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
       error = t("error_unknown");
     }
     if (error) {
-      setFlash({ at, ok: false, text: error });
+      setFlash({ at, ok: false, text: error, unknown: result === "unknown" });
       await reload();
     }
     inFlight.current = false;
@@ -147,12 +149,13 @@ export default function PartnerDetailView({ locale, initial }: Props) {
           </>
         ),
       },
-      "month", "POST", `${api}/months`, { month: m.month }, t("closed_done", { month }),
+      "month", "POST", `${api}/months`, { month: m.month, expectedTotalCents: m.totalCents },
+      t("closed_done", { month, total: totalMoney(m.totalCents) }),
     );
   }
 
   function askResolve(c: Correction, action: "accept" | "dismiss") {
-    const values = { ...about, number: c.number, amount: signedMoney(c.diffCents) };
+    const values = { ...about, number: c.number, month: monthName(c.month, locale), amount: signedMoney(c.diffCents) };
     confirm(
       {
         title: t(action === "accept" ? "accept_title" : "dismiss_title"),
@@ -209,17 +212,21 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   function askTerms(terms: PartnerDetail["terms"]) {
     const month = monthName(data.termsApplyFrom, locale);
     confirm(
-      { title: t("save_terms"), confirm: t("save_terms"), body: <p>{t("terms_confirm", { ...about, month })}</p> },
+      {
+        title: t("save_terms"),
+        confirm: t("save_terms"),
+        body: (<><p>{t("terms_confirm", { ...about, month })}</p><p className="font-bold">{sentence(terms)} {t("pay_within", { days: terms.payDays })}</p></>),
+      },
       "agreement", "PATCH", api, { terms },
       (fresh) => { setSavedTerms((n) => n + 1); return t("terms_saved", { month: monthName(fresh.termsApplyFrom, locale) }); },
     );
   }
 
-  async function addAdjustment(body: { amountCents: number; reason: string }) {
+  async function addAdjustment(body: { id: string; amountCents: number; reason: string }) {
     if (!adjusting || inFlight.current) return;
     const { result, error } = await act("month", "POST", `${api}/adjustments`, body, t("adjustment_done", { amount: signedMoney(body.amountCents) }));
-    // Refused: nothing was written, so what is typed stays. With no answer it may be in: close and look.
-    setAdjusting((a) => (a && result === "refused" ? { ...a, error } : null));
+    // The form stays unless it was done: with no answer, the same id makes sending it again safe.
+    setAdjusting((a) => (a && result !== "done" ? { ...a, error, unknown: result === "unknown" } : null));
   }
 
   async function pay(body: unknown) {
@@ -230,8 +237,18 @@ export default function PartnerDetailView({ locale, initial }: Props) {
 
   // The server puts a new adjustment in the oldest open month that has orders.
   const adjustMonth = data.months.find((m) => m.lines.length > 0 && m.month <= current)?.month ?? data.months.at(-1)?.month ?? current;
-  const outcome = (at: Place) => (flash?.at === at ? flash : null);
-  const monthProps = { locale, busy, onRemoveAdjustment: askRemove, onOpenOrder: setOpenOrderId };
+  const retry = <AdminButton onClick={() => void reload()}>{t("retry")}</AdminButton>;
+  // What a failed press says depends on whether the page could be read again since.
+  const failure = !flash || flash.ok ? null
+    : flash.unknown ? t(stale ? "error_unknown_stale" : "error_unknown")
+    : stale ? `${flash.text} ${t("list_stale")}` : flash.text;
+  const outcome = (at: Place) =>
+    flash?.at !== at ? null : failure === null ? flash : { ok: false, text: failure, action: stale ? retry : undefined };
+  const locked = busy || stale;
+  const adjustError = !adjusting?.error ? null
+    : adjusting.unknown ? t(stale ? "error_unknown_stale" : "adjustment_retry_safe")
+    : stale ? `${adjusting.error} ${t("list_stale")}` : adjusting.error;
+  const monthProps = { locale, busy: locked, onRemoveAdjustment: askRemove, onOpenOrder: setOpenOrderId };
 
   return (
     <div className="mx-auto max-w-[1152px] pb-8 pt-2 sm:pt-4">
@@ -244,9 +261,10 @@ export default function PartnerDetailView({ locale, initial }: Props) {
       <div className="mt-2"><PartnerStatusTag status={partner.status} /></div>
 
       <div className="mt-4 flex flex-col gap-4">
-        {stale && <Notice action={<AdminButton onClick={() => void reload()}>{t("retry")}</AdminButton>}>{t("list_stale")}</Notice>}
+        {/* A failed press already says it, with the same button, where it was pressed. */}
+        {stale && failure === null && <Notice action={retry}>{t("list_stale")}</Notice>}
 
-        <CorrectionsNotice locale={locale} corrections={data.corrections} busy={busy} outcome={outcome("corrections")} onResolve={askResolve} />
+        <CorrectionsNotice locale={locale} corrections={data.corrections} busy={locked} outcome={outcome("corrections")} onResolve={askResolve} />
 
         {thisMonth && (
           <MonthCard {...monthProps} view={thisMonth} outcome={outcome("month")}
@@ -258,10 +276,10 @@ export default function PartnerDetailView({ locale, initial }: Props) {
             close={{ blockedBy: i === 0 ? null : monthName(toClose[0].month, locale), onClose: () => askClose(m) }} />
         ))}
 
-        <StatementsCard locale={locale} statements={data.statements} paidThisYearCents={data.paidThisYearCents} busy={busy}
+        <StatementsCard locale={locale} statements={data.statements} paidThisYearCents={data.paidThisYearCents} busy={locked}
           outcome={outcome("statements")} onPay={setPaying} onUnpay={(s) => askStatement(s, "unpay")} onVoid={(s) => askStatement(s, "void")} />
 
-        <TermsCard locale={locale} data={data} busy={busy} outcome={outcome("agreement")} saved={savedTerms}
+        <TermsCard locale={locale} data={data} busy={locked} outcome={outcome("agreement")} saved={savedTerms}
           onStatus={askStatus} onSaveTerms={askTerms} />
 
         {data.links && <LinkCard locale={locale} homeId={partner.id} status={partner.status} links={data.links} />}
@@ -269,10 +287,11 @@ export default function PartnerDetailView({ locale, initial }: Props) {
 
       {asking && <ConfirmDialog ask={asking} busy={busy} onClose={() => setAsking(null)} />}
       {adjusting && (
-        <AdjustmentModal homeName={partner.name} month={monthName(adjusting.month, locale)} busy={busy} error={adjusting.error}
+        <AdjustmentModal homeName={partner.name} month={monthName(adjusting.month, locale)} busy={busy} stale={stale} error={adjustError}
+          onReload={() => void reload()}
           onSubmit={(body) => void addAdjustment(body)} onClose={() => setAdjusting(null)} />
       )}
-      {paying && <PayoutModal homeName={partner.name} statement={paying} busy={busy} onSubmit={(body) => void pay(body)} onClose={() => setPaying(null)} />}
+      {paying && <PayoutModal locale={locale} homeName={partner.name} statement={paying} busy={busy} onSubmit={(body) => void pay(body)} onClose={() => setPaying(null)} />}
       {openOrderId && <OrderDetailDrawer orderId={openOrderId} onClose={() => { setOpenOrderId(null); void reload(); }} onChanged={() => void reload()} />}
     </div>
   );

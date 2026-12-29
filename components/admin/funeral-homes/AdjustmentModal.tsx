@@ -14,17 +14,22 @@ type Props = {
   /** The month it will go into, in words. */
   month: string;
   busy: boolean;
-  /** Set when the server said no: what is typed stays. */
+  /** The page may be out of date: nothing is sent until it is read again. */
+  stale: boolean;
+  /** Set when it was not confirmed: what is typed stays. */
   error: string | null;
-  onSubmit: (body: { amountCents: number; reason: string }) => void;
+  onReload: () => void;
+  onSubmit: (body: { id: string; amountCents: number; reason: string }) => void;
   onClose: () => void;
 };
 
-export default function AdjustmentModal({ homeName, month, busy, error, onSubmit, onClose }: Props) {
+export default function AdjustmentModal({ homeName, month, busy, stale, error, onReload, onSubmit, onClose }: Props) {
   const t = useTranslations("admin_funeral_homes");
   const [sign, setSign] = useState<"add" | "subtract">("add");
   const [text, setText] = useState("");
   const [reason, setReason] = useState("");
+  // One per open form, so that sending it again cannot add the money twice.
+  const [id] = useState(() => crypto.randomUUID());
   const amountRef = useRef<HTMLInputElement>(null);
   const cents = readAmount(text);
   const amountOk = cents !== null && cents > 0 && cents <= ADJUSTMENT_MAX_CENTS;
@@ -33,16 +38,16 @@ export default function AdjustmentModal({ homeName, month, busy, error, onSubmit
   function submit(e: React.FormEvent) {
     e.preventDefault();
     // The lock against a second press is the caller's.
-    if (valid) onSubmit({ amountCents: sign === "add" ? cents : -cents, reason: reason.trim() });
+    if (valid) onSubmit({ id, amountCents: sign === "add" ? cents : -cents, reason: reason.trim() });
   }
 
   return (
     <Modal title={t("adjustment_title")} closeLabel={t("close")} onClose={onClose} dismissible={!busy} initialFocus={amountRef} footer={
       <div className="space-y-3">
-        {error && <Notice>{error}</Notice>}
+        {error && <Notice action={stale && <AdminButton onClick={onReload}>{t("retry")}</AdminButton>}>{error}</Notice>}
         <div className="flex flex-wrap justify-end gap-2">
           <AdminButton disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
-          <AdminButton type="submit" form="adjustment" variant="primary" disabled={busy || !valid}>
+          <AdminButton type="submit" form="adjustment" variant="primary" disabled={busy || stale || !valid}>
             {amountOk ? t(`adjustment_${sign}_amount`, { amount: money(cents) }) : t(`adjustment_${sign}`)}
           </AdminButton>
         </div>

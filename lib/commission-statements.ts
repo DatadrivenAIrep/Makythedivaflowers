@@ -51,7 +51,7 @@ type CommissionErrorCode =
   | "not_found"
   | "month_not_over" | "already_closed" | "earlier_month_open" | "nothing_to_close"
   | "not_open" | "not_paid" | "paid_invalid" | "already_paid" | "not_latest"
-  | "adjustment_invalid" | "adjustment_locked" | "correction_changed";
+  | "adjustment_invalid" | "adjustment_locked" | "adjustment_id_used" | "correction_changed" | "month_changed";
 
 export class CommissionError extends Error {
   code: CommissionErrorCode;
@@ -133,9 +133,9 @@ function insertAdjustment(
   homeId: string,
   a: Pick<Adjustment, "amountCents" | "reason" | "kind">,
   actor: string,
-  source: { statementId?: string; dismissed?: boolean; bases?: Bases } = {},
+  source: { id?: string; statementId?: string; dismissed?: boolean; bases?: Bases } = {},
 ): Adjustment {
-  const id = crypto.randomUUID();
+  const id = source.id ?? crypto.randomUUID();
   const createdAt = new Date().toISOString();
   getDb()
     .prepare(
@@ -172,7 +172,11 @@ function insertStatement(s: CommissionStatement): void {
 }
 
 /** Freezes a month that is over. Months close in order; an empty one is skipped, not closed. */
-export function closeMonth(homeId: string, month: string, today: string, actor: string): CommissionStatement {
+export function closeMonth(
+  homeId: string, month: string, today: string, actor: string,
+  /** The total Maky confirmed: the month freezes at that or not at all. */
+  expectedTotalCents: number,
+): CommissionStatement {
   runMigrations();
   return withTransaction(() => {
     requireAgreement(homeId);
@@ -185,6 +189,7 @@ export function closeMonth(homeId: string, month: string, today: string, actor: 
     if (withContent.some((m) => m.month < month)) throw new CommissionError("earlier_month_open");
     const view = withContent.find((m) => m.month === month);
     if (!view) throw new CommissionError("nothing_to_close");
+    if (view.totalCents !== expectedTotalCents) throw new CommissionError("month_changed");
 
     const id = crypto.randomUUID();
     const number = nextStatementNumber();
@@ -263,7 +268,10 @@ export function voidStatement(id: string): CommissionStatement {
   });
 }
 
-export function addAdjustment(homeId: string, p: { amountCents: number; reason: string }, actor: string): Adjustment {
+/** `id` names one intended adjustment: sending it again writes nothing new. */
+export function addAdjustment(
+  homeId: string, p: { id?: string; amountCents: number; reason: string }, actor: string,
+): Adjustment {
   runMigrations();
   return withTransaction(() => {
     requireAgreement(homeId);
@@ -273,7 +281,17 @@ export function addAdjustment(homeId: string, p: { amountCents: number; reason: 
     if (!validAmount || reason.length < REASON_MIN || reason.length > REASON_MAX) {
       throw new CommissionError("adjustment_invalid");
     }
-    return insertAdjustment(homeId, { amountCents: p.amountCents, reason, kind: "manual" }, actor);
+    // The write lock of the transaction is held, so two requests cannot both miss the row.
+    const found = p.id && (getDb()
+      .prepare("SELECT home_id, amount_cents, reason, kind, created_at FROM commission_adjustments WHERE id = ?")
+      .get(p.id) as { home_id: string; amount_cents: number; reason: string; kind: Adjustment["kind"]; created_at: string } | undefined);
+    if (found) {
+      if (found.home_id !== homeId || found.kind !== "manual" || found.amount_cents !== p.amountCents || found.reason !== reason) {
+        throw new CommissionError("adjustment_id_used");
+      }
+      return { id: p.id!, amountCents: p.amountCents, reason, kind: "manual" as const, createdAt: found.created_at };
+    }
+    return insertAdjustment(homeId, { amountCents: p.amountCents, reason, kind: "manual" }, actor, { id: p.id });
   });
 }
 

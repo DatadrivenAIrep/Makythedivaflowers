@@ -9,10 +9,12 @@ import { money } from "@/components/admin/ui/money";
 import type { CommissionStatement, PayoutMethod } from "@/lib/commission-statements";
 import { isRealDay } from "@/lib/format-datetime";
 import { shopDateStr } from "@/lib/tv-slots";
+import { monthName, type Locale } from "./shared";
 
 export const PAYOUT_METHODS: PayoutMethod[] = ["check", "zelle", "ach", "cash"];
 
 type Props = {
+  locale: Locale;
   homeName: string;
   statement: CommissionStatement;
   busy: boolean;
@@ -20,7 +22,7 @@ type Props = {
   onClose: () => void;
 };
 
-export default function PayoutModal({ homeName, statement, busy, onSubmit, onClose }: Props) {
+export default function PayoutModal({ locale, homeName, statement, busy, onSubmit, onClose }: Props) {
   const t = useTranslations("admin_funeral_homes");
   const [paidOn, setPaidOn] = useState(() => shopDateStr(new Date()));
   const [method, setMethod] = useState<PayoutMethod>("check");
@@ -41,7 +43,7 @@ export default function PayoutModal({ homeName, statement, busy, onSubmit, onClo
       </div>
     }>
       <form id="payout" onKeyDown={ignoreHeldEnter} onSubmit={submit} className="space-y-4">
-        <p className="text-[15px] text-ink [overflow-wrap:anywhere]">{t("payout_about", { home: homeName, number: statement.number, amount })}</p>
+        <p className="text-[15px] text-ink [overflow-wrap:anywhere]">{t("payout_about", { home: homeName, number: statement.number, month: monthName(statement.month, locale), amount })}</p>
         <Field ref={dateRef} type="date" label={t("payout_date")} value={paidOn} readOnly={busy} onChange={(e) => setPaidOn(e.target.value)} />
         <Choices showLabel label={t("payout_method")} value={method} onChange={setMethod}
           options={PAYOUT_METHODS.map((id) => ({ id, label: t(`method_${id}`) }))} />
