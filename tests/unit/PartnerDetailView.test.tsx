@@ -738,7 +738,7 @@ describe("personas del portal y aviso", () => {
     const button = people().getByRole("button", { name }) as HTMLButtonElement;
     act(() => { button.click(); button.click(); });
   };
-  const RESULT = { sent: 0, skipped: 0, failed: 0, recent: 0, dryRun: false };
+  const RESULT = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, dryRun: false };
   async function notify(notified: object, fresh: Partial<PartnerDetail> = {}) {
     const mock = stub(() => json({ ...ready(fresh), notified }));
     wrap(ready());
@@ -817,6 +817,18 @@ describe("personas del portal y aviso", () => {
   it("un fallo no se esconde", async () => {
     await notify({ ...RESULT, sent: 1, failed: 1 });
     expect(reports().getByRole("alert")).toHaveTextContent("Aviso de FC-1001: 1 enviado, 1 falló. Puedes avisar otra vez: quien ya lo recibió no recibe otro si no han pasado 10 minutos.");
+  });
+
+  it("lo que no se pudo confirmar se dice, con cuánto esperar", async () => {
+    await notify({ ...RESULT, sent: 1, failed: 1, unknown: 1 });
+    expect(reports().getByRole("alert")).toHaveTextContent(
+      /Aviso de FC-1001: 1 enviado, 1 falló\. 1 sin confirmar: puede que haya salido\. Espera 10 minutos antes de repetir\.$/,
+    );
+  });
+
+  it("si nada se confirmó, solo dice eso", async () => {
+    await notify({ ...RESULT, unknown: 2 });
+    expect(reports().getByRole("alert")).toHaveTextContent(/^2 sin confirmar: puede que haya salido\. Espera/);
   });
 
   it("dice quién se saltó y a quién ya se le había avisado", async () => {

@@ -68,7 +68,7 @@ type Notice = { person_id: string; status: string; error: string | null; created
 const rows = () => getDb().prepare("SELECT person_id, status, error, created_at FROM commission_statement_notices ORDER BY rowid").all() as Notice[];
 const reached = () => sendSms.mock.calls.map(([to]) => to).sort();
 const refused = (code: string) => expect(notifyStatement(sid, NOW)).rejects.toMatchObject({ code });
-const NONE = { sent: 0, skipped: 0, failed: 0, recent: 0, dryRun: false };
+const NONE = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, dryRun: false };
 
 describe("el texto", () => {
   const s = { number: "FC-1001", month: "2027-01", totalCents: 136_000 };
@@ -165,13 +165,59 @@ describe("avisar", () => {
     expect(reached()).toEqual([ANA]);
   });
 
-  it("un error sin código guarda su nombre, o el motivo si es una clave nuestra", async () => {
+  it.each([
+    ["400 con código", { status: 400, code: 21211 }, "21211"],
+    ["429 sin código", { status: 429 }, "429"],
+    ["sin configurar", { message: "twilio_not_configured" }, "twilio_not_configured"],
+    ["sin número propio", { message: "twilio_from_missing" }, "twilio_from_missing"],
+    ["cuenta mal escrita", { message: "accountSid must start with AC" }, "twilio_account_invalid"],
+  ])("rechazado (%s): falló, y se repite enseguida", async (_case, error, saved) => {
     add("Ana", ANA);
-    sendSms.mockRejectedValueOnce(new TypeError(`no se pudo con ${ANA}`));
-    await notifyStatement(sid, NOW);
-    sendSms.mockRejectedValueOnce(new Error("twilio_not_configured"));
-    await notifyStatement(sid, NOW);
-    expect(rows().map((r) => r.error)).toEqual(["TypeError", "twilio_not_configured"]);
+    sendSms.mockRejectedValueOnce(Object.assign(new Error(`no se pudo con ${ANA}`), error));
+    expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, failed: 1 });
+    expect(rows()).toMatchObject([{ status: "failed", error: saved }]);
+    expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, sent: 1 });
+  });
+
+  it.each([
+    ["sin respuesta a tiempo", { code: "ECONNABORTED" }, "ECONNABORTED"],
+    ["conexión cortada", { code: "ECONNRESET" }, "ECONNRESET"],
+    ["503", { status: 503 }, "503"],
+    ["500 con código de Twilio", { status: 500, code: 20500 }, "20500"],
+    ["algo inesperado", {}, "Error"],
+  ])("sin saber si salió (%s): no se repite en 10 minutos, y después sí", async (_case, error, saved) => {
+    add("Ana", ANA);
+    sendSms.mockRejectedValueOnce(Object.assign(new Error(`no se pudo con ${ANA}`), error));
+    expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, unknown: 1 });
+    expect(rows()).toMatchObject([{ status: "sending", error: saved }]);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(ANA);
+    expect(listNotices(h)).toEqual([]);
+    expect(await notifyStatement(sid, minutes(9))).toEqual({ ...NONE, recent: 1 });
+    expect(sendSms).toHaveBeenCalledTimes(1);
+    expect(await notifyStatement(sid, minutes(11))).toEqual({ ...NONE, sent: 1 });
+  });
+
+  it("un número que no sirve falla sin pedirle nada a Twilio", async () => {
+    getDb().prepare("INSERT INTO funeral_home_people (id, home_id, name, phone, locale, created_at) VALUES ('mal', ?, 'Mal', '123', 'en', 'x')").run(h);
+    expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, failed: 1 });
+    expect(rows()).toMatchObject([{ status: "failed", error: "phone_invalid" }]);
+    expect(sendSms).not.toHaveBeenCalled();
+  });
+
+  it("mezclados, suman las personas que hay", async () => {
+    const ana = add("Ana", ANA);
+    add("Bea", BEA);
+    add("Luz", LUZ);
+    add("Eva", "5165550104");
+    add("Sol", "5165550105");
+    await notifyStatement(sid, NOW, [ana.id]);
+    optOut(BEA);
+    sendSms.mockImplementation(async (to: string) => {
+      if (to === LUZ) throw Object.assign(new Error("x"), { status: 400, code: 21211 });
+      if (to === "5165550104") throw Object.assign(new Error("x"), { code: "ETIMEDOUT" });
+      return { sid: "SM1" };
+    });
+    expect(await notifyStatement(sid, NOW)).toEqual({ sent: 1, skipped: 1, failed: 1, unknown: 1, recent: 1, dryRun: false });
   });
 
   it("quien pidió no recibir mensajes no recibe, lo diga la tienda o Twilio", async () => {

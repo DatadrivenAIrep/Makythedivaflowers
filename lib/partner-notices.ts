@@ -24,6 +24,8 @@ const UNSUBSCRIBED = "21610";
 export type NoticeSummary = { statementId: string; sent: number; lastAt: string };
 export type NoticeResult = {
   sent: number; skipped: number; failed: number; recent: number;
+  /** No clear answer from Twilio: it may have gone out. */
+  unknown: number;
   /** Twilio's test mode was on: `sent` counts who would have got it, and nothing went out. */
   dryRun: boolean;
 };
@@ -101,44 +103,67 @@ function reserve(statementId: string, now: Date, dryRun: boolean, personIds?: st
 
 /** A short code, never Twilio's own message: that one can carry the number. */
 function errorCode(e: unknown): string {
-  const { code, name, message } = (e ?? {}) as { code?: unknown; name?: unknown; message?: unknown };
-  if (typeof code === "number" || typeof code === "string") return String(code).slice(0, 40);
-  if (typeof message === "string" && /^[a-z_]{1,40}$/.test(message)) return message;
-  return typeof name === "string" ? name.slice(0, 40) : "unknown";
+  const { code, status, name } = (e ?? {}) as { code?: unknown; status?: unknown; name?: unknown };
+  return String(code ?? status ?? name ?? "unknown").slice(0, 40);
 }
 
-type Outcome = { status: "sent" | "skipped" | "failed"; error?: string };
+/** What stops a text before anything is asked of Twilio. */
+const NOT_ASKED: Record<string, string> = {
+  twilio_not_configured: "twilio_not_configured",
+  twilio_from_missing: "twilio_from_missing",
+  "accountSid must start with AC": "twilio_account_invalid",
+};
 
-async function send(r: Reserved, dryRun: boolean): Promise<Outcome> {
+type Outcome = { result: "sent" | "skipped" | "failed" | "unknown"; error?: string };
+
+/** `failed` only when it surely did not go out, since that can be repeated at once. */
+function sendError(e: unknown): Outcome {
+  const { code, status, message } = (e ?? {}) as { code?: unknown; status?: unknown; message?: unknown };
+  const ours = typeof message === "string" ? NOT_ASKED[message] : undefined;
+  if (ours) return { result: "failed", error: ours };
+  const error = errorCode(e);
+  // Twilio's codes are numbers; a dropped connection's is text («ECONNRESET»).
+  const rejected = typeof status === "number" ? status >= 400 && status < 500 : typeof code === "number";
+  if (!rejected) return { result: "unknown", error };
+  return { result: error === UNSUBSCRIBED ? "skipped" : "failed", error };
+}
+
+async function send({ person, text }: Reserved, dryRun: boolean): Promise<Outcome> {
   try {
-    if (getByPhoneUS(r.person.phone)?.messagingChannel === "none") return { status: "skipped", error: "opted_out" };
-    if (dryRun) return { status: "sent", error: "dry_run" };
-    await sendSms(r.person.phone, r.text);
-    return { status: "sent" };
+    if (getByPhoneUS(person.phone)?.messagingChannel === "none") return { result: "skipped", error: "opted_out" };
   } catch (e) {
-    const error = errorCode(e);
-    return { status: error === UNSUBSCRIBED ? "skipped" : "failed", error };
+    return { result: "failed", error: errorCode(e) };
+  }
+  if (!partnerPhone10(person.phone)) return { result: "failed", error: "phone_invalid" };
+  if (dryRun) return { result: "sent", error: "dry_run" };
+  try {
+    await sendSms(person.phone, text);
+    return { result: "sent" };
+  } catch (e) {
+    return sendError(e);
   }
 }
 
 /**
  * Texts each person of the home, once per phone. The rows are saved before
- * anything is sent, so a second tap finds them; if the server dies midway they
- * stay `sending` and hold back a repeat for ten minutes. With `personIds`, only
+ * anything is sent, so a second tap finds them; if the server dies midway,
+ * or nobody knows whether a text went out, they stay `sending` and hold back a
+ * repeat for ten minutes. With `personIds`, only
  * those of them who still have access.
  */
 export async function notifyStatement(statementId: string, now: Date = new Date(), personIds?: string[]): Promise<NoticeResult> {
   if (!twilioSmsEnabled()) throw new NoticeError("sms_disabled");
   const dryRun = twilioDryRun();
   const { reserved, recent } = reserve(statementId, now, dryRun, personIds);
-  const result: NoticeResult = { sent: 0, skipped: 0, failed: 0, recent, dryRun };
+  const result: NoticeResult = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent, dryRun };
   const log = (event: string, r: Reserved, error: string) =>
     console.error(JSON.stringify({ event, statementId, personId: r.person.id, error }));
 
   await Promise.all(reserved.map(async (r) => {
-    const { status, error } = await send(r, dryRun);
-    result[status]++;
-    if (status === "failed") log("partner_notice_failed", r, error ?? "unknown");
+    const { result: came, error } = await send(r, dryRun);
+    result[came]++;
+    if (came === "failed" || came === "unknown") log(`partner_notice_${came}`, r, error ?? "unknown");
+    const status = came === "unknown" ? "sending" : came;
     try {
       getDb().prepare("UPDATE commission_statement_notices SET status = ?, error = ? WHERE id = ?").run(status, error ?? null, r.noticeId);
     } catch (e) {

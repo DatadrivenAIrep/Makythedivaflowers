@@ -2478,6 +2478,7 @@
     "notified_failed": "{count, plural, one {# falló} other {# fallaron}}",
     "notified_skipped": "{count, plural, one {# pidió} other {# pidieron}} no recibir mensajes",
     "notified_recent": "{count, plural, one {# ya tenía} other {# ya tenían}} un aviso de los últimos 10 minutos",
+    "notified_unknown": "{count} sin confirmar: puede que haya salido. Espera 10 minutos antes de repetir.",
     "notified_retry": "Puedes avisar otra vez: quien ya lo recibió no recibe otro si no han pasado 10 minutos.",
     "notified_dry_run": "Modo prueba: no salió ningún mensaje. Lo {count, plural, one {habría recibido # persona} other {habrían recibido # personas}}."
   },

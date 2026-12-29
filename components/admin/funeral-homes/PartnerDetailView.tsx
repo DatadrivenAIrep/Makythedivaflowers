@@ -230,15 +230,17 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   }
 
   /** Counts everyone, so that a failure shows beside what did go out. */
-  function noticeOutcome(number: string, { sent, skipped, failed, recent, dryRun }: NoticeResult): Outcome {
+  function noticeOutcome(number: string, { sent, skipped, failed, unknown, recent, dryRun }: NoticeResult): Outcome {
     const counts = { failed, skipped, recent, ...(dryRun ? {} : { sent }) };
     const parts = (["sent", "failed", "skipped", "recent"] as const).filter((k) => counts[k]).map((k) => t(`notified_${k}`, { count: counts[k]! }));
     const text = [
       dryRun && t("notified_dry_run", { count: sent }),
       parts.length > 0 && t("notified_done", { number, what: parts.join(", ") }),
-      failed > 0 && t("notified_retry"),
+      unknown > 0 && t("notified_unknown", { count: unknown }),
+      // Only when nothing asks to wait.
+      failed > 0 && unknown === 0 && t("notified_retry"),
     ].filter(Boolean).join(" ");
-    return { ok: !dryRun && failed === 0 && sent + recent > 0, text };
+    return { ok: !dryRun && failed + unknown === 0 && sent + recent > 0, text };
   }
 
   function askNotify(s: CommissionStatement) {
