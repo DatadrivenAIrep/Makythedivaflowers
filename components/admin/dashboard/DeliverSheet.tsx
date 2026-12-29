@@ -136,7 +136,7 @@ export default function DeliverSheet({ order, onDelivered, onClose, prepare = pr
       onClose={close}
       dismissible={!busy}
     >
-      {f && <p className="mb-3 text-[15px] text-mute-600">{f.recipient.name} · {f.address.street1}</p>}
+      {f && <p className="mb-3 text-[15px] text-mute-600">{f.recipient.name} · {f.address.placeName ? `${f.address.placeName}, ` : ""}{f.address.street1}</p>}
 
       <input
         ref={inputRef}

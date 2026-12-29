@@ -117,3 +117,14 @@ it.each(["edit", "invoice_send"])("%s opens in view even after scrolling down", 
   fireEvent.click(screen.getByRole("button", { name: button }));
   expect(body.scrollTop).toBe(0);
 });
+
+it("shows the place name above the address and keeps it out of the map link", async () => {
+  const placed = { ...order, fulfillment: { ...order.fulfillment, address: { ...order.fulfillment.address, placeName: "Fairchild Chapel" } } };
+  vi.spyOn(global, "fetch").mockImplementation(() =>
+    Promise.resolve(new Response(JSON.stringify({ order: placed, customer: null, messages: [] }), { status: 200 })));
+  render(<OrderDetailDrawer orderId="o1" onClose={() => {}} onChanged={() => {}} />);
+  const place = await screen.findByText("Fairchild Chapel");
+  const link = screen.getByRole("link", { name: "1 A, Albertson, NY 11507" });
+  expect(place.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(link.getAttribute("href")).not.toContain("Fairchild");
+});

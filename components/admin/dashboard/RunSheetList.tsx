@@ -99,6 +99,9 @@ function RunSheetRow({ o, lang, onOpen, onAdvance, hasPhoto }: RowProps) {
               </h3>
               <span className="text-[13px] text-mute-500">#{o.id.slice(-6)}</span>
             </div>
+            {f.address.placeName && (
+              <p className={`text-[15px] font-semibold [overflow-wrap:anywhere] ${ink}`}>{f.address.placeName}</p>
+            )}
             <p className={`text-[15px] [overflow-wrap:anywhere] ${ink}`}>{f.address.street1}, {f.address.city} {f.address.zip}</p>
             <p className="mt-0.5 text-sm text-mute-600 [overflow-wrap:anywhere]">
               {itemsLine(o)}

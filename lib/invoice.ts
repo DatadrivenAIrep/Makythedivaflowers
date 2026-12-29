@@ -166,6 +166,7 @@ export function buildInvoiceModel(
           name: f.recipient.name,
           phone: phoneOrUndefined(f.recipient.phone),
           addressLines: [
+            ...(f.address.placeName ? [f.address.placeName] : []),
             f.address.street1,
             ...(f.address.street2 ? [f.address.street2] : []),
             `${f.address.city}, ${f.address.state} ${f.address.zip}`,

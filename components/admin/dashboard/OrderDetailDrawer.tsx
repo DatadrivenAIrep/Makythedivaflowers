@@ -343,6 +343,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
             </div>
             {f.method === "delivery" && addrLink && (
               <div>
+                {f.address.placeName && <div className="font-medium [overflow-wrap:anywhere]">{f.address.placeName}</div>}
                 <a href={addrLink} target="_blank" rel="noreferrer" className={LINK}>
                   {f.address.street1}, {f.address.city}, {f.address.state} {f.address.zip}
                 </a>

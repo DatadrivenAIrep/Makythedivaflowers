@@ -51,6 +51,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("DeliverSheet", () => {
+  it("names the place next to the street the driver is at", () => {
+    const f = order.fulfillment as Extract<Order["fulfillment"], { method: "delivery" }>;
+    render(
+      <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
+        <DeliverSheet order={{ ...order, fulfillment: { ...f, address: { ...f.address, placeName: "Fairchild Chapel" } } }}
+          onDelivered={() => {}} onClose={() => {}} prepare={prepare} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("Ana López · Fairchild Chapel, 12 Main St")).toBeDefined();
+  });
+
   it("delivers without photo: PATCH only", async () => {
     const done = wrap();
     fireEvent.click(screen.getByRole("button", { name: "Entregar sin foto" }));

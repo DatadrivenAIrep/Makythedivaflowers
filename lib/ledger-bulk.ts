@@ -106,7 +106,7 @@ export function ordersCsv(
       o.contact.email,
       f.recipient.name,
       f.recipient.phone,
-      address ? [address.street1, address.street2].filter(Boolean).join(", ") : undefined,
+      address ? [address.placeName, address.street1, address.street2].filter(Boolean).join(", ") : undefined,
       address?.city,
       address?.zip,
       items,

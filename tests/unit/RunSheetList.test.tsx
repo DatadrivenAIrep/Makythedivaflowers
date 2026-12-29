@@ -66,6 +66,14 @@ describe("RunSheetList", () => {
     expect(href).toContain(encodeURIComponent("1 Main St, Elsewhere, NY 11507"));
   });
 
+  it("shows the place name on its own line before the street", () => {
+    const o = deliveryOrder("p", "Reci Lugar", "11507");
+    if (o.fulfillment.method === "delivery") o.fulfillment.address.placeName = "Fairchild Chapel";
+    wrap(<RunSheetList orders={[o]} locale="es" {...handlers} />);
+    const place = screen.getByText("Fairchild Chapel");
+    expect(place.nextElementSibling?.textContent).toBe("1 Main St, Elsewhere 11507");
+  });
+
   it("renders no zone chip when the zip matches no delivery zone", () => {
     wrap(
       <RunSheetList

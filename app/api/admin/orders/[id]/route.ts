@@ -16,6 +16,7 @@ import { digitalCardView, getByOrder as getDigitalCard } from "@/lib/digital-car
 import { preferencesForRecipient } from "@/lib/date-preferences-storage";
 import { dateRewardsEnabled } from "@/lib/date-rewards-flags";
 import { getDeliveryPhoto, deliveryPhotoPath } from "@/lib/delivery-photos";
+import { withPlaceName } from "@/schemas/place-name";
 
 export const runtime = "nodejs";
 
@@ -70,7 +71,7 @@ const patchSchema = z.object({
   contact: z.object({ name: z.string().optional(), email: z.string().optional(), phone: z.string().optional() }).optional(),
   recipient: recipientSchema.optional(),
   fulfillmentMethod: z.enum(["in-store", "delivery", "pickup"]).optional(),
-  address: addressSchema.optional(),
+  address: withPlaceName(addressSchema).optional(),
   window: windowSchema.optional(),
   cardMessage: z.string().max(CARD_MESSAGE_MAX).optional(),
   funeral: z.boolean().optional(),
