@@ -162,11 +162,11 @@ export function setPartnerStatus(id: string, status: "active" | "paused" | "ende
   });
 }
 
-function monthOf(day: string): string {
+export function monthOf(day: string): string {
   return day.slice(0, 7);
 }
 
-function nextMonth(month: string): string {
+export function nextMonth(month: string): string {
   const [y, m] = month.split("-").map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 }

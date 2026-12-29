@@ -26,6 +26,14 @@ describe("comisión", () => {
     expect(r.lines.reduce((s, l) => s + l.commissionCents, 0)).toBe(r.commissionCents);
     expect(r.lines.every((l) => Number.isInteger(l.commissionCents))).toBe(true);
   });
+  it("al cruzar la cifra con centavos sueltos en las dos tasas redondea una sola vez", () => {
+    // 333 × 20% = 66.6 y 5 × 30% = 1.5: juntos 68.1 → 68. Redondear cada tasa daría 67 + 2 = 69.
+    const terms = { ...T, thresholdCents: 333 };
+    expect(commissionOn(338, terms)).toBe(68);
+    const r = computeCommission([{ orderId: "a", baseCents: 200 }, { orderId: "b", baseCents: 138 }], terms);
+    expect(r.lines.map((l) => l.commissionCents)).toEqual([40, 28]);
+    expect(r.commissionCents).toBe(68);
+  });
   it("sin pedidos todo es cero", () => {
     expect(computeCommission([], T)).toEqual({ lines: [], salesCents: 0, commissionCents: 0 });
   });
