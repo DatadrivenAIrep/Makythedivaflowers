@@ -738,7 +738,10 @@ describe("personas del portal y aviso", () => {
     const button = people().getByRole("button", { name }) as HTMLButtonElement;
     act(() => { button.click(); button.click(); });
   };
-  const RESULT = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, dryRun: false };
+  const RESULT = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, recentUnconfirmed: 0, gone: 0, dryRun: false };
+  const AT = "2027-03-10T15:00:00.000Z";
+  const told = (...people: [string, "sent" | "unconfirmed" | "failed" | "skipped"][]) =>
+    [{ statementId: "st_1", people: people.map(([name, outcome]) => ({ name, outcome, at: AT })) }];
   async function notify(notified: object, fresh: Partial<PartnerDetail> = {}) {
     const mock = stub(() => json({ ...ready(fresh), notified }));
     wrap(ready());
@@ -794,7 +797,7 @@ describe("personas del portal y aviso", () => {
   });
 
   it("avisar enseña nombres y el texto exacto, y manda a quién se vio, una vez", async () => {
-    const mock = stub(() => json({ ...ready({ notices: [{ statementId: "st_1", sent: 2, lastAt: "2027-03-10T15:00:00.000Z" }] }), notified: { ...RESULT, sent: 2 } }));
+    const mock = stub(() => json({ ...ready({ notices: told(["Ana", "sent"], ["Bea", "sent"]) }), notified: { ...RESULT, sent: 2 } }));
     wrap(ready());
     click("Avisar FC-1001");
     expect(writes(mock)).toHaveLength(0);
@@ -824,6 +827,31 @@ describe("personas del portal y aviso", () => {
     expect(reports().getByRole("alert")).toHaveTextContent(
       /Aviso de FC-1001: 1 enviado, 1 falló\. 1 sin confirmar: puede que haya salido\. Espera 10 minutos antes de repetir\.$/,
     );
+  });
+
+  it("tocar otra vez algo sin confirmar no parece un éxito", async () => {
+    await notify({ ...RESULT, recent: 2, recentUnconfirmed: 1 });
+    expect(reports().queryByRole("status")).toBeNull();
+    expect(reports().getByRole("alert")).toHaveTextContent(
+      "Aviso de FC-1001: 1 ya tenía un aviso de los últimos 10 minutos. 1 sin confirmar: puede que haya salido.",
+    );
+  });
+
+  it("al recargar siguen a la vista, por nombre, quien quedó sin confirmar y quien falló", () => {
+    wrap(ready({ notices: told(["Ana", "sent"], ["Bea", "unconfirmed"], ["Luz", "failed"], ["Eva", "skipped"]) }));
+    expect(reports().getByText("Avisado: Ana · 10 mar 2027, 10:00")).toBeInTheDocument();
+    expect(reports().getByText("Sin confirmar: Bea · Falló el envío: Luz · Pidió no recibir mensajes: Eva")).toBeInTheDocument();
+  });
+
+  it("si nadie quedó avisado, no dice que sí", () => {
+    wrap(ready({ notices: told(["Bea", "unconfirmed"]) }));
+    expect(reports().getByText("Sin confirmar: Bea")).toBeInTheDocument();
+    expect(reports().queryByText(/^Avisado/)).toBeNull();
+  });
+
+  it("dice si alguien ya no tenía acceso al enviar", async () => {
+    await notify({ ...RESULT, sent: 1, gone: 1 });
+    expect(reports().getByRole("status")).toHaveTextContent("Aviso de FC-1001: 1 enviado, 1 ya no tiene acceso.");
   });
 
   it("si nada se confirmó, solo dice eso", async () => {

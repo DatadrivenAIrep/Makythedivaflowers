@@ -86,6 +86,13 @@ export function getByPhone(phone: string): Customer | null {
   return row ? rowToCustomer(row) : null;
 }
 
+/** Distinct candidate stored forms of a number, most-specific first. */
+function storedForms(phone: string): string[] {
+  const digits = normalizePhone(phone);
+  const last10 = digits.slice(-10);
+  return Array.from(new Set([digits, last10, `1${last10}`])).filter(Boolean);
+}
+
 /**
  * Resolve a customer from an inbound phone number (e.g. Twilio's E.164 `From`)
  * when we can't assume it matches the stored digit-format. Stored phones are
@@ -94,15 +101,21 @@ export function getByPhone(phone: string): Customer | null {
  */
 export function getByPhoneUS(phone: string): Customer | null {
   runMigrations();
-  const digits = normalizePhone(phone);
-  const last10 = digits.slice(-10);
-  // Distinct candidate stored forms, most-specific first.
-  const candidates = Array.from(new Set([digits, last10, `1${last10}`])).filter(Boolean);
+  const candidates = storedForms(phone);
   const placeholders = candidates.map(() => "?").join(", ");
   const row = getDb()
     .prepare(`SELECT * FROM customers WHERE phone IN (${placeholders}) LIMIT 1`)
     .get(...candidates) as CustomerRow | undefined;
   return row ? rowToCustomer(row) : null;
+}
+
+/** True when any customer saved with this number asked for no messages: the same one can be there with and without its 1. */
+export function phoneOptedOut(phone: string): boolean {
+  runMigrations();
+  const candidates = storedForms(phone);
+  return !!getDb()
+    .prepare(`SELECT 1 FROM customers WHERE messaging_channel = 'none' AND phone IN (${candidates.map(() => "?").join(", ")}) LIMIT 1`)
+    .get(...candidates);
 }
 
 export type UpsertInput = {

@@ -45,13 +45,24 @@ export default function StatementsCard({ locale, statements, paidThisYearCents, 
     return [t("paid_on", { date: date(s.paidOn) }), s.paidMethod && t(`method_${s.paidMethod}`), s.paidReference].filter(Boolean).join(" · ");
   }
 
-  /** The clock of the server and the browser's may be written with different spaces. */
+  /** Names only when someone was not told: the usual case stays one short line. */
   function told(s: CommissionStatement) {
-    const notice = notices.find((n) => n.statementId === s.id);
-    return notice && (
-      <p suppressHydrationWarning className="text-[13px] text-mute-600">
-        {t("notified_line", { count: notice.sent, when: shopDateTime(notice.lastAt, locale) })}
-      </p>
+    const people = notices.find((n) => n.statementId === s.id)?.people ?? [];
+    const names = (outcome: (typeof people)[number]["outcome"]) => people.filter((p) => p.outcome === outcome).map((p) => p.name);
+    const sent = people.filter((p) => p.outcome === "sent");
+    const when = sent.length > 0 && shopDateTime(sent.map((p) => p.at).sort().at(-1)!, locale);
+    const rest = (["unconfirmed", "failed", "skipped"] as const)
+      .filter((o) => names(o).length > 0).map((o) => t(`notice_${o}`, { count: names(o).length, names: names(o).join(", ") })).join(" · ");
+    return (
+      <>
+        {/* The server and the browser may write the time with different spaces. */}
+        {when && (
+          <p suppressHydrationWarning className="text-[13px] text-mute-600 [overflow-wrap:anywhere]">
+            {rest ? t("notice_sent", { names: names("sent").join(", "), when }) : t("notified_line", { count: sent.length, when })}
+          </p>
+        )}
+        {rest && <p className="text-[13px] font-medium text-admin-urgent-ink [overflow-wrap:anywhere]">{rest}</p>}
+      </>
     );
   }
 

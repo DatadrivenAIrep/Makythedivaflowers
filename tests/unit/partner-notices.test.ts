@@ -68,7 +68,9 @@ type Notice = { person_id: string; status: string; error: string | null; created
 const rows = () => getDb().prepare("SELECT person_id, status, error, created_at FROM commission_statement_notices ORDER BY rowid").all() as Notice[];
 const reached = () => sendSms.mock.calls.map(([to]) => to).sort();
 const refused = (code: string) => expect(notifyStatement(sid, NOW)).rejects.toMatchObject({ code });
-const NONE = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, dryRun: false };
+const NONE = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, recentUnconfirmed: 0, gone: 0, dryRun: false };
+/** Who the report's lasting line names, and as what. */
+const line = () => listNotices(h).flatMap((n) => n.people.map((p) => `${p.name}: ${p.outcome}`));
 
 describe("el texto", () => {
   const s = { number: "FC-1001", month: "2027-01", totalCents: 136_000 };
@@ -110,7 +112,9 @@ describe("avisar", () => {
       [ANA, noticeText(statement, slug!, "en")], [BEA, noticeText(statement, slug!, "es")],
     ]));
     expect(rows()).toEqual([ana, bea].map((p) => ({ person_id: p.id, status: "sent", error: null, created_at: NOW.toISOString() })));
-    expect(listNotices(h)).toEqual([{ statementId: sid, sent: 2, lastAt: NOW.toISOString() }]);
+    expect(listNotices(h)).toEqual([{
+      statementId: sid, people: ["Ana", "Bea"].map((name) => ({ name, outcome: "sent", at: NOW.toISOString() })),
+    }]);
   });
 
   it("dos llamadas a la vez mandan un solo SMS por persona, y la reserva va antes del envío", async () => {
@@ -124,7 +128,7 @@ describe("avisar", () => {
       return { sid: "SM1" };
     });
     const [a, b] = await Promise.all([notifyStatement(sid, NOW), notifyStatement(sid, NOW)]);
-    expect([a, b]).toEqual([{ ...NONE, sent: 2 }, { ...NONE, recent: 2 }]);
+    expect([a, b]).toEqual([{ ...NONE, sent: 2 }, { ...NONE, recent: 2, recentUnconfirmed: 2 }]);
     expect(reached()).toEqual([ANA, BEA]);
   });
 
@@ -135,16 +139,19 @@ describe("avisar", () => {
     expect(await notifyStatement(sid, minutes(11))).toEqual({ ...NONE, sent: 1 });
     expect(sendSms).toHaveBeenCalledTimes(2);
     // Twice to one person is still one person told.
-    expect(listNotices(h)).toEqual([{ statementId: sid, sent: 1, lastAt: minutes(11).toISOString() }]);
+    expect(listNotices(h)).toEqual([{ statementId: sid, people: [{ name: "Ana", outcome: "sent", at: minutes(11).toISOString() }] }]);
   });
 
   it("un envío que quedó a medias frena 10 minutos y luego deja repetir", async () => {
     const ana = add("Ana", ANA);
     getDb().prepare("INSERT INTO commission_statement_notices VALUES ('n', ?, ?, 'sending', NULL, ?)").run(sid, ana.id, NOW.toISOString());
-    expect(await notifyStatement(sid, minutes(5))).toEqual({ ...NONE, recent: 1 });
+    expect(await notifyStatement(sid, minutes(5))).toEqual({ ...NONE, recent: 1, recentUnconfirmed: 1 });
     expect(sendSms).not.toHaveBeenCalled();
-    expect(listNotices(h)).toEqual([]);
-    expect(await notifyStatement(sid, minutes(11))).toEqual({ ...NONE, sent: 1 });
+    // Still so once it may be repeated: time does not confirm it.
+    at(minutes(30).toISOString());
+    expect(line()).toEqual(["Ana: unconfirmed"]);
+    expect(await notifyStatement(sid, minutes(31))).toEqual({ ...NONE, sent: 1 });
+    expect(line()).toEqual(["Ana: sent"]);
   });
 
   it("un fallo no detiene a los demás, y se puede repetir enseguida solo a quien le falló", async () => {
@@ -182,6 +189,7 @@ describe("avisar", () => {
   it.each([
     ["sin respuesta a tiempo", { code: "ECONNABORTED" }, "ECONNABORTED"],
     ["conexión cortada", { code: "ECONNRESET" }, "ECONNRESET"],
+    ["408", { status: 408, code: 20408 }, "20408"],
     ["503", { status: 503 }, "503"],
     ["500 con código de Twilio", { status: 500, code: 20500 }, "20500"],
     ["algo inesperado", {}, "Error"],
@@ -191,8 +199,8 @@ describe("avisar", () => {
     expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, unknown: 1 });
     expect(rows()).toMatchObject([{ status: "sending", error: saved }]);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(ANA);
-    expect(listNotices(h)).toEqual([]);
-    expect(await notifyStatement(sid, minutes(9))).toEqual({ ...NONE, recent: 1 });
+    expect(line()).toEqual(["Ana: unconfirmed"]);
+    expect(await notifyStatement(sid, minutes(9))).toEqual({ ...NONE, recent: 1, recentUnconfirmed: 1 });
     expect(sendSms).toHaveBeenCalledTimes(1);
     expect(await notifyStatement(sid, minutes(11))).toEqual({ ...NONE, sent: 1 });
   });
@@ -217,7 +225,8 @@ describe("avisar", () => {
       if (to === "5165550104") throw Object.assign(new Error("x"), { code: "ETIMEDOUT" });
       return { sid: "SM1" };
     });
-    expect(await notifyStatement(sid, NOW)).toEqual({ sent: 1, skipped: 1, failed: 1, unknown: 1, recent: 1, dryRun: false });
+    expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, sent: 1, skipped: 1, failed: 1, unknown: 1, recent: 1 });
+    expect(line().sort()).toEqual(["Ana: sent", "Bea: skipped", "Eva: unconfirmed", "Luz: failed", "Sol: sent"]);
   });
 
   it("quien pidió no recibir mensajes no recibe, lo diga la tienda o Twilio", async () => {
@@ -238,8 +247,27 @@ describe("avisar", () => {
     const ana = add("Ana", ANA), bea = add("Bea", BEA);
     add("Luz", LUZ);
     removePerson(h, bea.id);
-    expect(await notifyStatement(sid, NOW, [ana.id, bea.id])).toEqual({ ...NONE, sent: 1 });
+    expect(await notifyStatement(sid, NOW, [ana.id, bea.id])).toEqual({ ...NONE, sent: 1, gone: 1 });
     expect(reached()).toEqual([ANA]);
+  });
+
+  it("un fallo queda a la vista hasta que un envío bueno lo reemplaza, aunque ya no esté", async () => {
+    const ana = add("Ana", ANA);
+    sendSms.mockRejectedValueOnce(Object.assign(new Error("x"), { status: 400, code: 21211 }));
+    await notifyStatement(sid, NOW);
+    expect(line()).toEqual(["Ana: failed"]);
+    await notifyStatement(sid, minutes(1));
+    expect(line()).toEqual(["Ana: sent"]);
+    removePerson(h, ana.id);
+    expect(line()).toEqual(["Ana: sent"]);
+  });
+
+  it("si el mismo número es dos clientes, basta con que uno haya pedido no recibir", async () => {
+    add("Ana", ANA);
+    upsertOnOrder({ name: "Cliente", phone: ANA, orderAt: NOW.toISOString() });
+    optOut(`1${ANA}`);
+    expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, skipped: 1 });
+    expect(sendSms).not.toHaveBeenCalled();
   });
 
   it("un mismo celular recibe uno: repetido en los datos, o sacado y vuelto a agregar", async () => {
@@ -259,9 +287,13 @@ describe("avisar", () => {
     expect(await notifyStatement(sid, NOW)).toEqual({ ...NONE, sent: 1, dryRun: true });
     expect(await notifyStatement(sid, minutes(1))).toEqual({ ...NONE, recent: 1, dryRun: true });
     expect(sendSms).not.toHaveBeenCalled();
+    optOut(BEA);
+    add("Bea", BEA);
+    expect(await notifyStatement(sid, minutes(1))).toMatchObject({ skipped: 1 });
     expect(listNotices(h)).toEqual([]);
+    updateCustomer(upsertOnOrder({ name: "Bea", phone: BEA, orderAt: NOW.toISOString() }).id, { messagingChannel: "sms" });
     vi.stubEnv("TWILIO_DRY_RUN", "false");
-    expect(await notifyStatement(sid, minutes(2))).toEqual({ ...NONE, sent: 1 });
+    expect(await notifyStatement(sid, minutes(2))).toEqual({ ...NONE, sent: 2 });
   });
 });
 
@@ -303,7 +335,7 @@ describe("la ruta", () => {
     const body = await res.json();
     expect(body.notified).toEqual({ ...NONE, sent: 1 });
     expect(body.partner.id).toBe(h);
-    expect(body.notices).toEqual([{ statementId: sid, sent: 1, lastAt: expect.any(String) }]);
+    expect(body.notices).toEqual([{ statementId: sid, people: [{ name: "Ana", outcome: "sent", at: expect.any(String) }] }]);
   });
 
   it("401 sin sesión, 400 sin personas, 404, 409 y 503, sin mandar nada", async () => {

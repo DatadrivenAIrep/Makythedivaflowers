@@ -230,17 +230,18 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   }
 
   /** Counts everyone, so that a failure shows beside what did go out. */
-  function noticeOutcome(number: string, { sent, skipped, failed, unknown, recent, dryRun }: NoticeResult): Outcome {
-    const counts = { failed, skipped, recent, ...(dryRun ? {} : { sent }) };
-    const parts = (["sent", "failed", "skipped", "recent"] as const).filter((k) => counts[k]).map((k) => t(`notified_${k}`, { count: counts[k]! }));
+  function noticeOutcome(number: string, { sent, skipped, failed, unknown, recent, recentUnconfirmed, gone, dryRun }: NoticeResult): Outcome {
+    const unconfirmed = unknown + recentUnconfirmed;
+    const counts = { failed, skipped, gone, recent: recent - recentUnconfirmed, ...(dryRun ? {} : { sent }) };
+    const parts = (["sent", "failed", "skipped", "recent", "gone"] as const).filter((k) => counts[k]).map((k) => t(`notified_${k}`, { count: counts[k]! }));
     const text = [
       dryRun && t("notified_dry_run", { count: sent }),
       parts.length > 0 && t("notified_done", { number, what: parts.join(", ") }),
-      unknown > 0 && t("notified_unknown", { count: unknown }),
+      unconfirmed > 0 && t("notified_unknown", { count: unconfirmed }),
       // Only when nothing asks to wait.
-      failed > 0 && unknown === 0 && t("notified_retry"),
+      failed > 0 && unconfirmed === 0 && t("notified_retry"),
     ].filter(Boolean).join(" ");
-    return { ok: !dryRun && failed + unknown === 0 && sent + recent > 0, text };
+    return { ok: !dryRun && failed + unconfirmed === 0 && sent + recent > 0, text };
   }
 
   function askNotify(s: CommissionStatement) {
