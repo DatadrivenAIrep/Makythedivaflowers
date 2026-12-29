@@ -14,6 +14,7 @@ import { deliveryZoneRank, findDeliveryZoneByZip } from "@/lib/delivery-zones";
 import { mapsDirectionsUrl } from "@/lib/maps-url";
 import { groupRunSheetByZone } from "@/lib/run-sheet-zones";
 import { formatClock } from "@/lib/format";
+import { streetLine } from "@/lib/address-key";
 import type { Order } from "@/types/order";
 
 const SLOT_ORDER = ["morning", "midday", "afternoon", "evening"] as const;
@@ -102,7 +103,7 @@ function RunSheetRow({ o, lang, onOpen, onAdvance, hasPhoto }: RowProps) {
             {f.address.placeName && (
               <p className={`text-[15px] font-semibold [overflow-wrap:anywhere] ${ink}`}>{f.address.placeName}</p>
             )}
-            <p className={`text-[15px] [overflow-wrap:anywhere] ${ink}`}>{f.address.street1}, {f.address.city} {f.address.zip}</p>
+            <p className={`text-[15px] [overflow-wrap:anywhere] ${ink}`}>{`${streetLine(f.address)}, ${f.address.city} ${f.address.zip}`}</p>
             <p className="mt-0.5 text-sm text-mute-600 [overflow-wrap:anywhere]">
               {itemsLine(o)}
               {addons.length > 0 && <span className="text-admin-good-ink"> + {addons.join(", ")}</span>}

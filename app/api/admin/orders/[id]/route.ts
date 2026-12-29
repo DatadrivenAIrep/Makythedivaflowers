@@ -69,7 +69,11 @@ const addressSchema = z.object({
   city: z.string(), state: z.string(), zip: z.string(), country: z.literal("US"),
 });
 const recipientSchema = z.object({ name: z.string().optional(), phone: z.string().optional() });
-const windowSchema = z.object({ date: z.string(), slot: z.enum(["morning", "midday", "afternoon", "evening"]) });
+const windowSchema = z.object({
+  date: z.string(), slot: z.enum(["morning", "midday", "afternoon", "evening"]),
+  // Without this the exact hour the form sends is dropped on every edit.
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time_invalid").optional(),
+});
 const lineSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("catalog"), productId: z.string(), variantId: z.string(), addOnIds: z.array(z.string()), qty: z.number().int().positive() }),
   z.object({ kind: z.literal("custom"), title: z.string(), priceCents: z.number().int().nonnegative(), designerNotes: z.string().optional(), qty: z.number().int().positive() }),

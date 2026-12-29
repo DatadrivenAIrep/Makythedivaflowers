@@ -9,6 +9,7 @@ import type {
   Order, OrderFulfillment, CartLine, FieldDiff, OrderTotals,
   Recipient, DeliveryWindow, OrderChange,
 } from "@/types/order";
+import { streetLine } from "@/lib/address-key";
 import type { Address } from "@/types/address";
 import type { TaxExemptRequest } from "@/types/tax-exempt";
 
@@ -110,7 +111,7 @@ export function diffOrders(before: Order, after: Order): FieldDiff[] {
   const bAddr = before.fulfillment.method === "delivery" ? before.fulfillment.address : null;
   const aAddr = after.fulfillment.method === "delivery" ? after.fulfillment.address : null;
   const fmtAddr = (x: Address | null) =>
-    x ? `${x.placeName ? `${x.placeName}, ` : ""}${x.street1}, ${x.city}, ${x.state} ${x.zip}` : null;
+    x ? `${x.placeName ? `${x.placeName}, ` : ""}${streetLine(x)}, ${x.city}, ${x.state} ${x.zip}` : null;
   push("fulfillment.address", "Dirección", fmtAddr(bAddr), fmtAddr(aAddr));
 
   const bWin = before.fulfillment.method !== "in-store" ? before.fulfillment.window : null;

@@ -25,6 +25,7 @@ import DeliverSheet from "./DeliverSheet";
 import InvoiceSendPanel from "./InvoiceSendPanel";
 import OrderReferral from "./OrderReferral";
 import { hasDigitalCard } from "@/lib/digital-card-offer";
+import { streetLine } from "@/lib/address-key";
 import type { Order, OrderChange } from "@/types/order";
 import type { OrderEditPatch } from "@/lib/order-edit";
 import type { DigitalCardView } from "@/types/digital-card";
@@ -349,7 +350,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
               <div>
                 {f.address.placeName && <div className="font-medium [overflow-wrap:anywhere]">{f.address.placeName}</div>}
                 <a href={addrLink} target="_blank" rel="noreferrer" className={LINK}>
-                  {f.address.street1}, {f.address.city}, {f.address.state} {f.address.zip}
+                  {streetLine(f.address)}, {f.address.city}, {f.address.state} {f.address.zip}
                 </a>
               </div>
             )}

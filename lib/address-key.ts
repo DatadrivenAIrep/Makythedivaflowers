@@ -11,3 +11,8 @@ export function addressKey(a: Pick<Address, "street1" | "street2" | "zip">): str
 export function sameAddress(a: Pick<Address, "street1" | "street2" | "zip">, b: Pick<Address, "street1" | "street2" | "zip">): boolean {
   return addressKey(a) === addressKey(b);
 }
+
+/** Street and apartment as people read them: "1 Main St, Apt 4B". */
+export function streetLine(a: Pick<Address, "street1" | "street2">): string {
+  return a.street2 ? `${a.street1}, ${a.street2}` : a.street1;
+}

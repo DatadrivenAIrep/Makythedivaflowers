@@ -43,6 +43,19 @@ describe("PATCH /api/admin/orders/[id]", () => {
     expect(body.change).not.toBeNull();
   });
 
+  it("keeps the exact delivery time the form sends", async () => {
+    seed("p-time");
+    const send = (window: unknown) => PATCH(authedReq({ window }), { params: Promise.resolve({ id: "p-time" }) });
+    const set = await (await send({ date: "2026-07-01", slot: "midday", time: "14:30" })).json();
+    expect(set.order.fulfillment.window.time).toBe("14:30");
+    const again = await (await send({ date: "2026-07-01", slot: "midday", time: "14:30" })).json();
+    expect(again.change).toBeNull();
+    // Choosing a flexible slot drops the time.
+    const flexible = await (await send({ date: "2026-07-01", slot: "midday" })).json();
+    expect(flexible.order.fulfillment.window.time).toBeUndefined();
+    expect((await send({ date: "2026-07-01", slot: "midday", time: "25:00" })).status).toBe(400);
+  });
+
   it("401 without a session cookie", async () => {
     seed("p2");
     const res = await PATCH(

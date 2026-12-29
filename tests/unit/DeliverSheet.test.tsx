@@ -55,11 +55,11 @@ describe("DeliverSheet", () => {
     const f = order.fulfillment as Extract<Order["fulfillment"], { method: "delivery" }>;
     render(
       <NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>
-        <DeliverSheet order={{ ...order, fulfillment: { ...f, address: { ...f.address, placeName: "Fairchild Chapel" } } }}
+        <DeliverSheet order={{ ...order, fulfillment: { ...f, address: { ...f.address, placeName: "Fairchild Chapel", street2: "Room 2" } } }}
           onDelivered={() => {}} onClose={() => {}} prepare={prepare} />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByText("Ana López · Fairchild Chapel, 12 Main St")).toBeDefined();
+    expect(screen.getByText("Ana López · Fairchild Chapel, 12 Main St, Room 2")).toBeDefined();
   });
 
   it("delivers without photo: PATCH only", async () => {
