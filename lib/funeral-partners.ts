@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
+import { usPhone10 } from "@/lib/format";
 import { computeDeliveryCentsForZip } from "@/lib/totals";
 import type { Address } from "@/types/address";
 import type { Partner, PartnerStatus, Terms } from "@/types/funeral-partner";
@@ -58,14 +59,19 @@ function toPartner(r: Row): Partner {
   };
 }
 
-export function getPartner(id: string): Partner | null {
-  runMigrations();
+/** Never migrates, so it is safe inside a transaction. The caller must have migrated. */
+export function readPartner(id: string): Partner | null {
   const row = getDb().prepare("SELECT * FROM funeral_homes WHERE id = ?").get(id) as Row | undefined;
   return row ? toPartner(row) : null;
 }
 
+export function getPartner(id: string): Partner | null {
+  runMigrations();
+  return readPartner(id);
+}
+
 function requirePartner(id: string): Partner {
-  const partner = getPartner(id);
+  const partner = readPartner(id);
   if (!partner) throw new PartnerError("partner_not_found");
   return partner;
 }
@@ -118,10 +124,9 @@ export function updatePartner(
     if (patch.w9Received !== undefined) sets.w9_received = patch.w9Received ? 1 : 0;
     if (patch.notes !== undefined) sets.notes = patch.notes;
     if (patch.phone !== undefined) {
-      const digits = patch.phone.replace(/\D/g, "").slice(-10);
-      // Empty clears it; a half-typed number leaves the saved one alone.
-      if (digits.length === 10) sets.phone = digits;
-      else if (!patch.phone.trim()) sets.phone = null;
+      const phone = usPhone10(patch.phone);
+      if (!phone && patch.phone.trim()) throw new PartnerError("phone_invalid");
+      sets.phone = phone;
     }
     const columns = Object.keys(sets);
     if (columns.length > 0) {
@@ -146,7 +151,10 @@ export function setPartnerStatus(id: string, status: "active" | "paused" | "ende
         insertTerms(id, monthOf(today), DEFAULT_TERMS);
       }
     } else {
-      if (cur.status === "none") throw new PartnerError("partner_not_found");
+      // An ended partnership only goes back to active.
+      if (cur.status === "none" || (cur.status === "ended" && status === "paused")) {
+        throw new PartnerError("status_invalid");
+      }
       db.prepare("UPDATE funeral_homes SET status = ?, ended_on = ? WHERE id = ?")
         .run(status, status === "ended" ? (cur.endedOn ?? today) : null, id);
     }

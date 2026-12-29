@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { addressKey } from "@/lib/address-key";
 import { withTransaction } from "@/lib/db-tx";
+import { usPhone10 } from "@/lib/format";
 import { PartnerError } from "@/lib/funeral-partners";
 import type { Address } from "@/types/address";
 import type { PartnerStatus } from "@/types/funeral-partner";
@@ -43,11 +44,11 @@ export function listFuneralHomes(): FuneralHome[] {
 
 export function addFuneralHome(input: { name: string; phone?: string; address: Address }): FuneralHome {
   runMigrations();
-  const phone = (input.phone ?? "").replace(/\D/g, "").slice(-10);
+  const phone = usPhone10(input.phone);
   const home: FuneralHome = {
     id: newId(),
     name: input.name.trim(),
-    ...(phone.length === 10 ? { phone } : {}),
+    ...(phone ? { phone } : {}),
     address: input.address,
     partnerStatus: "none",
   };

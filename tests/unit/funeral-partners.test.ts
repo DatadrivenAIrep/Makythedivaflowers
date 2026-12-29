@@ -14,6 +14,19 @@ import {
 import type { Order } from "@/types/order";
 import type { Address } from "@/types/address";
 
+const migratedInTransaction = vi.hoisted(() => [] as boolean[]);
+vi.mock("@/lib/db-migrate", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db-migrate")>();
+  const { inTransaction } = await import("@/lib/db-tx");
+  return {
+    ...actual,
+    runMigrations: () => {
+      migratedInTransaction.push(inTransaction());
+      actual.runMigrations();
+    },
+  };
+});
+
 vi.mock("@/lib/order-dispatch", () => ({
   dispatchOutForDelivery: vi.fn(),
   dispatchDelivered: vi.fn(),
@@ -125,6 +138,23 @@ describe("activación y slug", () => {
     expect(cleared.phone).toBeUndefined();
   });
 
+  it("un teléfono incompleto responde phone_invalid y deja el guardado", () => {
+    const h = add();
+    updatePartner(h.id, { phone: "+1 (516) 555-0300" });
+    expectCode(() => updatePartner(h.id, { phone: "555-03", notes: "x" }), "phone_invalid");
+    expect(getPartner(h.id)).toMatchObject({ phone: "5165550300", notes: null });
+  });
+
+  it("las escrituras no migran dentro de su transacción", () => {
+    const h = add();
+    migratedInTransaction.length = 0;
+    updatePartner(h.id, { notes: "x" });
+    setPartnerStatus(h.id, "active", "2027-01-10");
+    setTerms(h.id, CHANGED, "2027-01-10");
+    expect(migratedInTransaction.length).toBeGreaterThan(0);
+    expect(migratedInTransaction).not.toContain(true);
+  });
+
   it("una funeraria inexistente responde partner_not_found", () => {
     expect(getPartner("fh_nada")).toBeNull();
     expectCode(() => updatePartner("fh_nada", { notes: "x" }), "partner_not_found");
@@ -150,8 +180,18 @@ describe("estados", () => {
 
   it("no pausa ni termina una funeraria que nunca fue asociada", () => {
     const h = add();
-    expectCode(() => setPartnerStatus(h.id, "paused", "2027-01-10"), "partner_not_found");
-    expectCode(() => setPartnerStatus(h.id, "ended", "2027-01-10"), "partner_not_found");
+    expectCode(() => setPartnerStatus(h.id, "paused", "2027-01-10"), "status_invalid");
+    expectCode(() => setPartnerStatus(h.id, "ended", "2027-01-10"), "status_invalid");
+    expect(getPartner(h.id)).toMatchObject({ status: "none", endedOn: null });
+  });
+
+  it("una terminada no se pausa: solo vuelve a activa", () => {
+    const h = add();
+    setPartnerStatus(h.id, "active", "2027-01-10");
+    setPartnerStatus(h.id, "ended", "2027-02-01");
+    expectCode(() => setPartnerStatus(h.id, "paused", "2027-02-02"), "status_invalid");
+    expect(getPartner(h.id)).toMatchObject({ status: "ended", endedOn: "2027-02-01" });
+    expect(setPartnerStatus(h.id, "active", "2027-02-03")).toMatchObject({ status: "active", endedOn: null });
   });
 
   it("listPartners trae solo asociadas, por nombre; listFuneralHomes dice el estado de todas", () => {
@@ -257,6 +297,31 @@ describe("borrado", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "has_partnership" });
     expect(listFuneralHomes()).toHaveLength(2);
+  });
+
+  it("no se borra una con reportes, aunque ya no figure como asociada", () => {
+    const h = add();
+    getDb()
+      .prepare(
+        `INSERT INTO commission_statements (id, number, home_id, month, terms_json, lines_json, adjustments_json,
+           sales_cents, commission_cents, adjustments_cents, total_cents, due_date, status, created_at)
+         VALUES ('s1', 'C-1001', ?, '2027-01', '{}', '[]', '[]', 0, 0, 0, 0, '2027-02-15', 'open', '2027-02-01T00:00:00Z')`,
+      )
+      .run(h.id);
+    expectCode(() => removeFuneralHome(h.id), "has_partnership");
+    expect(listFuneralHomes()).toHaveLength(1);
+  });
+
+  it("no se borra una con ajustes de comisión", () => {
+    const h = add();
+    getDb()
+      .prepare(
+        `INSERT INTO commission_adjustments (id, home_id, amount_cents, reason, kind, actor, created_at)
+         VALUES ('a1', ?, 500, 'saldo', 'manual', 'maky', '2027-02-01T00:00:00Z')`,
+      )
+      .run(h.id);
+    expectCode(() => removeFuneralHome(h.id), "has_partnership");
+    expect(listFuneralHomes()).toHaveLength(1);
   });
 
   it("una no asociada con condiciones guardadas sí se borra", () => {

@@ -37,6 +37,12 @@ export function formatPhoneUS(digits: string): string {
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 }
 
+/** The 10 digits of a US phone, with or without country code; null when there are fewer. */
+export function usPhone10(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "").slice(-10);
+  return digits.length === 10 ? digits : null;
+}
+
 /** WhatsApp only finds a US number with its country code; the shop saves most of them as 10 digits. A "+" says the code is already there. */
 export function whatsappHref(phone: string): string {
   const digits = phone.replace(/\D/g, "");
