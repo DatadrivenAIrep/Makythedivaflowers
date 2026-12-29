@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CaretDown, FileText, FlowerTulip, House, LinkSimple } from "@phosphor-icons/react/dist/ssr";
+import { CaretDown, FileText, FlowerTulip, House, LinkSimple, X } from "@phosphor-icons/react/dist/ssr";
 import { PortalBrand } from "@/components/partners/PortalBrand";
 import { PortalLanguage } from "@/components/partners/PortalLanguage";
 import { SelectInput } from "@/components/ui/form/SelectInput";
@@ -27,19 +27,37 @@ export function PortalShell({ locale, home, homes, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const base = `/${locale}/partners/${home.slug}`;
+  const [stillIn, setStillIn] = useState(false);
+  const signOutRef = useRef<HTMLButtonElement>(null);
 
   return (
     <div lang={locale} className="min-h-[100dvh] bg-bone pb-[calc(env(safe-area-inset-bottom)+5rem)] text-ink md:pb-0">
       <header className="mx-auto max-w-5xl px-5 pb-5 pt-3 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <Link href={base} className="-ml-1">
+          <Link href={base} className="-ml-1 inline-flex min-h-11 items-center">
             <PortalBrand />
           </Link>
           <div className="flex items-center">
             <PortalLanguage locale={locale} />
-            <SignOut locale={locale} />
+            <SignOut locale={locale} buttonRef={signOutRef} onFailed={setStillIn} />
           </div>
         </div>
+        {stillIn && (
+          <div role="alert" className="mt-3 flex items-start gap-2 rounded-2xl border border-error/30 py-2 pl-4 pr-2 text-base leading-relaxed text-error">
+            <p className="flex-1 py-2">{t("sign_out_failed")}</p>
+            <button
+              type="button"
+              aria-label={t("close_message")}
+              onClick={() => {
+                setStillIn(false);
+                signOutRef.current?.focus();
+              }}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full"
+            >
+              <X aria-hidden size={18} />
+            </button>
+          </div>
+        )}
         {homes.length > 1 ? (
           <div className="relative mt-4 max-w-xl">
             <SelectInput
@@ -104,39 +122,38 @@ export function PortalShell({ locale, home, homes, children }: Props) {
   );
 }
 
-function SignOut({ locale }: { locale: Locale }) {
+type SignOutProps = {
+  locale: Locale;
+  buttonRef: React.Ref<HTMLButtonElement>;
+  onFailed: (failed: boolean) => void;
+};
+
+function SignOut({ locale, buttonRef, onFailed }: SignOutProps) {
   const t = useTranslations("partner_portal.frame");
   const router = useRouter();
-  const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
 
   async function signOut() {
     if (inFlight.current) return;
     inFlight.current = true;
-    setFailed(false);
+    onFailed(false);
     const done = await fetch("/api/partners/sign-out", { method: "POST" }).then((r) => r.ok, () => false);
     if (!done) {
       inFlight.current = false;
-      return setFailed(true);
+      return onFailed(true);
     }
     router.replace(`/${locale}/partners`);
     router.refresh();
   }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={signOut}
-        className="inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap pl-2 text-sm text-ink/70 underline-offset-4 hover:text-ink hover:underline"
-      >
-        {t("sign_out")}
-      </button>
-      {failed && (
-        <p role="alert" className="fixed inset-x-5 top-20 z-50 rounded-lg border border-error/30 bg-bone p-4 text-base text-error shadow-lg sm:left-auto sm:max-w-sm">
-          {t("sign_out_failed")}
-        </p>
-      )}
-    </>
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={signOut}
+      className="inline-flex min-h-11 min-w-11 items-center justify-end whitespace-nowrap pl-2 text-sm text-ink/70 underline-offset-4 hover:text-ink hover:underline"
+    >
+      {t("sign_out")}
+    </button>
   );
 }

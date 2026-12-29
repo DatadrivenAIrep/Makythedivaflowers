@@ -127,6 +127,27 @@ describe("PartnerSignIn", () => {
     expect(calls("verify")).toEqual([{ phone: PHONE, code: "123456" }]);
   });
 
+  it("mientras se envía no se puede cambiar lo que se está revisando", async () => {
+    show();
+    await userEvent.type(phoneField(), PHONE);
+    let release = (_: unknown) => {};
+    fetchMock.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    await userEvent.click(screen.getByRole("button", { name: "Text me a code" }));
+    await userEvent.type(phoneField(), "7");
+    expect(phoneField()).toHaveValue(PHONE);
+    release(OK);
+    await userEvent.type(await screen.findByLabelText("Six-digit code"), "123456");
+
+    fetchMock.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await userEvent.type(codeField(), "{Backspace}");
+    expect(codeField()).toHaveValue("123456");
+    release(answer(401, null));
+    await errorText();
+    await userEvent.type(codeField(), "{Backspace}");
+    expect(codeField()).toHaveValue("12345");
+  });
+
   it("se puede pedir otro código", async () => {
     show();
     await toCode();

@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 import PortalLoading from "@/app/[locale]/partners/loading";
+import PortalPageLoading from "@/app/[locale]/partners/[slug]/loading";
 import { PortalShell } from "@/components/partners/PortalShell";
 
 const nav = vi.hoisted(() => ({ pathname: "", query: "", router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() } }));
@@ -105,8 +106,21 @@ describe("PortalShell", () => {
     expect(nav.router.replace).not.toHaveBeenCalled();
   });
 
-  it("mientras llega una página lo dice, en su idioma", () => {
-    render(<NextIntlClientProvider locale="es" messages={es}><PortalLoading /></NextIntlClientProvider>);
+  it("el aviso de que no se pudo salir no tapa nada y se puede cerrar", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false });
+    show();
+    const signOut = screen.getByRole("button", { name: "Sign out" });
+    await userEvent.click(signOut);
+    expect((await screen.findByRole("alert")).className).not.toMatch(/fixed|absolute/);
+    await userEvent.click(screen.getByRole("button", { name: "Close this message" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(signOut).toHaveFocus();
+  });
+
+  it.each([
+    ["el acceso", PortalLoading], ["cada sección", PortalPageLoading],
+  ])("mientras llega %s lo dice, en su idioma", (_name, Loading) => {
+    render(<NextIntlClientProvider locale="es" messages={es}><Loading /></NextIntlClientProvider>);
     expect(screen.getByRole("status")).toHaveTextContent("Un momento…");
   });
 });

@@ -108,6 +108,7 @@ export function PartnerSignIn({ locale, next }: { locale: Locale; next: string |
             autoFocus={cameBack}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
+            readOnly={busy}
             aria-invalid={failure?.key === "error_phone"}
             aria-describedby={failure ? "partner-error" : undefined}
             className="text-lg"
@@ -134,6 +135,7 @@ export function PartnerSignIn({ locale, next }: { locale: Locale; next: string |
           value={code}
           // No maxLength: it would cut a pasted "123 456" before the space goes.
           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          readOnly={busy}
           aria-invalid={failure?.key === "error_code"}
           aria-describedby={failure ? "partner-error" : "partner-sent"}
           className="text-2xl tracking-[0.3em]"

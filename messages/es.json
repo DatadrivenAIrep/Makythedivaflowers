@@ -3234,6 +3234,7 @@
       "link": "Mi link",
       "sign_out": "Salir",
       "sign_out_failed": "Tu sesión sigue abierta. Revisa tu conexión e intenta de nuevo.",
+      "close_message": "Cerrar este aviso",
       "call": "¿Preguntas? Llámanos al <tel>{phone}</tel>."
     },
     "notice": {
