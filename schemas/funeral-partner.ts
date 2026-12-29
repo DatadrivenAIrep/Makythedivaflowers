@@ -50,6 +50,9 @@ export const personBody = z.object({
   locale: z.enum(["en", "es"]),
 });
 
+/** Who the panel showed before sending: nobody else gets the text. */
+export const noticeBody = z.object({ personIds: z.array(id).min(1).max(200) });
+
 export const monthBody = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   expectedTotalCents: cents,

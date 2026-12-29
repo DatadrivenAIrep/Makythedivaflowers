@@ -11,8 +11,10 @@ import { listFuneralHomes } from "@/lib/funeral-homes";
 import {
   getPartner, listPartners, monthOf, termsApplyFrom, termsFor, upcomingTerms,
 } from "@/lib/funeral-partners";
-import { listPeople } from "@/lib/partner-people";
+import { listNotices, noticeText, type NoticeSummary } from "@/lib/partner-notices";
+import { listPeople, portalOpen } from "@/lib/partner-people";
 import { buttonSnippet, referralQrUrl, referralUrl } from "@/lib/referral-link";
+import { siteBaseUrl } from "@/lib/site-url";
 import { ordersBoughtByHome, possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
 import type { Partner, PartnerPerson, Terms } from "@/types/funeral-partner";
 import type { OrderFulfillment } from "@/types/order";
@@ -47,6 +49,14 @@ export type PartnerDetail = {
   /** Orders whose buyer has the home's own phone and the shop has not confirmed. */
   buyerIsHome: string[];
   people: PartnerPerson[];
+  /** Where the home's people sign in, the same for every home. */
+  portalUrl: string;
+  /** Whether they get in today. */
+  portalOpen: boolean;
+  /** Reports someone was told about. */
+  notices: NoticeSummary[];
+  /** The exact SMS of each report that can be announced, by its id. */
+  noticeTexts: Record<string, { en: string; es: string }>;
 };
 
 const byDueDate = (a: { dueDate: string }, b: { dueDate: string }) => a.dueDate.localeCompare(b.dueDate);
@@ -106,6 +116,8 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
   const { slug } = partner;
   const agreed = partner.startedOn !== null;
   const orders = agreed ? referredOrders(id, today) : [];
+  const statements = listStatements(id);
+  const open = portalOpen(partner, today);
   return {
     partner,
     terms: termsFor(id, monthOf(today)),
@@ -120,11 +132,18 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
       : null,
     months: agreed ? openMonths(id, today, orders) : [],
     pending: agreed ? pendingOrders(id, today, orders) : [],
-    statements: listStatements(id),
+    statements,
     corrections: proposedCorrections(id),
     termsApplyFrom: termsApplyFrom(id, today),
     paidThisYearCents: paidInYear(id, today.slice(0, 4)),
     buyerIsHome: ordersBoughtByHome(partner),
     people: listPeople(id),
+    portalUrl: `${siteBaseUrl()}/en/partners`,
+    portalOpen: open,
+    notices: listNotices(id),
+    noticeTexts: Object.fromEntries(
+      !open || !slug ? [] : statements.filter((s) => s.status !== "void")
+        .map((s) => [s.id, { en: noticeText(s, slug, "en"), es: noticeText(s, slug, "es") }]),
+    ),
   };
 }

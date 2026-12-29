@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { CommissionError } from "@/lib/commission-statements";
 import { getPartnerDetail } from "@/lib/funeral-partner-overview";
 import { PartnerError } from "@/lib/funeral-partners";
+import { NoticeError } from "@/lib/partner-notices";
 import { PeopleError } from "@/lib/partner-people";
 import { ReferralError } from "@/lib/referral-storage";
 import { shopDateStr } from "@/lib/tv-slots";
@@ -22,7 +23,9 @@ export async function readBody<S extends z.ZodType>(req: Request, schema: S): Pr
 
 /** A missing thing is 404, a rule that says no is 409; anything else is a real failure. */
 export function domainError(e: unknown): Response {
-  if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError)) {
+  // The shop has texts turned off: nothing about this home is wrong.
+  if (e instanceof NoticeError && e.code === "sms_disabled") return errorResponse(e.code, 503);
+  if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError || e instanceof NoticeError)) {
     throw e;
   }
   // A referral body naming an unknown home is a refusal, not a missing page.
@@ -33,7 +36,8 @@ export function domainError(e: unknown): Response {
   return errorResponse(e.code, missing ? 404 : 409);
 }
 
-export function detailResponse(id: string, status = 200): Response {
+/** `extra` tells what the request did, beside the home as it now is. */
+export function detailResponse(id: string, status = 200, extra: Record<string, unknown> = {}): Response {
   const detail = getPartnerDetail(id, shopDateStr(new Date()));
-  return detail ? NextResponse.json(detail, { status }) : notFound();
+  return detail ? NextResponse.json({ ...detail, ...extra }, { status }) : notFound();
 }

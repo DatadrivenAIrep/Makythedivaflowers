@@ -31,6 +31,7 @@ import { POST as adjustmentPost } from "@/app/api/admin/funeral-homes/[id]/adjus
 import { DELETE as adjustmentDelete } from "@/app/api/admin/funeral-homes/[id]/adjustments/[adjId]/route";
 import { POST as correctionPost } from "@/app/api/admin/funeral-homes/[id]/corrections/route";
 import { PATCH as statementPatch } from "@/app/api/admin/funeral-homes/statements/[sid]/route";
+import { POST as notifyPost } from "@/app/api/admin/funeral-homes/statements/[sid]/notify/route";
 import { GET as documentGet } from "@/app/api/admin/funeral-homes/statements/[sid]/document/route";
 import { PATCH as referralPatch } from "@/app/api/admin/orders/[id]/referral/route";
 import { GET as orderGet } from "@/app/api/admin/orders/[id]/route";
@@ -105,6 +106,7 @@ const ROUTES: [string, unknown, string][] = [
   ["DELETE [id]/adjustments/[adjId]", adjustmentDelete, "DELETE"],
   ["POST [id]/corrections", correctionPost, "POST"],
   ["PATCH statements/[sid]", statementPatch, "PATCH"],
+  ["POST statements/[sid]/notify", notifyPost, "POST"],
   ["GET statements/[sid]/document", documentGet, "GET"],
   ["PATCH orders/[id]/referral", referralPatch, "PATCH"],
   ["POST [id]/people", peoplePost, "POST"],

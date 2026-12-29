@@ -12,8 +12,10 @@ import { money } from "@/components/admin/ui/money";
 import type { Adjustment, MonthView } from "@/lib/commission-ledger";
 import type { CommissionStatement, Correction } from "@/lib/commission-statements";
 import type { PartnerDetail } from "@/lib/funeral-partner-overview";
+import type { NoticeResult } from "@/lib/partner-notices";
 import { formatDateOnly } from "@/lib/format-datetime";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
+import type { PartnerPerson } from "@/types/funeral-partner";
 import AdjustmentModal from "./AdjustmentModal";
 import ConfirmDialog, { type Ask } from "./ConfirmDialog";
 import CorrectionsNotice from "./CorrectionsNotice";
@@ -22,6 +24,7 @@ import LinkCard from "./LinkCard";
 import MonthCard, { useReason } from "./MonthCard";
 import PartnerStatusTag from "./PartnerStatusTag";
 import PayoutModal from "./PayoutModal";
+import PeopleCard, { type NewPerson } from "./PeopleCard";
 import StatementsCard from "./StatementsCard";
 import TermsCard, { type StatusAction } from "./TermsCard";
 import { useTermsSentence } from "./TermsFields";
@@ -30,7 +33,7 @@ import { monthName, signedMoney, totalMoney, type Locale } from "./shared";
 
 type Props = { locale: Locale; initial: PartnerDetail };
 /** Which block was pressed: what came of it shows there. */
-type Place = "corrections" | `month:${string}` | "statements" | "home" | "agreement";
+type Place = "corrections" | `month:${string}` | "statements" | "people" | "home" | "agreement";
 /** `refused`: the server said no, so nothing was written. */
 type Result = "done" | "refused" | "unknown";
 
@@ -108,7 +111,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   /** Every write answers with the home as it now is; any failure reads it again. */
   async function act(
     at: Place, method: string, url: string, body: unknown,
-    done: string | ((fresh: PartnerDetail) => string),
+    done: string | ((fresh: PartnerDetail) => string | Outcome),
   ): Promise<{ result: Result; error: string | null }> {
     if (inFlight.current) return { result: "refused", error: null };
     inFlight.current = true;
@@ -125,13 +128,15 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         readId.current++;
         setData(fresh);
         setStale(false);
-        setFlash({ at, ok: true, text: typeof done === "string" ? done : done(fresh) });
+        const said = typeof done === "string" ? done : done(fresh);
+        setFlash({ at, ...(typeof said === "string" ? { ok: true, text: said } : said) });
         result = "done";
       } else {
         const key = await errorKey(res);
         // A server error without a reason may have written it before failing.
         result = res.status >= 500 && key === "error_generic" ? "unknown" : "refused";
-        error = t(result === "unknown" ? "error_unknown" : key);
+        // The general message says the phone can be left empty; a person's cannot.
+        error = t(result === "unknown" ? "error_unknown" : at === "people" && key === "error_phone_invalid" ? "error_person_phone" : key);
       }
     } catch {
       error = t("error_unknown");
@@ -221,6 +226,59 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         body: <p>{t(`${action}_about`, values)}</p>,
       },
       "statements", "PATCH", `/api/admin/funeral-homes/statements/${s.id}`, { action }, t(`${action}_done`, values),
+    );
+  }
+
+  /** Counts everyone, so that a failure shows beside what did go out. */
+  function noticeOutcome(number: string, { sent, skipped, failed, recent, dryRun }: NoticeResult): Outcome {
+    const counts = { failed, skipped, recent, ...(dryRun ? {} : { sent }) };
+    const parts = (["sent", "failed", "skipped", "recent"] as const).filter((k) => counts[k]).map((k) => t(`notified_${k}`, { count: counts[k]! }));
+    const text = [
+      dryRun && t("notified_dry_run", { count: sent }),
+      parts.length > 0 && t("notified_done", { number, what: parts.join(", ") }),
+      failed > 0 && t("notified_retry"),
+    ].filter(Boolean).join(" ");
+    return { ok: !dryRun && failed === 0 && sent + recent > 0, text };
+  }
+
+  function askNotify(s: CommissionStatement) {
+    const texts = data.noticeTexts[s.id];
+    const groups = (["en", "es"] as const)
+      .map((lang) => ({ lang, names: data.people.filter((p) => p.locale === lang).map((p) => p.name) }))
+      .filter((g) => g.names.length > 0);
+    confirm(
+      {
+        title: t("notify_title", { number: s.number }),
+        confirm: t("notify_confirm"),
+        body: (
+          <>
+            <p>{t("notify_about")}</p>
+            {groups.map(({ lang, names }) => (
+              <div key={lang} className="space-y-1">
+                <p><span className="font-bold">{names.join(", ")}</span> <span className="text-mute-600">({t(`language_${lang}`)})</span></p>
+                <p lang={lang} className="rounded-xl bg-admin-soft px-3 py-2">{texts[lang]}</p>
+              </div>
+            ))}
+          </>
+        ),
+      },
+      "statements", "POST", `/api/admin/funeral-homes/statements/${s.id}/notify`, { personIds: data.people.map((p) => p.id) },
+      (fresh) => noticeOutcome(s.number, (fresh as PartnerDetail & { notified: NoticeResult }).notified),
+    );
+  }
+
+  const addPerson = async (person: NewPerson) =>
+    (await act("people", "POST", `${api}/people`, person, t("person_added", { name: person.name }))).result === "done";
+
+  function askRemovePerson(p: PartnerPerson) {
+    confirm(
+      {
+        title: t("person_remove_title", { name: p.name }),
+        confirm: t("person_remove_confirm"),
+        danger: true,
+        body: <p>{t("person_remove_about", { ...about, name: p.name })}</p>,
+      },
+      "people", "DELETE", `${api}/people/${p.id}`, undefined, t("person_removed", { name: p.name }),
     );
   }
 
@@ -317,7 +375,11 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         ))}
 
         <StatementsCard locale={locale} statements={data.statements} paidThisYearCents={data.paidThisYearCents} busy={locked}
+          notices={data.notices} canNotify={(s) => data.people.length > 0 && !!data.noticeTexts[s.id]} onNotify={askNotify}
           outcome={outcome("statements")} onPay={openPayment} onUnpay={(s) => askStatement(s, "unpay")} onVoid={(s) => askStatement(s, "void")} />
+
+        <PeopleCard locale={locale} partner={partner} people={data.people} portalUrl={data.portalUrl} portalOpen={data.portalOpen}
+          busy={locked} outcome={outcome("people")} onAdd={addPerson} onRemove={askRemovePerson} />
 
         <HomeCard partner={partner} busy={locked} outcome={outcome("home")} saved={savedHome} onSave={(patch) => void saveHome(patch)} />
 

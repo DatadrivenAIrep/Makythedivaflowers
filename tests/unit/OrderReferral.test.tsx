@@ -14,7 +14,7 @@ const HOMES = [
 ];
 const referral = { homeId: "fh_1", homeName: "Roslyn", via: "web" as const, buyerLooksLikeHome: false };
 const state = { confirmedByShop: true, inStatement: false, suggestedHomeId: null as string | null };
-const PAID = "El teléfono del comprador es el de la funeraria. Confirma que este pedido lleva comisión.";
+const PAID = "El teléfono del comprador es el de la funeraria o de su personal. Confirma que este pedido lleva comisión.";
 const CLOSED = "Este mes ya está cerrado. El cambio saldrá como corrección.";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

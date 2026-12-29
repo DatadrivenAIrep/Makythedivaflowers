@@ -6,6 +6,8 @@ const EXPLAINED = [
   "not_found", "month_not_over", "already_closed", "earlier_month_open", "nothing_to_close",
   "not_open", "not_paid", "paid_invalid", "paid_future", "paid_early", "already_paid", "not_latest",
   "adjustment_invalid", "adjustment_locked", "adjustment_id_used", "correction_changed", "month_changed",
+  "no_agreement", "person_exists", "person_not_found",
+  "statement_void", "portal_closed", "no_people", "sms_disabled",
 ];
 
 /** The message key for an answer that was not ok. */

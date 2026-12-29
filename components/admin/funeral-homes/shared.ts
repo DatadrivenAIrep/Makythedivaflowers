@@ -1,5 +1,6 @@
 // Pieces the list, the new partner form and a home's own page read the same way.
 import { money, readAmount } from "@/components/admin/ui/money";
+import { SHOP_TZ } from "@/lib/tv-slots";
 import type { Terms } from "@/types/funeral-partner";
 
 export type Locale = "en" | "es";
@@ -8,6 +9,10 @@ export const orderRef = (o: { orderNumber: number | null; orderId: string }) => 
 
 export const monthName = (month: string, locale: string) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** A moment on the shop's clock, whatever device it is read on. */
+export const shopDateTime = (iso: string, locale: string) =>
+  new Date(iso).toLocaleString(locale === "es" ? "es-ES" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: SHOP_TZ });
 
 /** A change in money, with its direction: «+$50.00», «−$300.00». */
 export const signedMoney = (cents: number) => `${cents < 0 ? "−" : "+"}${money(Math.abs(cents))}`;
