@@ -11,9 +11,10 @@ import { listFuneralHomes } from "@/lib/funeral-homes";
 import {
   getPartner, listPartners, monthOf, termsApplyFrom, termsFor, upcomingTerms,
 } from "@/lib/funeral-partners";
+import { listPeople } from "@/lib/partner-people";
 import { buttonSnippet, referralQrUrl, referralUrl } from "@/lib/referral-link";
 import { ordersBoughtByHome, possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
-import type { Partner, Terms } from "@/types/funeral-partner";
+import type { Partner, PartnerPerson, Terms } from "@/types/funeral-partner";
 import type { OrderFulfillment } from "@/types/order";
 
 export type PartnerRow = Partner & {
@@ -45,6 +46,7 @@ export type PartnerDetail = {
   paidThisYearCents: number;
   /** Orders whose buyer has the home's own phone and the shop has not confirmed. */
   buyerIsHome: string[];
+  people: PartnerPerson[];
 };
 
 const byDueDate = (a: { dueDate: string }, b: { dueDate: string }) => a.dueDate.localeCompare(b.dueDate);
@@ -123,5 +125,6 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
     termsApplyFrom: termsApplyFrom(id, today),
     paidThisYearCents: paidInYear(id, today.slice(0, 4)),
     buyerIsHome: ordersBoughtByHome(partner),
+    people: listPeople(id),
   };
 }

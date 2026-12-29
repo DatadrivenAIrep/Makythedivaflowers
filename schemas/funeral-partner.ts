@@ -43,6 +43,13 @@ export const partnerPatch = z.object({
   terms: termsBody.optional(),
 });
 
+export const personBody = z.object({
+  name: z.string().trim().min(2).max(80),
+  // Whether it is a US number is the lib's rule (phone_invalid).
+  phone: homePhone,
+  locale: z.enum(["en", "es"]),
+});
+
 export const monthBody = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   expectedTotalCents: cents,

@@ -50,7 +50,7 @@ const detail = (over: Partial<PartnerDetail> = {}): PartnerDetail => ({
     snippetEn: '<a href="https://x.test/f/roslyn">Send flowers</a>', snippetEs: '<a href="https://x.test/f/roslyn">Enviar flores</a>',
   },
   months: [month("2027-03")], pending: [], statements: [], corrections: [],
-  termsApplyFrom: "2027-04", paidThisYearCents: 0, buyerIsHome: [], ...over,
+  termsApplyFrom: "2027-04", paidThisYearCents: 0, buyerIsHome: [], people: [], ...over,
 });
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;

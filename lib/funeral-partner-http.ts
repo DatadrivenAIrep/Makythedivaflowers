@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { CommissionError } from "@/lib/commission-statements";
 import { getPartnerDetail } from "@/lib/funeral-partner-overview";
 import { PartnerError } from "@/lib/funeral-partners";
+import { PeopleError } from "@/lib/partner-people";
 import { ReferralError } from "@/lib/referral-storage";
 import { shopDateStr } from "@/lib/tv-slots";
 
@@ -21,11 +22,14 @@ export async function readBody<S extends z.ZodType>(req: Request, schema: S): Pr
 
 /** A missing thing is 404, a rule that says no is 409; anything else is a real failure. */
 export function domainError(e: unknown): Response {
-  if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError)) throw e;
+  if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError)) {
+    throw e;
+  }
   // A referral body naming an unknown home is a refusal, not a missing page.
   const missing =
     e.code === "not_found" || e.code === "order_not_found" ||
-    (e instanceof PartnerError && e.code === "partner_not_found");
+    e.code === "person_not_found" ||
+    ((e instanceof PartnerError || e instanceof PeopleError) && e.code === "partner_not_found");
   return errorResponse(e.code, missing ? 404 : 409);
 }
 
