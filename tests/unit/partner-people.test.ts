@@ -75,7 +75,7 @@ describe("un número mal escrito se rechaza, nunca se recorta", () => {
     expect(person(home().id, { phone }).phone).toBe(PHONE);
   });
 
-  it.each(["51655501990", "+44 20 7946 0958", "15165550199 9"])("rechaza %s", (phone) => {
+  it.each(["51655501990", "+44 20 7946 0958", "15165550199 9", "+44 12345678", " +44 12345678", "+5165550199"])("rechaza %s", (phone) => {
     const { id } = home();
     expectCode(() => person(id, { phone }), "phone_invalid");
     expect(listPeople(id)).toEqual([]);
