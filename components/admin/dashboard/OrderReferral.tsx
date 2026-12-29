@@ -82,13 +82,15 @@ function Referral({ order, referral, state, onChanged }: Props) {
   // A shop with no partners, or still loading, gets no empty box.
   if (!referral && !failedList && offered.length === 0 && !suggested) return null;
   const unconfirmed = !!referral && state?.confirmedByShop === false;
+  // Nobody has said yet, or it could not be read: that is not the same as a saved «No».
+  const unanswered = !referral && (!state || !!state.suggestedHomeId);
 
   return (
     <section aria-label={t("title")}>
       <Card className="space-y-3 text-[15px] text-ink">
         <h3 className="font-display text-lg font-medium leading-tight">{t("title")}</h3>
         {referral && <p className="font-medium [overflow-wrap:anywhere]">{t("referred_by", { name: referral.homeName, via: th(`via_${referral.via}`) })}</p>}
-        {referral?.buyerLooksLikeHome && <p className={WARNING}>{t("buyer_is_home")}</p>}
+        {referral?.buyerLooksLikeHome && !state?.confirmedByShop && <p className={WARNING}>{t("buyer_is_home")}</p>}
         {state?.inStatement && <p className={WARNING}>{t("month_closed")}</p>}
         {unconfirmed && (
           <AdminButton disabled={busy} onClick={() => void refer(referral.homeId)}>{t("confirm")}</AdminButton>
@@ -106,7 +108,8 @@ function Referral({ order, referral, state, onChanged }: Props) {
         {failedList
           ? <Notice action={<AdminButton onClick={() => setAttempt((n) => n + 1)}>{th("retry")}</AdminButton>}>{t("list_failed")}</Notice>
           : homes && (
-            <Select label={t("pick")} value={referral?.homeId ?? ""} disabled={busy} onChange={(e) => void refer(e.target.value || null)}>
+            <Select label={t("pick")} value={referral?.homeId ?? (unanswered ? "?" : "")} disabled={busy} onChange={(e) => void refer(e.target.value || null)}>
+              {unanswered && <option value="?" disabled>{t("not_answered")}</option>}
               <option value="">{t("nobody")}</option>
               {offered.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
             </Select>

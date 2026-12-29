@@ -595,6 +595,7 @@ describe("anular", () => {
   it("no anula uno pagado ni uno que no es el último", async () => {
     await january();
     const jan = closeJanuary();
+    at("2027-02-05T15:00:00.000Z");
     markStatementPaid(jan.id, { paidOn: "2027-02-05", method: "check" });
     expect(() => voidStatement(jan.id)).toThrow(fails("already_paid"));
     unmarkStatementPaid(jan.id);
@@ -652,6 +653,7 @@ describe("pagar", () => {
   it("pagar guarda fecha, método y referencia; deshacer lo devuelve a open", async () => {
     await january();
     const s = closeJanuary();
+    at("2027-02-06T15:00:00.000Z");
     expect(markStatementPaid(s.id, { paidOn: "2027-02-05", method: "check", reference: "  #204 " })).toEqual({
       ...s, status: "paid", paidOn: "2027-02-05", paidMethod: "check", paidReference: "#204",
     });
@@ -668,12 +670,26 @@ describe("pagar", () => {
   it("rechaza una fecha que no existe o una referencia de más de 120 caracteres", async () => {
     await january();
     const s = closeJanuary();
+    at("2027-02-05T15:00:00.000Z");
     for (const paidOn of ["", "2027-2-5", "2027-02-30", "2027-13-01", "2027-02-05T10:00"]) {
       expect(() => markStatementPaid(s.id, { paidOn, method: "check" })).toThrow(fails("paid_invalid"));
     }
     expect(() => markStatementPaid(s.id, { paidOn: "2027-02-05", method: "check", reference: "x".repeat(121) })).toThrow(fails("paid_invalid"));
     expect(getStatement(s.id)?.status).toBe("open");
     expect(markStatementPaid(s.id, { paidOn: "2027-02-05", method: "check", reference: "x".repeat(120) }).status).toBe("paid");
+  });
+
+  it("la fecha del pago va del primer día del mes que se paga hasta hoy en la tienda", async () => {
+    await january();
+    const s = closeJanuary();
+    // 03:00 UTC on February 2 is still February 1 in New York.
+    at("2027-02-02T03:00:00.000Z");
+    expect(() => markStatementPaid(s.id, { paidOn: "2027-02-02", method: "check" })).toThrow(fails("paid_future"));
+    expect(() => markStatementPaid(s.id, { paidOn: "2026-12-31", method: "check" })).toThrow(fails("paid_early"));
+    expect(getStatement(s.id)?.status).toBe("open");
+    expect(markStatementPaid(s.id, { paidOn: "2027-01-01", method: "check" }).status).toBe("paid");
+    unmarkStatementPaid(s.id);
+    expect(markStatementPaid(s.id, { paidOn: "2027-02-01", method: "check" }).status).toBe("paid");
   });
 
   it("no se paga uno saldado ni uno anulado", async () => {
@@ -690,9 +706,11 @@ describe("pagar", () => {
     await january();
     const jan = closeJanuary();
     expect(paidInYear(h, "2027")).toBe(0);
+    at("2027-12-31T15:00:00.000Z");
     markStatementPaid(jan.id, { paidOn: "2027-12-31", method: "ach" });
     await sale("feb", 10_000, "2027-02-10T15:00:00.000Z");
     const feb = close(h, "2027-02", "2027-03-01");
+    at("2028-01-01T15:00:00.000Z");
     markStatementPaid(feb.id, { paidOn: "2028-01-01", method: "ach" });
     expect([paidInYear(h, "2027"), paidInYear(h, "2028"), paidInYear(other, "2027")]).toEqual([136_000, 2_000, 0]);
     expect(numbers()).toEqual(["FC-1002 2027-02 paid", "FC-1001 2027-01 paid"]);

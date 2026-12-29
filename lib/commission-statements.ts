@@ -50,7 +50,7 @@ export type Correction = {
 type CommissionErrorCode =
   | "not_found"
   | "month_not_over" | "already_closed" | "earlier_month_open" | "nothing_to_close"
-  | "not_open" | "not_paid" | "paid_invalid" | "already_paid" | "not_latest"
+  | "not_open" | "not_paid" | "paid_invalid" | "paid_future" | "paid_early" | "already_paid" | "not_latest"
   | "adjustment_invalid" | "adjustment_locked" | "adjustment_id_used" | "correction_changed" | "month_changed";
 
 export class CommissionError extends Error {
@@ -233,9 +233,12 @@ export function markStatementPaid(
 ): CommissionStatement {
   runMigrations();
   return withTransaction(() => {
-    if (requireStatement(id).status !== "open") throw new CommissionError("not_open");
+    const statement = requireStatement(id);
+    if (statement.status !== "open") throw new CommissionError("not_open");
     const reference = p.reference?.trim() || null;
     if (!isRealDay(p.paidOn) || (reference && reference.length > REFERENCE_MAX)) throw new CommissionError("paid_invalid");
+    if (p.paidOn > shopDateStr(new Date())) throw new CommissionError("paid_future");
+    if (p.paidOn < `${statement.month}-01`) throw new CommissionError("paid_early");
     return setPayment(id, "paid", { paidOn: p.paidOn, method: p.method, reference });
   });
 }

@@ -118,6 +118,7 @@ describe("reporte imprimible", () => {
   it("sella lo pagado y lo anulado", async () => {
     await january(h);
     const s = close();
+    at("2027-02-10T15:00:00.000Z");
     const paid = await html(markStatementPaid(s.id, { paidOn: "2027-02-10", method: "check", reference: "#204" }));
     expect(paid).toContain('class="stamp paid"');
     for (const text of ["Paid Feb 10, 2027", "Check", "#204"]) expect(paid).toContain(text);

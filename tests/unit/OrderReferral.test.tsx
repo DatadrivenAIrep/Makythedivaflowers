@@ -132,4 +132,31 @@ describe("referido en la orden", () => {
     await waitFor(() => expect(mock).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
+
+  it.each([
+    ["hay una sugerencia sin responder", { confirmedByShop: false, inStatement: false, suggestedHomeId: "fh_2" }],
+    ["no se pudo leer el referido", null],
+  ])("la lista dice «Sin responder» cuando %s, y se puede elegir «Nadie»", async (_name, unread) => {
+    const mock = stub();
+    wrap({ referral: null, state: unread });
+    await screen.findByRole("option", { name: "Mineola" });
+    expect(select()).toHaveDisplayValue("Sin responder");
+    fireEvent.change(select(), { target: { value: "" } });
+    await waitFor(() => expect(patches(mock)).toHaveLength(1));
+    expect(bodyOf(patches(mock)[0])).toEqual({ homeId: null, via: "confirmed" });
+  });
+
+  it("un «No» guardado sigue diciendo «Nadie»", async () => {
+    stub();
+    wrap({ referral: null, state });
+    await screen.findByRole("option", { name: "Mineola" });
+    expect(select()).toHaveDisplayValue("Nadie");
+    expect(screen.queryByRole("option", { name: "Sin responder" })).toBeNull();
+  });
+
+  it("confirmado por la tienda, ya no pide confirmar la comisión", () => {
+    stub();
+    wrap({ referral: { ...referral, buyerLooksLikeHome: true } });
+    expect(screen.queryByText(PAID)).toBeNull();
+  });
 });

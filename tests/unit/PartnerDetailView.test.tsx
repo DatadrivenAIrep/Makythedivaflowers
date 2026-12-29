@@ -8,7 +8,9 @@ import type { CommissionStatement } from "@/lib/commission-statements";
 import type { MonthLine, MonthView, ReferredOrder } from "@/lib/commission-ledger";
 
 vi.mock("@/components/admin/dashboard/OrderDetailDrawer", () => ({
-  default: ({ orderId }: { orderId: string }) => <div role="dialog" aria-label="orden">{orderId}</div>,
+  default: ({ orderId, onChanged }: { orderId: string; onChanged: () => void }) => (
+    <div role="dialog" aria-label="orden">{orderId}<button type="button" onClick={onChanged}>releer</button></div>
+  ),
 }));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -61,6 +63,8 @@ const wrap = (initial: PartnerDetail) => render(
 );
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const dialog = () => screen.getByRole("dialog");
+/** The window on top, when the mocked order panel is open behind it. */
+const dialog_ = () => screen.getAllByRole("dialog").find((d) => d.getAttribute("aria-label") !== "orden")!;
 const press = (name: string | RegExp) => fireEvent.click(within(dialog()).getByRole("button", { name }));
 /** Two taps before anything is re-rendered: only a synchronous lock stops the second. */
 const doubleTap = (name: string | RegExp) => {
@@ -206,7 +210,7 @@ describe("reportes", () => {
       .toHaveAttribute("href", "/api/admin/funeral-homes/statements/st_1/document?locale=es");
   });
 
-  it("anular pide confirmación; un pagado solo ofrece deshacer y dice por qué", async () => {
+  it("anular pide confirmación antes de mandarlo", async () => {
     const mock = stub(() => json(detail()));
     wrap(detail({ statements: [statement()] }));
     click("Anular FC-1001");
@@ -256,6 +260,107 @@ describe("reportes", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Anular FC-1001" })).toBeEnabled());
     for (const button of writeButtons()) expect(button).toBeEnabled();
     expect(screen.getByRole("alert")).toHaveTextContent("Revisa abajo");
+  });
+});
+
+describe("dónde sale el resultado", () => {
+  const card = (name: RegExp) => within(screen.getByRole("region", { name }));
+
+  it("lo que pasa al cerrar un mes anterior sale en su tarjeta", async () => {
+    stub((_, init) => init?.method
+      ? json({ error: "month_changed" }, 409)
+      : json(detail({ months: [JAN, month("2027-03")] })));
+    wrap(detail({ months: [JAN, month("2027-03")] }));
+    click("Cerrar enero de 2027");
+    press("Cerrar enero de 2027");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(card(/enero de 2027/).getByRole("alert")).toHaveTextContent("El mes cambió");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("quitar un ajuste de un mes anterior responde en ese mes", async () => {
+    const old = month("2027-01", {
+      adjustments: [{ id: "a1", amountCents: 5_000, reason: "Bono", kind: "manual", createdAt: "2027-01-05T15:00:00.000Z" }],
+      adjustmentsCents: 5_000, totalCents: 5_000,
+    });
+    stub((_, init) => init?.method ? json({ error: "adjustment_locked" }, 409) : json(detail({ months: [old, month("2027-03")] })));
+    wrap(detail({ months: [old, month("2027-03")] }));
+    click("Quitar Bono");
+    press("Quitar ajuste");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(card(/enero de 2027/).getByRole("alert")).toBeInTheDocument();
+    expect(card(/marzo de 2027/).queryByRole("alert")).toBeNull();
+  });
+
+  it("un mes cerrado ya no tiene tarjeta: el resultado sale arriba, no en el mes en curso", async () => {
+    stub(() => json(detail({ statements: [statement({ month: "2027-01", totalCents: 20_000 })] }), 201));
+    wrap(detail({ months: [JAN, month("2027-03")] }));
+    click("Cerrar enero de 2027");
+    press("Cerrar enero de 2027");
+    expect(await screen.findByText("Se cerró enero de 2027. Total: $200.00.")).toBeInTheDocument();
+    expect(card(/marzo de 2027/).queryByText(/Se cerró/)).toBeNull();
+  });
+
+  it("si cambió el mes y la tarjeta pulsada ya no está, el aviso y «Reintentar» siguen a la vista", async () => {
+    stub(() => { throw new Error("offline"); });
+    wrap(detail());
+    click("Agregar ajuste");
+    vi.setSystemTime(new Date("2027-04-01T15:00:00.000Z"));
+    type("Monto", "10");
+    type("Motivo", "Bono");
+    press("Sumar $10.00");
+    await waitFor(() => expect(dialog()).toHaveTextContent("Vuelve a cargar antes de repetirlo"));
+    press("Cancelar");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Vuelve a cargar antes de repetirlo");
+    expect(within(alert).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
+});
+
+describe("con datos viejos, las ventanas no mandan nada", () => {
+  it.each([
+    ["la confirmación", "Anular FC-1001", "Anular FC-1001"],
+    ["el pago", "Marcar pagado FC-1001", "Marcar pagado $450.00"],
+  ])("%s se bloquea hasta volver a cargar", async (_name, open, submit) => {
+    let offline = true;
+    const mock = stub(() => {
+      if (offline) throw new Error("offline");
+      return json(detail({ months: [JAN, month("2027-03")], statements: [statement()] }));
+    });
+    wrap(detail({ months: [JAN, month("2027-03")], statements: [statement()] }));
+    click(/#12/);
+    click(open);
+    fireEvent.click(screen.getByRole("button", { name: "releer", hidden: true }));
+    await waitFor(() => expect(within(dialog_()).getByRole("button", { name: submit })).toBeDisabled());
+    fireEvent.click(within(dialog_()).getByRole("button", { name: submit }));
+    expect(writes(mock)).toHaveLength(0);
+    offline = false;
+    fireEvent.click(within(dialog_()).getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(within(dialog_()).getByRole("button", { name: submit })).toBeEnabled());
+  });
+});
+
+describe("fecha del pago", () => {
+  it.each([
+    ["2027-03-11", /no puede ser futura/],
+    ["2026-11-30", /anterior al mes que se paga/],
+  ])("no deja marcar pagado con %s y dice por qué", (day, message) => {
+    const mock = stub(() => json(detail()));
+    wrap(detail({ statements: [statement()] }));
+    click("Marcar pagado FC-1001");
+    type("Fecha del pago", day);
+    expect(dialog()).toHaveTextContent(message);
+    expect(within(dialog()).getByRole("button", { name: "Marcar pagado $450.00" })).toBeDisabled();
+    fireEvent.submit(screen.getByLabelText("Fecha del pago").closest("form")!);
+    expect(writes(mock)).toHaveLength(0);
+  });
+
+  it.each(["2026-12-01", "2027-03-10"])("acepta %s", (day) => {
+    stub(() => json(detail()));
+    wrap(detail({ statements: [statement()] }));
+    click("Marcar pagado FC-1001");
+    type("Fecha del pago", day);
+    expect(within(dialog()).getByRole("button", { name: "Marcar pagado $450.00" })).toBeEnabled();
   });
 });
 
@@ -401,6 +506,17 @@ describe("convenio, condiciones y link", () => {
     expect(await screen.findByText(/Quedó seleccionado/)).toBeInTheDocument();
     const field = screen.getByLabelText("Link") as HTMLTextAreaElement;
     expect(field.selectionEnd! - field.selectionStart!).toBe("https://x.test/f/roslyn".length);
+  });
+
+  it("si no se pudo copiar, lo dice en rojo junto al botón pulsado", async () => {
+    vi.stubGlobal("navigator", {});
+    wrap(detail());
+    for (const name of ["Copiar link", "Copiar código del botón"]) {
+      click(name);
+      const said = await screen.findByText(/Quedó seleccionado/);
+      expect(said).toHaveClass("text-admin-urgent-ink");
+      expect(said.parentElement).toContainElement(screen.getByRole("button", { name }));
+    }
   });
 
   it("la vista previa del botón no se puede tocar", () => {

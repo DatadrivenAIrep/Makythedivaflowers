@@ -4,7 +4,7 @@ const EXPLAINED = [
   "has_partnership", "partner_not_found", "status_invalid",
   "order_not_found", "event_order", "house_account", "out_of_dates",
   "not_found", "month_not_over", "already_closed", "earlier_month_open", "nothing_to_close",
-  "not_open", "not_paid", "paid_invalid", "already_paid", "not_latest",
+  "not_open", "not_paid", "paid_invalid", "paid_future", "paid_early", "already_paid", "not_latest",
   "adjustment_invalid", "adjustment_locked", "adjustment_id_used", "correction_changed", "month_changed",
 ];
 

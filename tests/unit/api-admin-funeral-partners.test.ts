@@ -527,6 +527,8 @@ describe("reportes", () => {
     }
     await expectError(patch("nada", pay), 404, "not_found");
     await expectError(patch(s.id, { ...pay, reference: "x".repeat(121) }), 409, "paid_invalid");
+    await expectError(patch(s.id, { ...pay, paidOn: "2027-02-02" }), 409, "paid_future");
+    await expectError(patch(s.id, { ...pay, paidOn: "2026-12-31" }), 409, "paid_early");
     expect(listStatements(h)[0].status).toBe("open");
   });
 });

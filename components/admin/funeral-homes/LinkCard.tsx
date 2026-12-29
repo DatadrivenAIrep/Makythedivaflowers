@@ -17,23 +17,23 @@ type What = "link" | "button";
 export default function LinkCard({ locale, homeId, status, links }: Props) {
   const t = useTranslations("admin_funeral_homes");
   const [lang, setLang] = useState<Locale>("en");
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useState<{ what: What; ok: boolean; text: string } | null>(null);
   const linkRef = useRef<HTMLTextAreaElement>(null);
   const codeRef = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const snippet = lang === "es" ? links.snippetEs : links.snippetEn;
 
   async function copy(what: What) {
-    setSaid("");
+    setSaid(null);
     try {
       await navigator.clipboard.writeText(what === "link" ? links.url : snippet);
-      setSaid(t(`copied_${what}`));
+      setSaid({ what, ok: true, text: t(`copied_${what}`) });
     } catch {
       // No clipboard (an old browser, or not a secure page): leave it ready to copy by hand.
       const field = (what === "link" ? linkRef : codeRef).current;
       field?.focus();
       field?.setSelectionRange(0, field.value.length);
-      setSaid(t("copy_by_hand"));
+      setSaid({ what, ok: false, text: t("copy_by_hand") });
     }
   }
 
@@ -45,13 +45,23 @@ export default function LinkCard({ locale, homeId, status, links }: Props) {
     </div>
   );
 
+  // Always there, so that a screen reader hears what is put in it.
+  const copyButton = (what: What) => (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <AdminButton icon={Copy} onClick={() => void copy(what)}>{t(`copy_${what}`)}</AdminButton>
+      <p aria-live="polite" className={`text-[15px] font-medium ${said?.ok === false ? "text-admin-urgent-ink" : "text-admin-good-ink"}`}>
+        {said?.what === what ? said.text : ""}
+      </p>
+    </div>
+  );
+
   return (
     <section aria-label={t("link_title")}>
       <Card className="space-y-3">
         <SectionTitle title={t("link_title")} />
         {status !== "active" && <p className="rounded-xl bg-admin-attention px-3 py-2 text-[15px] text-admin-attention-ink">{t("link_off")}</p>}
         {field(t("link_label"), links.url, linkRef, "link", 2)}
-        <AdminButton icon={Copy} onClick={() => void copy("link")}>{t("copy_link")}</AdminButton>
+        {copyButton("link")}
 
         <div className="space-y-3 border-t border-admin-line pt-3">
           <p className="text-[15px] text-mute-600">{t("button_about")}</p>
@@ -60,10 +70,8 @@ export default function LinkCard({ locale, homeId, status, links }: Props) {
           {/* Built by our server from the slug; inert so that looking at it never leaves the page. */}
           <div data-testid="button-preview" inert className="pointer-events-none" dangerouslySetInnerHTML={{ __html: snippet }} />
           {field(t("button_code"), snippet, codeRef, "code", 4)}
-          <AdminButton icon={Copy} onClick={() => void copy("button")}>{t("copy_button")}</AdminButton>
+          {copyButton("button")}
         </div>
-
-        <p aria-live="polite" className="text-[15px] font-medium text-admin-good-ink">{said}</p>
 
         <div className="space-y-2 border-t border-admin-line pt-3">
           <p className="text-[15px] text-mute-600">{t("qr_about")}</p>
