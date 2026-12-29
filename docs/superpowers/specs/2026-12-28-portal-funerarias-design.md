@@ -1,6 +1,6 @@
 # Portal para funerarias asociadas — diseño
 
-Fecha: 2026-12-28 · Estado: pendiente de aprobación del dueño
+Fecha: 2026-12-28 · Estado: aprobado por el dueño el 2026-12-28
 
 ## Intención y porqué
 
@@ -164,7 +164,8 @@ vuelve a deber dinero y su mes sigue abierto, regresa a Pendiente; al saldarse r
 fecha original. Si el mes ya cerró, se trata como un ajuste.
 
 **Mes:** el mes calendario, hora de Nueva York, en que se confirmó. La fecha de
-confirmación se guarda una vez y no se mueve si después se edita el pedido.
+confirmación es la última de dos que ya quedan fijas, el pago y la entrega, y no se mueve
+si después se edita el pedido.
 
 **Llegó tarde:** si un pedido se atribuye o se descubre cuando su mes ya está cerrado,
 entra en el primer mes abierto, con su fecha real a la vista. Así la funeraria no pierde
@@ -178,12 +179,11 @@ $5,000 × 20% + $1,200 × 30% = **$1,360**.
 El redondeo se hace sobre el acumulado, para que las líneas sumen exactamente el total.
 Todo en centavos enteros. Lo pendiente se muestra como estimado a la tasa base.
 
-**No se pierde ni se duplica.** Hay una sola fila de comisión por pedido, y una
-función que la recalcula desde el pedido y se puede correr mil veces con el mismo
-resultado. Se llama después de cada cambio de pago, entrega, edición, cancelación o
-atribución. Además, abrir la sección, abrir el portal o cerrar un mes repasa los
-pedidos atribuidos abiertos, así que un aviso perdido se corrige solo. Un fallo aquí
-nunca detiene un pago ni una entrega.
+**No se pierde ni se duplica.** Cada pedido tiene como mucho una atribución. La comisión
+de un mes abierto no se guarda: se calcula desde el pedido cada vez que se mira, así que no
+hay avisos que se pierdan ni filas que se dupliquen. Solo se congela al cerrar el mes. Un
+fallo aquí nunca detiene un pago ni una entrega. (Ajustado al escribir el plan de la
+etapa 1; antes decía una fila guardada por pedido. El resultado es el mismo.)
 
 **Pagado y sin marcar entregado:** si pasaron dos días de la fecha de entrega, el
 panel lo lista para que Maky lo marque. Si no, esa comisión quedaría pendiente siempre.
@@ -269,8 +269,8 @@ Una sección nueva, **Funerarias**, dentro de «Más», con las piezas del panel
   entrega, no se activa y se explica por qué.
 - **Nueva orden:** campo «Referido por», opcional, con las asociadas activas. Elegir la
   dirección de una asociada lo sugiere, pero no lo marca.
-- **Detalle de orden:** muestra la funeraria y la vía, y permite corregirla mientras el
-  mes esté abierto.
+- **Detalle de orden:** muestra la funeraria y la vía, y permite corregirla. Si el
+  mes ya cerró, el cambio sale como ajuste propuesto.
 
 En la etapa 1 el reporte se entrega como PDF o página imprimible desde el panel.
 
