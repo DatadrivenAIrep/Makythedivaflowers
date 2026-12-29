@@ -182,9 +182,7 @@ export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
       recipientName: deliveryName({
         method: "delivery",
         recipientName: r.recipient_name,
-        recipientPhone: r.recipient_phone,
         buyerName: r.contact_name,
-        buyerPhone: r.contact_phone,
       }),
       homeId: home.id,
       homeName: home.name,

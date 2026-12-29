@@ -103,9 +103,7 @@ function toReferredOrder(r: ReferredRow, today: string): ReferredOrder {
     recipientName: deliveryName({
       method: r.fulfillment_method as OrderFulfillment["method"],
       recipientName: r.recipient_name,
-      recipientPhone: r.recipient_phone,
       buyerName: r.contact_name,
-      buyerPhone: r.contact_phone,
     }),
     dueDate,
     state,

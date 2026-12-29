@@ -449,8 +449,9 @@ describe("nombre de la entrega", () => {
       pickupByName: ["pickup", null],
       pickupByPhone: ["pickup", null],
       deliveredToBuyer: ["delivery", null],
-      gift: ["pickup", "  beatriz   COMPRADÓRA "],
-      // A shared phone only counts for a pickup: a delivery goes to someone at an address.
+      // Whoever collects is a customer, even when someone else paid.
+      gift: ["pickup", null],
+      // A delivery goes to someone at an address: only an equal name hides it.
       samePhone: ["delivery", BUYER.name],
     });
     closeMonth(id, "2027-01", "2027-02-01", "maky");
