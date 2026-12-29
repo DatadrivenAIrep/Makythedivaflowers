@@ -120,7 +120,7 @@ describe("estado de cada pedido", () => {
     expect(one("o1")).toEqual({
       orderId: "o1", orderNumber: expect.any(Number), createdAt: "2027-01-05T15:00:00.000Z", via: "phone",
       title: { en: "Corona", es: "Corona" }, recipientName: "Familia Pérez", dueDate: "2027-01-16",
-      state: "pending", baseCents: 10_000, confirmedAt: null, hasBalance: true, paidNotDelivered: false,
+      state: "pending", baseCents: 10_000, delivered: false, confirmedAt: null, hasBalance: true, paidNotDelivered: false,
     });
     at("2027-01-10T15:00:00.000Z");
     await markPaidManual("o1", { method: "cash" });

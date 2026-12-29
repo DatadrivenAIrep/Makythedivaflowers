@@ -282,14 +282,15 @@ export function addAdjustment(homeId: string, p: { amountCents: number; reason: 
   });
 }
 
-export function removeAdjustment(id: string): void {
+/** With `homeId`, another home's adjustment is as good as missing. */
+export function removeAdjustment(id: string, homeId?: string): void {
   runMigrations();
   withTransaction(() => {
     const db = getDb();
-    const row = db.prepare("SELECT kind, statement_id FROM commission_adjustments WHERE id = ?").get(id) as
-      | { kind: Adjustment["kind"]; statement_id: string | null }
+    const row = db.prepare("SELECT home_id, kind, statement_id FROM commission_adjustments WHERE id = ?").get(id) as
+      | { home_id: string; kind: Adjustment["kind"]; statement_id: string | null }
       | undefined;
-    if (!row) throw new CommissionError("not_found");
+    if (!row || (homeId !== undefined && row.home_id !== homeId)) throw new CommissionError("not_found");
     if (row.kind !== "manual" || row.statement_id !== null) throw new CommissionError("adjustment_locked");
     db.prepare("DELETE FROM commission_adjustments WHERE id = ?").run(id);
   });
@@ -349,15 +350,26 @@ export function proposedCorrections(homeId: string): Correction[] {
   });
 }
 
+const changeKey = (orders: { orderId: string; nowCents: number }[]) =>
+  orders.map((o) => `${o.orderId}:${o.nowCents}`).sort().join("|");
+
+/** `orders` and the amount are what the page showed: deciding on anything else would cover a change nobody saw. */
 export function resolveCorrection(
-  p: { statementId: string; action: "accept" | "dismiss"; expectedDiffCents: number },
+  p: {
+    statementId: string;
+    action: "accept" | "dismiss";
+    expectedDiffCents: number;
+    orders: { orderId: string; nowCents: number }[];
+  },
   actor: string,
 ): void {
   runMigrations();
   withTransaction(() => {
     const { homeId, number } = requireStatement(p.statementId);
     const proposed = proposedCorrections(homeId).find((c) => c.statementId === p.statementId);
-    if (!proposed || proposed.diffCents !== p.expectedDiffCents) throw new CommissionError("correction_changed");
+    if (!proposed || proposed.diffCents !== p.expectedDiffCents || changeKey(proposed.orders) !== changeKey(p.orders)) {
+      throw new CommissionError("correction_changed");
+    }
     insertAdjustment(
       homeId, { amountCents: proposed.diffCents, reason: `Corrección de ${number}`, kind: "correction" }, actor,
       {

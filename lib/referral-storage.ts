@@ -4,7 +4,7 @@ import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
 import { sameAddress } from "@/lib/address-key";
 import { usPhone10 } from "@/lib/format";
-import { getActivePartnerBySlug, listPartners, readPartner } from "@/lib/funeral-partners";
+import { getActivePartnerBySlug, getPartner, listPartners, readPartner } from "@/lib/funeral-partners";
 import { recordOrderChange } from "@/lib/order-history";
 import { rowToOrder, type OrderRow } from "@/lib/order-row";
 import { activeOrderVisibilitySql } from "@/lib/order-visibility";
@@ -185,4 +185,19 @@ export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
 export function buyerLooksLikeHome(order: Order, home: Partner): boolean {
   const buyer = usPhone10(order.contact.phone);
   return buyer !== null && buyer === usPhone10(home.phone);
+}
+
+export type ReferralView = { homeId: string; homeName: string; via: ReferralVia; buyerLooksLikeHome: boolean };
+
+/** What the order's detail shows; null when no home is credited. */
+export function referralView(order: Order): ReferralView | null {
+  const referral = getReferral(order.id);
+  if (!referral?.homeId) return null;
+  const home = getPartner(referral.homeId);
+  return {
+    homeId: referral.homeId,
+    homeName: referral.homeName ?? "",
+    via: referral.via as ReferralVia,
+    buyerLooksLikeHome: home !== null && buyerLooksLikeHome(order, home),
+  };
 }

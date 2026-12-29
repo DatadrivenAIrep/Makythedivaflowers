@@ -106,58 +106,69 @@ function freeSlug(name: string, id: string): string {
   return slug;
 }
 
-export function updatePartner(
-  id: string,
-  patch: { slug?: string; w9Received?: boolean; notes?: string | null; phone?: string },
-): Partner {
+type PartnerFields = { slug?: string; w9Received?: boolean; notes?: string | null; phone?: string };
+type NextStatus = "active" | "paused" | "ended";
+
+// The write* functions run inside the caller's transaction, so several changes
+// can be saved together or not at all.
+
+function writeFields(id: string, patch: PartnerFields): void {
+  const cur = requirePartner(id);
+  const sets: Record<string, string | number | null> = {};
+  if (patch.slug !== undefined && patch.slug !== cur.slug) {
+    // Once activated, the link may already be printed: it never changes.
+    if (cur.startedOn) throw new PartnerError("slug_locked");
+    if (patch.slug.length > SLUG_MAX || !SLUG_RE.test(patch.slug)) throw new PartnerError("slug_invalid");
+    if (slugTaken(patch.slug, id)) throw new PartnerError("slug_taken");
+    sets.slug = patch.slug;
+  }
+  if (patch.w9Received !== undefined) sets.w9_received = patch.w9Received ? 1 : 0;
+  if (patch.notes !== undefined) sets.notes = patch.notes;
+  if (patch.phone !== undefined) {
+    const phone = usPhone10(patch.phone);
+    if (!phone && patch.phone.trim()) throw new PartnerError("phone_invalid");
+    sets.phone = phone;
+  }
+  const columns = Object.keys(sets);
+  if (columns.length > 0) {
+    getDb()
+      .prepare(`UPDATE funeral_homes SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
+      .run(...Object.values(sets), id);
+  }
+}
+
+export function updatePartner(id: string, patch: PartnerFields): Partner {
   runMigrations();
   return withTransaction(() => {
-    const cur = requirePartner(id);
-    const sets: Record<string, string | number | null> = {};
-    if (patch.slug !== undefined && patch.slug !== cur.slug) {
-      // Once activated, the link may already be printed: it never changes.
-      if (cur.startedOn) throw new PartnerError("slug_locked");
-      if (patch.slug.length > SLUG_MAX || !SLUG_RE.test(patch.slug)) throw new PartnerError("slug_invalid");
-      if (slugTaken(patch.slug, id)) throw new PartnerError("slug_taken");
-      sets.slug = patch.slug;
-    }
-    if (patch.w9Received !== undefined) sets.w9_received = patch.w9Received ? 1 : 0;
-    if (patch.notes !== undefined) sets.notes = patch.notes;
-    if (patch.phone !== undefined) {
-      const phone = usPhone10(patch.phone);
-      if (!phone && patch.phone.trim()) throw new PartnerError("phone_invalid");
-      sets.phone = phone;
-    }
-    const columns = Object.keys(sets);
-    if (columns.length > 0) {
-      getDb()
-        .prepare(`UPDATE funeral_homes SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
-        .run(...Object.values(sets), id);
-    }
+    writeFields(id, patch);
     return requirePartner(id);
   });
 }
 
-export function setPartnerStatus(id: string, status: "active" | "paused" | "ended", today: string): Partner {
+function writeStatus(id: string, status: NextStatus, today: string): void {
+  const cur = requirePartner(id);
+  const db = getDb();
+  if (status === "active") {
+    if (computeDeliveryCentsForZip(cur.address.zip) === null) throw new PartnerError("zip_not_in_zone");
+    db.prepare("UPDATE funeral_homes SET status = 'active', slug = ?, started_on = ?, ended_on = NULL WHERE id = ?")
+      .run(cur.slug ?? freeSlug(cur.name, id), cur.startedOn ?? today, id);
+    if (!db.prepare("SELECT 1 FROM funeral_home_terms WHERE home_id = ?").get(id)) {
+      insertTerms(id, monthOf(today), DEFAULT_TERMS);
+    }
+  } else {
+    // An ended partnership only goes back to active.
+    if (cur.status === "none" || (cur.status === "ended" && status === "paused")) {
+      throw new PartnerError("status_invalid");
+    }
+    db.prepare("UPDATE funeral_homes SET status = ?, ended_on = ? WHERE id = ?")
+      .run(status, status === "ended" ? (cur.endedOn ?? today) : null, id);
+  }
+}
+
+export function setPartnerStatus(id: string, status: NextStatus, today: string): Partner {
   runMigrations();
   return withTransaction(() => {
-    const cur = requirePartner(id);
-    const db = getDb();
-    if (status === "active") {
-      if (computeDeliveryCentsForZip(cur.address.zip) === null) throw new PartnerError("zip_not_in_zone");
-      db.prepare("UPDATE funeral_homes SET status = 'active', slug = ?, started_on = ?, ended_on = NULL WHERE id = ?")
-        .run(cur.slug ?? freeSlug(cur.name, id), cur.startedOn ?? today, id);
-      if (!db.prepare("SELECT 1 FROM funeral_home_terms WHERE home_id = ?").get(id)) {
-        insertTerms(id, monthOf(today), DEFAULT_TERMS);
-      }
-    } else {
-      // An ended partnership only goes back to active.
-      if (cur.status === "none" || (cur.status === "ended" && status === "paused")) {
-        throw new PartnerError("status_invalid");
-      }
-      db.prepare("UPDATE funeral_homes SET status = ?, ended_on = ? WHERE id = ?")
-        .run(status, status === "ended" ? (cur.endedOn ?? today) : null, id);
-    }
+    writeStatus(id, status, today);
     return requirePartner(id);
   });
 }
@@ -219,26 +230,42 @@ function validTerms({ basePct, topPct, thresholdCents, payDays }: Terms): boolea
  * what was already earned keeps its rate. Before that, they correct the terms
  * in force.
  */
+function writeTerms(homeId: string, terms: Terms, today: string): { month: string } {
+  const cur = requirePartner(homeId);
+  if (!validTerms(terms)) throw new PartnerError("terms_invalid");
+  const db = getDb();
+  const hasHistory = !!db
+    .prepare(
+      `SELECT 1 FROM order_referrals WHERE home_id = ?
+       UNION ALL SELECT 1 FROM commission_statements WHERE home_id = ?`,
+    )
+    .get(homeId, homeId);
+  let month = monthOf(today);
+  if (hasHistory) {
+    month = nextMonth(month);
+  } else {
+    if (cur.startedOn && monthOf(cur.startedOn) > month) month = monthOf(cur.startedOn);
+    db.prepare("DELETE FROM funeral_home_terms WHERE home_id = ? AND effective_month > ?").run(homeId, month);
+  }
+  insertTerms(homeId, month, terms);
+  return { month };
+}
+
 export function setTerms(homeId: string, terms: Terms, today: string): { month: string } {
   runMigrations();
-  return withTransaction(() => {
-    const cur = requirePartner(homeId);
-    if (!validTerms(terms)) throw new PartnerError("terms_invalid");
-    const db = getDb();
-    const hasHistory = !!db
-      .prepare(
-        `SELECT 1 FROM order_referrals WHERE home_id = ?
-         UNION ALL SELECT 1 FROM commission_statements WHERE home_id = ?`,
-      )
-      .get(homeId, homeId);
-    let month = monthOf(today);
-    if (hasHistory) {
-      month = nextMonth(month);
-    } else {
-      if (cur.startedOn && monthOf(cur.startedOn) > month) month = monthOf(cur.startedOn);
-      db.prepare("DELETE FROM funeral_home_terms WHERE home_id = ? AND effective_month > ?").run(homeId, month);
-    }
-    insertTerms(homeId, month, terms);
-    return { month };
+  return withTransaction(() => writeTerms(homeId, terms, today));
+}
+
+/** Slug first and status last: activating uses the slug and the terms already there. */
+export function savePartnerChanges(
+  id: string,
+  { terms, status, ...fields }: PartnerFields & { terms?: Terms; status?: NextStatus },
+  today: string,
+): void {
+  runMigrations();
+  withTransaction(() => {
+    writeFields(id, fields);
+    if (terms) writeTerms(id, terms, today);
+    if (status) writeStatus(id, status, today);
   });
 }

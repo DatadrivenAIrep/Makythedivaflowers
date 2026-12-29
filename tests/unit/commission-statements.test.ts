@@ -304,10 +304,13 @@ describe("ajustes a mano", () => {
 
 describe("correcciones", () => {
   beforeEach(january);
+  /** What the page is showing for the statement right now. */
+  const shown = (statementId: string) =>
+    proposedCorrections(h).find((c) => c.statementId === statementId)?.orders ?? [];
   const accept = (statementId: string, expectedDiffCents: number) =>
-    resolveCorrection({ statementId, action: "accept", expectedDiffCents }, "maky");
+    resolveCorrection({ statementId, action: "accept", expectedDiffCents, orders: shown(statementId) }, "maky");
   const dismiss = (statementId: string, expectedDiffCents: number) =>
-    resolveCorrection({ statementId, action: "dismiss", expectedDiffCents }, "maky");
+    resolveCorrection({ statementId, action: "dismiss", expectedDiffCents, orders: shown(statementId) }, "maky");
   /** What the home is owed for the statement by now: the frozen commission and the accepted corrections. */
   function settledCommission(statementId: string): number {
     const s = getStatement(statementId)!;
@@ -456,6 +459,24 @@ describe("correcciones", () => {
     expect(() => accept("nada", 0)).toThrow(fails("not_found"));
   });
 
+  it("con el mismo monto pero otros pedidos da correction_changed", async () => {
+    const s = closeJanuary();
+    await editTotal("o1", 280_000);
+    const seen = shown(s.id);
+    // $200 less on o1 and on o2 are worth the same $60.
+    await editTotal("o1", 300_000);
+    await editTotal("o2", 200_000);
+    expect(proposedCorrections(h)[0].diffCents).toBe(-6_000);
+    for (const action of ["accept", "dismiss"] as const) {
+      expect(() => resolveCorrection({ statementId: s.id, action, expectedDiffCents: -6_000, orders: seen }, "maky"))
+        .toThrow(fails("correction_changed"));
+      expect(() => resolveCorrection({
+        statementId: s.id, action, expectedDiffCents: -6_000, orders: [...shown(s.id), ...seen],
+      }, "maky")).toThrow(fails("correction_changed"));
+    }
+    expect(proposedCorrections(h)).toHaveLength(1);
+  });
+
   it("un saldo nuevo en un pedido cerrado no propone nada hasta que se paga", async () => {
     closeJanuary();
     await editTotal("o2", 250_000);
@@ -581,7 +602,9 @@ describe("anular", () => {
     await january();
     const jan = closeJanuary();
     await refer("o3", null);
-    resolveCorrection({ statementId: jan.id, action: "accept", expectedDiffCents: -30_000 }, "maky");
+    resolveCorrection(
+      { statementId: jan.id, action: "accept", expectedDiffCents: -30_000, orders: proposedCorrections(h)[0].orders }, "maky",
+    );
     await sale("feb", 200_000, "2027-02-10T15:00:00.000Z");
     at("2027-03-01T15:00:00.000Z");
     const feb = closeMonth(h, "2027-02", "2027-03-01", "maky");

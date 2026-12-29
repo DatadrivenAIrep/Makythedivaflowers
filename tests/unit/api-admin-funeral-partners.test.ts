@@ -1,0 +1,483 @@
+// @vitest-environment node
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+vi.mock("@/lib/order-dispatch", () => ({
+  dispatchPaymentConfirmed: vi.fn(async () => {}),
+  dispatchOutForDelivery: vi.fn(async () => {}),
+  dispatchDelivered: vi.fn(async () => {}),
+}));
+vi.mock("@/lib/order-notifications", () => ({ notifyOrderPaid: vi.fn(async () => {}) }));
+
+import { closeDb, getDb } from "@/lib/db";
+import { runMigrations } from "@/lib/db-migrate";
+import { signSession } from "@/lib/admin-auth";
+import { qrPng, qrSvg } from "@/lib/digital-card-qr";
+import { addAdjustment, closeMonth, listStatements } from "@/lib/commission-statements";
+import { getOverview, getPartnerDetail } from "@/lib/funeral-partner-overview";
+import { addFuneralHome } from "@/lib/funeral-homes";
+import { getPartner, termsFor } from "@/lib/funeral-partners";
+import { listOrderHistory } from "@/lib/order-history";
+import { getReferral } from "@/lib/referral-storage";
+import { GET as overviewGet } from "@/app/api/admin/funeral-homes/overview/route";
+import { GET as detailGet, PATCH as detailPatch } from "@/app/api/admin/funeral-homes/[id]/route";
+import { GET as qrGet } from "@/app/api/admin/funeral-homes/[id]/qr/route";
+import { POST as monthsPost } from "@/app/api/admin/funeral-homes/[id]/months/route";
+import { POST as adjustmentPost } from "@/app/api/admin/funeral-homes/[id]/adjustments/route";
+import { DELETE as adjustmentDelete } from "@/app/api/admin/funeral-homes/[id]/adjustments/[adjId]/route";
+import { POST as correctionPost } from "@/app/api/admin/funeral-homes/[id]/corrections/route";
+import { PATCH as statementPatch } from "@/app/api/admin/funeral-homes/statements/[sid]/route";
+import { GET as documentGet } from "@/app/api/admin/funeral-homes/statements/[sid]/document/route";
+import { PATCH as referralPatch } from "@/app/api/admin/orders/[id]/referral/route";
+import { GET as orderGet } from "@/app/api/admin/orders/[id]/route";
+import { BUYER, MINEOLA, TERMS, at, january, order, partner, refer, sale } from "../helpers/funeral-sales";
+
+const ORDER_FILE = path.join(os.tmpdir(), `diva-test-api-funeral-${process.pid}.json`);
+const HOME = "Roslyn Heights Funeral Home";
+let h: string;
+let other: string;
+
+beforeEach(() => {
+  vi.stubEnv("SQLITE_FILE", ":memory:");
+  vi.stubEnv("ORDER_STORAGE_FILE", ORDER_FILE);
+  vi.stubEnv("INTAKE_SESSION_SECRET", "test-secret-test-secret-test-secret");
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://makythedivaflowers.com");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at("2027-01-01T15:00:00.000Z");
+  runMigrations();
+  h = partner(HOME);
+  other = partner("Otra Funeraria", MINEOLA);
+});
+afterEach(() => {
+  closeDb();
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  fs.rmSync(ORDER_FILE, { force: true });
+});
+
+type Params = Record<string, string>;
+type Handler = (req: Request, ctx: { params: Promise<never> }) => Promise<Response>;
+type Opts = { body?: unknown; raw?: string; query?: string; auth?: boolean };
+
+function call(handler: unknown, method: string, params: Params = {}, o: Opts = {}): Promise<Response> {
+  const body = o.raw ?? (o.body === undefined ? undefined : JSON.stringify(o.body));
+  const req = new Request(`http://localhost/x${o.query ?? ""}`, {
+    method,
+    headers: {
+      ...((o.auth ?? true) ? { cookie: `intake_session=${signSession()}` } : {}),
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    body,
+  });
+  return (handler as Handler)(req, { params: Promise.resolve(params) as Promise<never> });
+}
+
+async function expectError(res: Promise<Response>, status: number, error: string) {
+  const r = await res;
+  expect([r.status, (await r.json()).error]).toEqual([status, error]);
+}
+
+const detail = async (id = h) => (await call(detailGet, "GET", { id })).json();
+const close = (id = h) => call(monthsPost, "POST", { id }, { body: { month: "2027-01" } });
+const closed = () => closeMonth(h, "2027-01", "2027-02-01", "maky");
+
+const ROUTES: [string, unknown, string][] = [
+  ["GET overview", overviewGet, "GET"],
+  ["GET [id]", detailGet, "GET"],
+  ["PATCH [id]", detailPatch, "PATCH"],
+  ["GET [id]/qr", qrGet, "GET"],
+  ["POST [id]/months", monthsPost, "POST"],
+  ["POST [id]/adjustments", adjustmentPost, "POST"],
+  ["DELETE [id]/adjustments/[adjId]", adjustmentDelete, "DELETE"],
+  ["POST [id]/corrections", correctionPost, "POST"],
+  ["PATCH statements/[sid]", statementPatch, "PATCH"],
+  ["GET statements/[sid]/document", documentGet, "GET"],
+  ["PATCH orders/[id]/referral", referralPatch, "PATCH"],
+];
+
+it.each(ROUTES)("%s: 401 sin sesión, sin tocar nada", async (_name, handler, method) => {
+  const res = await call(handler, method, { id: h, adjId: "a", sid: "s" }, { auth: false, ...(method === "GET" ? {} : { body: {} }) });
+  expect(res.status).toBe(401);
+  expect(await res.json()).toEqual({ error: "unauthorized" });
+});
+
+const WRITES: [string, unknown, string][] = ROUTES.filter(([, , m]) => m === "PATCH" || m === "POST");
+
+it.each(WRITES)("%s: JSON roto da 400", async (_name, handler, method) => {
+  await january(h);
+  const s = closed();
+  await order("x1", 10_000);
+  const res = await call(handler, method, { id: handler === referralPatch ? "x1" : h, sid: s.id }, { raw: "{nope" });
+  expect(res.status).toBe(400);
+  expect((await res.json()).error).toBe("invalid_body");
+});
+
+describe("resumen", () => {
+  it("junta partners, candidatas y los cuatro avisos", async () => {
+    await january(h);
+    const statement = closeMonth(h, "2027-01", "2027-02-01", "maky");
+    await sale(other, "jan", 10_000, "2027-01-25T15:00:00.000Z");
+    await order("late", 20_000, {}, { day: "2027-01-28", recipient: "Señora Ruiz" });
+    await refer("late", h);
+    await order("failed", 5_000, {}, { day: "2027-01-29" });
+    await refer("failed", h);
+    getDb().prepare("UPDATE orders SET fulfillment_status = 'failed' WHERE id = 'failed'").run();
+    await order("future", 7_000, {}, { day: "2027-02-20" });
+    await refer("future", h);
+    await order("maybe", 9_000, { createdAt: "2027-01-30T15:00:00.000Z" });
+    const plain = addFuneralHome({ name: "Sin Convenio", address: { ...MINEOLA, street1: "1 Other St" } });
+    at("2027-02-10T15:00:00.000Z");
+    await sale(h, "feb", 40_000, "2027-02-10T15:00:00.000Z");
+
+    const res = await call(overviewGet, "GET");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toEqual(getOverview("2027-02-10"));
+    expect(body.partners.map((p: { name: string }) => p.name)).toEqual(["Otra Funeraria", HOME]);
+    expect(body.partners[1]).toMatchObject({
+      id: h, slug: "roslyn-heights-funeral-home", status: "active",
+      monthSalesCents: 40_000, monthCommissionCents: 8_000, pendingCents: 6_400, dueCents: 136_000,
+    });
+    expect(body.candidates).toEqual([{ id: plain.id, name: "Sin Convenio", city: "Mineola" }]);
+    expect(body.possible.map((p: { orderId: string }) => p.orderId)).toEqual(["maybe"]);
+    expect(body.undelivered).toEqual([
+      { homeId: h, homeName: HOME, orderId: "late", orderNumber: expect.any(Number), recipientName: "Señora Ruiz", dueDate: "2027-01-28" },
+      { homeId: h, homeName: HOME, orderId: "failed", orderNumber: expect.any(Number), recipientName: "Familia Pérez", dueDate: "2027-01-29" },
+    ]);
+    expect(body.toClose).toEqual([{ homeId: other, homeName: "Otra Funeraria", month: "2027-01" }]);
+    expect(body.toPay).toEqual([{
+      homeId: h, homeName: HOME, statementId: statement.id, number: "FC-1001", totalCents: 136_000, dueDate: "2027-02-15",
+    }]);
+    for (const secret of [BUYER.name, BUYER.phone, BUYER.email, BUYER.cardMessage]) {
+      expect(JSON.stringify(body)).not.toContain(secret);
+    }
+  });
+
+  it("lo de hoy todavía no está atrasado", async () => {
+    await order("today", 20_000, {}, { day: "2027-01-28" });
+    await refer("today", h);
+    expect(getOverview("2027-01-28").undelivered).toEqual([]);
+    expect(getOverview("2027-01-29").undelivered.map((u) => u.orderId)).toEqual(["today"]);
+  });
+
+  it("no hace consultas por pedido", async () => {
+    await january(h);
+    const spy = vi.spyOn(getDb(), "prepare");
+    getOverview("2027-02-01");
+    const few = spy.mock.calls.length;
+    for (let i = 0; i < 10; i++) {
+      await order(`more${i}`, 1_000);
+      await refer(`more${i}`, h);
+    }
+    spy.mockClear();
+    getOverview("2027-02-01");
+    expect(spy.mock.calls.length).toBe(few);
+  });
+});
+
+describe("ficha", () => {
+  it("trae condiciones, links, meses, pendientes, reportes y lo pagado en el año", async () => {
+    await january(h);
+    await order("p1", 30_000, {}, { day: "2027-02-20" });
+    await refer("p1", h);
+    const body = await detail();
+    expect(body).toEqual(getPartnerDetail(h, "2027-02-01"));
+    expect(body.partner).toMatchObject({ id: h, name: HOME });
+    expect(body.terms).toEqual(TERMS);
+    expect(body.nextTerms).toBeNull();
+    expect(body.links).toMatchObject({
+      url: "https://makythedivaflowers.com/f/roslyn-heights-funeral-home",
+      qrUrl: "https://makythedivaflowers.com/f/roslyn-heights-funeral-home/qr",
+    });
+    expect(body.links.snippetEn).toContain("Send flowers");
+    expect(body.links.snippetEs).toContain("Enviar flores");
+    expect(body.months.map((m: { month: string }) => m.month)).toEqual(["2027-01", "2027-02"]);
+    expect(body.pending.map((o: { orderId: string }) => o.orderId)).toEqual(["p1"]);
+    expect(body).toMatchObject({ statements: [], corrections: [], hasReferredOrders: true, paidThisYearCents: 0 });
+    for (const secret of [BUYER.name, BUYER.phone, BUYER.email, BUYER.cardMessage]) {
+      expect(JSON.stringify(body)).not.toContain(secret);
+    }
+  });
+
+  it("una guardada sin convenio responde sin links ni meses", async () => {
+    const plain = addFuneralHome({ name: "Sin Convenio", address: MINEOLA });
+    expect(await detail(plain.id)).toMatchObject({
+      partner: { id: plain.id, status: "none" }, links: null, months: [], pending: [], statements: [],
+      corrections: [], hasReferredOrders: false, paidThisYearCents: 0, nextTerms: null,
+    });
+  });
+
+  it("404 para una que no existe", async () => {
+    await expectError(call(detailGet, "GET", { id: "nada" }), 404, "not_found");
+    await expectError(call(detailPatch, "PATCH", { id: "nada" }, { body: { notes: "x" } }), 404, "partner_not_found");
+  });
+});
+
+describe("cambios y alta", () => {
+  it("guarda notas, W-9, teléfono y condiciones", async () => {
+    const res = await call(detailPatch, "PATCH", { id: h }, {
+      body: { notes: "Llamar antes", w9Received: true, phone: "(516) 555-0300", terms: { ...TERMS, basePct: 25 } },
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).partner).toMatchObject({ notes: "Llamar antes", w9Received: true, phone: "5165550300" });
+    expect(termsFor(h, "2027-01").basePct).toBe(25);
+  });
+
+  it("activa una guardada con su link y sus condiciones en una sola petición", async () => {
+    const plain = addFuneralHome({ name: "Sin Convenio", address: MINEOLA });
+    const res = await call(detailPatch, "PATCH", { id: plain.id }, {
+      body: { status: "active", slug: "capilla", terms: { ...TERMS, basePct: 10 } },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      partner: { status: "active", slug: "capilla", startedOn: "2027-01-01" },
+      terms: { basePct: 10 },
+      links: { url: "https://makythedivaflowers.com/f/capilla" },
+    });
+  });
+
+  it("si la activación falla no queda nada a medias", async () => {
+    const far = addFuneralHome({ name: "Lejos", address: { ...MINEOLA, zip: "99999" } });
+    await expectError(
+      call(detailPatch, "PATCH", { id: far.id }, { body: { status: "active", slug: "lejos", notes: "n", terms: TERMS } }),
+      409, "zip_not_in_zone",
+    );
+    expect(getPartner(far.id)).toMatchObject({ status: "none", slug: null, notes: null });
+    expect(getDb().prepare("SELECT COUNT(*) AS n FROM funeral_home_terms WHERE home_id = ?").get(far.id)).toEqual({ n: 0 });
+  });
+
+  it("el link de una activada ya no cambia", async () => {
+    await expectError(call(detailPatch, "PATCH", { id: h }, { body: { slug: "otro" } }), 409, "slug_locked");
+  });
+
+  it.each([
+    { status: "none" },
+    { terms: { ...TERMS, basePct: 31 } },
+    { terms: { ...TERMS, topPct: 31 } },
+    { terms: { ...TERMS, topPct: 10 } },
+    { terms: { ...TERMS, basePct: 1.5 } },
+    { terms: { ...TERMS, thresholdCents: 0 } },
+    { terms: { ...TERMS, payDays: -1 } },
+    { terms: { basePct: 20 } },
+    { w9Received: "yes" },
+  ])("400 para %j", async (body) => {
+    await expectError(call(detailPatch, "PATCH", { id: h }, { body }), 400, "invalid_body");
+    expect(termsFor(h, "2027-01")).toEqual(TERMS);
+  });
+});
+
+describe("QR", () => {
+  const slug = "roslyn-heights-funeral-home";
+  const link = `https://makythedivaflowers.com/f/${slug}/qr`;
+
+  it("PNG de al menos 1024 px, adjunto con el slug", async () => {
+    const res = await call(qrGet, "GET", { id: h }, { query: "?format=png" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="qr-${slug}.png"`);
+    const png = Buffer.from(await res.arrayBuffer());
+    expect([...png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual(1024);
+    expect(png.equals(await qrPng(link, 4, 2048))).toBe(true);
+  });
+
+  it("SVG", async () => {
+    const res = await call(qrGet, "GET", { id: h }, { query: "?format=svg" });
+    expect(res.headers.get("content-type")).toBe("image/svg+xml");
+    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="qr-${slug}.svg"`);
+    const svg = await res.text();
+    expect(svg.startsWith("<svg")).toBe(true);
+    expect(svg).toBe(await qrSvg(link, 4));
+  });
+
+  it("400 formato raro, 404 inexistente, 409 sin slug", async () => {
+    await expectError(call(qrGet, "GET", { id: h }, { query: "?format=gif" }), 400, "invalid_body");
+    await expectError(call(qrGet, "GET", { id: "nada" }), 404, "not_found");
+    const plain = addFuneralHome({ name: "Sin Convenio", address: MINEOLA });
+    await expectError(call(qrGet, "GET", { id: plain.id }), 409, "slug_missing");
+  });
+});
+
+describe("cerrar mes", () => {
+  it("201 con el reporte, y otra vez already_closed", async () => {
+    await january(h);
+    const res = await close();
+    expect(res.status).toBe(201);
+    expect((await res.json()).statements).toMatchObject([{ number: "FC-1001", totalCents: 136_000, status: "open" }]);
+    await expectError(close(), 409, "already_closed");
+  });
+
+  it("400 para un mes que no existe, 404 para otra funeraria", async () => {
+    for (const month of ["2027-13", "2027-00", "2027-1", "enero"]) {
+      await expectError(call(monthsPost, "POST", { id: h }, { body: { month } }), 400, "invalid_body");
+    }
+    await expectError(call(monthsPost, "POST", { id: "nada" }, { body: { month: "2027-01" } }), 404, "not_found");
+  });
+});
+
+describe("ajustes", () => {
+  const add = (body: unknown, id = h) => call(adjustmentPost, "POST", { id }, { body });
+
+  it("agrega y quita", async () => {
+    const res = await add({ amountCents: -500, reason: "  Flores marchitas " });
+    expect(res.status).toBe(200);
+    const [a] = (await res.json()).months[0].adjustments;
+    expect(a).toMatchObject({ amountCents: -500, reason: "Flores marchitas", kind: "manual" });
+    expect(getDb().prepare("SELECT actor FROM commission_adjustments").get()).toEqual({ actor: "maky" });
+    const gone = await call(adjustmentDelete, "DELETE", { id: h, adjId: a.id });
+    expect((await gone.json()).months[0].adjustments).toEqual([]);
+  });
+
+  it("400, 404, y el de otra funeraria no se borra", async () => {
+    for (const body of [{ amountCents: 0, reason: "cero" }, { amountCents: 1.5, reason: "medio" }, { amountCents: 5, reason: " " }, { amountCents: 5, reason: "x".repeat(201) }, {}]) {
+      await expectError(add(body), 400, "invalid_body");
+    }
+    await expectError(add({ amountCents: 5, reason: "nadie" }, "nada"), 404, "not_found");
+    const theirs = addAdjustment(other, { amountCents: 100, reason: "Suyo" }, "maky");
+    await expectError(call(adjustmentDelete, "DELETE", { id: h, adjId: theirs.id }), 404, "not_found");
+    await expectError(call(adjustmentDelete, "DELETE", { id: h, adjId: "nada" }), 404, "not_found");
+    expect(getDb().prepare("SELECT COUNT(*) AS n FROM commission_adjustments").get()).toEqual({ n: 1 });
+  });
+});
+
+describe("correcciones", () => {
+  async function proposal() {
+    await january(h);
+    const s = closed();
+    await refer("o3", null);
+    return s;
+  }
+  const resolve = (body: unknown, id = h) => call(correctionPost, "POST", { id }, { body });
+
+  it("acepta lo que la ficha mostraba", async () => {
+    const s = await proposal();
+    const [shown] = (await detail()).corrections;
+    const res = await resolve({ statementId: s.id, action: "accept", expectedDiffCents: shown.diffCents, orders: shown.orders });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ corrections: [], months: [{ adjustments: [{ amountCents: -30_000, kind: "correction" }] }] });
+  });
+
+  it("409 correction_changed si cambió el monto o los pedidos", async () => {
+    const s = await proposal();
+    const orders = [{ orderId: "o3", nowCents: 0 }];
+    await expectError(resolve({ statementId: s.id, action: "dismiss", expectedDiffCents: -1, orders }), 409, "correction_changed");
+    await expectError(
+      resolve({ statementId: s.id, action: "dismiss", expectedDiffCents: -30_000, orders: [{ orderId: "o2", nowCents: 0 }] }),
+      409, "correction_changed",
+    );
+    expect((await detail()).corrections).toHaveLength(1);
+  });
+
+  it("400, y un reporte de otra funeraria es 404", async () => {
+    const s = await proposal();
+    const good = { statementId: s.id, action: "accept", expectedDiffCents: -30_000, orders: [{ orderId: "o3", nowCents: 0 }] };
+    await expectError(resolve({ ...good, action: "maybe" }), 400, "invalid_body");
+    await expectError(resolve({ ...good, orders: undefined }), 400, "invalid_body");
+    await expectError(resolve(good, other), 404, "not_found");
+    await expectError(resolve({ ...good, statementId: "nada" }), 404, "not_found");
+    expect((await detail()).corrections).toHaveLength(1);
+  });
+});
+
+describe("reportes", () => {
+  const patch = (sid: string, body: unknown) => call(statementPatch, "PATCH", { sid }, { body });
+  const pay = { action: "pay", paidOn: "2027-02-01", method: "zelle", reference: "A-1" };
+
+  it("pagar, deshacer y anular devuelven la ficha de su funeraria", async () => {
+    await january(h);
+    const s = closed();
+    const paid = await patch(s.id, pay);
+    expect(paid.status).toBe(200);
+    expect(await paid.json()).toMatchObject({
+      partner: { id: h }, paidThisYearCents: 136_000,
+      statements: [{ status: "paid", paidOn: "2027-02-01", paidMethod: "zelle", paidReference: "A-1" }],
+    });
+    await expectError(patch(s.id, pay), 409, "not_open");
+    expect((await (await patch(s.id, { action: "unpay" })).json()).statements[0].status).toBe("open");
+    expect((await (await patch(s.id, { action: "void" })).json()).statements[0].status).toBe("void");
+  });
+
+  it("400, 404 y paid_invalid", async () => {
+    await january(h);
+    const s = closed();
+    for (const body of [{ ...pay, paidOn: "2027-02-30" }, { ...pay, paidOn: "hoy" }, { ...pay, method: "bitcoin" }, { action: "delete" }]) {
+      await expectError(patch(s.id, body), 400, "invalid_body");
+    }
+    await expectError(patch("nada", pay), 404, "not_found");
+    await expectError(patch(s.id, { ...pay, reference: "x".repeat(121) }), 409, "paid_invalid");
+    expect(listStatements(h)[0].status).toBe("open");
+  });
+});
+
+describe("documento", () => {
+  const get = (sid: string, query = "") => call(documentGet, "GET", { sid }, { query });
+
+  it("HTML privado, sin indexar y sin datos del comprador", async () => {
+    await january(h);
+    const s = closed();
+    const res = await get(s.id, "?locale=es");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("x-robots-tag")).toContain("noindex");
+    const html = await res.text();
+    expect(html).toContain("Reporte de comisiones");
+    expect(html).toContain("$1,360.00");
+    for (const secret of [BUYER.name, BUYER.phone, BUYER.email, BUYER.cardMessage]) expect(html).not.toContain(secret);
+    expect(await (await get(s.id)).text()).toContain("Commission report");
+  });
+
+  it("400 y 404", async () => {
+    await january(h);
+    await expectError(get(closed().id, "?locale=fr"), 400, "invalid_body");
+    await expectError(get("nada"), 404, "not_found");
+  });
+});
+
+describe("referido de una orden", () => {
+  const patch = (id: string, body: unknown) => call(referralPatch, "PATCH", { id }, { body });
+  const read = async (id: string) => (await (await call(orderGet, "GET", { id })).json()).referral;
+
+  it("marca como confirmada por defecto, quita y queda en el historial", async () => {
+    await order("o1", 10_000);
+    const res = await patch("o1", { homeId: h });
+    expect(res.status).toBe(200);
+    const referral = { homeId: h, homeName: HOME, via: "confirmed", buyerLooksLikeHome: false };
+    expect(await res.json()).toEqual({ referral });
+    expect(await read("o1")).toEqual(referral);
+    expect(getReferral("o1")!.actor).toBe("maky");
+    expect(await (await patch("o1", { homeId: null })).json()).toEqual({ referral: null });
+    expect(await read("o1")).toBeNull();
+    expect(await listOrderHistory("o1")).toHaveLength(2);
+  });
+
+  it("avisa cuando el teléfono del comprador es el de la funeraria", async () => {
+    getDb().prepare("UPDATE funeral_homes SET phone = ? WHERE id = ?").run(BUYER.phone, h);
+    await order("o1", 10_000);
+    const body = await (await patch("o1", { homeId: h, via: "phone" })).json();
+    expect(body.referral).toEqual({ homeId: h, homeName: HOME, via: "phone", buyerLooksLikeHome: true });
+  });
+
+  it("400, 404 y 409", async () => {
+    await order("o1", 10_000);
+    await order("ev", 10_000, { source: "event" });
+    await expectError(patch("o1", {}), 400, "invalid_body");
+    await expectError(patch("o1", { homeId: h, via: "web" }), 400, "invalid_body");
+    await expectError(patch("nada", { homeId: h }), 404, "order_not_found");
+    await expectError(patch("o1", { homeId: "fh_nada" }), 409, "partner_not_found");
+    await expectError(patch("ev", { homeId: h }), 409, "event_order");
+  });
+
+  it("si no se puede leer el referido, el detalle de la orden sale igual", async () => {
+    await order("o1", 10_000);
+    getDb().exec("ALTER TABLE order_referrals RENAME TO broken");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await call(orderGet, "GET", { id: "o1" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ order: { id: "o1" }, referral: null });
+    expect(JSON.parse(log.mock.calls[0][0] as string)).toMatchObject({ event: "referral_read_failed", orderId: "o1" });
+  });
+});

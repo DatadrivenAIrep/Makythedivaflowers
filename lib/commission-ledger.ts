@@ -29,6 +29,7 @@ export type ReferredOrder = {
   dueDate: string;
   state: "pending" | "confirmed" | "void";
   baseCents: number;
+  delivered: boolean;
   confirmedAt: string | null;
   hasBalance: boolean;
   /** Paid and two days past its date, but nobody marked it delivered. */
@@ -105,6 +106,7 @@ function toReferredOrder(r: ReferredRow, today: string): ReferredOrder {
       tipCents: r.tip_cents ?? 0,
       freeDeliveryDiscountCents: r.promo_kind === "free_delivery" ? Math.min(discountCents, r.delivery_cents) : 0,
     }),
+    delivered,
     confirmedAt: state === "confirmed" ? confirmedAt : null,
     hasBalance: !isVoid && owes,
     paidNotDelivered:
@@ -128,9 +130,11 @@ export function referredOrders(homeId: string, today: string): ReferredOrder[] {
   return rows.map((r) => toReferredOrder(r, today));
 }
 
+// The functions below take `orders` so a caller that needs several of them reads
+// the home's orders only once.
+
 /** The referred orders no live statement of this home has counted yet. */
-function uncountedOrders(homeId: string, today: string): ReferredOrder[] {
-  const orders = referredOrders(homeId, today);
+function uncountedOrders(homeId: string, orders: ReferredOrder[]): ReferredOrder[] {
   const statements = getDb()
     .prepare("SELECT lines_json FROM commission_statements WHERE home_id = ? AND status != 'void'")
     .all(homeId) as { lines_json: string }[];
@@ -176,7 +180,7 @@ function byConfirmation(a: Confirmed, b: Confirmed): number {
 }
 
 /** Oldest first: the open months with something in them, and always the current one. */
-export function openMonths(homeId: string, today: string): MonthView[] {
+export function openMonths(homeId: string, today: string, orders = referredOrders(homeId, today)): MonthView[] {
   const firstOpen = firstOpenMonth(homeId);
   const months = new Map<string, { orders: Confirmed[]; adjustments: Adjustment[] }>();
   const bucket = (month: string) => {
@@ -185,7 +189,7 @@ export function openMonths(homeId: string, today: string): MonthView[] {
     return found;
   };
 
-  const confirmed = uncountedOrders(homeId, today)
+  const confirmed = uncountedOrders(homeId, orders)
     .filter((o): o is Confirmed => o.confirmedAt !== null)
     .sort(byConfirmation);
   // An order whose own month is closed goes into the first open one.
@@ -222,12 +226,18 @@ export function openMonths(homeId: string, today: string): MonthView[] {
     });
 }
 
+/** Referred, not yet confirmed and not in any statement. */
+export function pendingOrders(homeId: string, today: string, orders = referredOrders(homeId, today)): ReferredOrder[] {
+  return uncountedOrders(homeId, orders).filter((o) => o.state === "pending");
+}
+
 /** What the unconfirmed orders would earn, always at the base rate. */
 export function pendingEstimate(
   homeId: string,
   today: string,
+  orders = referredOrders(homeId, today),
 ): { count: number; baseCents: number; commissionCents: number } {
-  const pending = uncountedOrders(homeId, today).filter((o) => o.state === "pending");
+  const pending = pendingOrders(homeId, today, orders);
   const baseCents = pending.reduce((sum, o) => sum + o.baseCents, 0);
   const terms = { ...termsFor(homeId, monthOf(today)), thresholdCents: null };
   return { count: pending.length, baseCents, commissionCents: commissionOn(baseCents, terms) };
