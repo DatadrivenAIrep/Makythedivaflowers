@@ -1,13 +1,18 @@
 // tests/e2e/funeral-partners.spec.ts
+// It creates a funeral home, takes an order and prints a ticket. Never run it
+// against a dev server with real keys (card, SMS, email): playwright.config.ts
+// reuses whatever already answers on its port, with that server's keys and data.
 import { test, expect, type Page } from "@playwright/test";
 
 const PASSWORD = process.env.INTAKE_PASSWORD ?? "test-pass";
 const WIDTHS = [390, 1280];
 
 /**
- * Nothing may stick out past the right edge. The page's own scroll width is not
- * enough: a parent that clips would hide the overflow, so every box is measured,
- * except what a sideways scroller or a picture frame holds on purpose.
+ * Nothing may stick out past the right edge, or past the edge of a box that
+ * cuts it off. The page's own scroll width is not enough, since a clipping
+ * parent hides the overflow (every checkout step sits in one), so every box is
+ * measured. Left out: what a sideways scroller holds, pictures and
+ * aria-hidden decoration a frame crops, and screen-reader-only text.
  */
 async function expectNoOverflow(page: Page, where: string) {
   for (const width of WIDTHS) {
@@ -15,20 +20,29 @@ async function expectNoOverflow(page: Page, where: string) {
     await expect
       .poll(() => page.evaluate(() => {
         const edge = document.documentElement.clientWidth;
-        const contained = (el: Element) => {
+        // A picture, or a wrapper with nothing in it but pictures.
+        const isPicture = (el: Element) =>
+          el.matches("img, video, picture") ||
+          (!!el.querySelector("img, video") && !el.textContent?.trim() && !el.querySelector("input, select, textarea, button"));
+        const sticksOut = (el: Element) => {
+          let limit = edge;
           for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
             const { overflowX } = getComputedStyle(p);
-            const box = p.getBoundingClientRect();
-            if (overflowX !== "visible" && box.right <= edge + 1) return true;
+            if (overflowX === "visible") continue;
+            const { right, width: w, height: h } = p.getBoundingClientRect();
+            // Screen-reader-only text: a 1px box that nobody sees.
+            if (w <= 1 && h <= 1) return false;
+            if ((overflowX === "auto" || overflowX === "scroll") && right <= edge + 1) return false;
+            if (isPicture(el) && p.querySelector("img, video")) return false;
+            // Decoration (glows, petals) is meant to be cropped by its frame.
+            if (el.closest('[aria-hidden="true"]')) return false;
+            limit = Math.min(limit, right);
           }
-          return false;
+          return el.getBoundingClientRect().right > limit + 1;
         };
         const out = [...document.body.querySelectorAll("*")]
-          .filter((el) => {
-            const box = el.getBoundingClientRect();
-            return box.width > 0 && box.right > edge + 1 && !contained(el);
-          })
-          .map((el) => `${el.tagName}.${el.getAttribute("class")?.slice(0, 60)}`);
+          .filter((el) => el.getBoundingClientRect().width > 0 && sticksOut(el))
+          .map((el) => `${el.tagName}#${el.id}.${el.getAttribute("class")?.slice(0, 60)}`);
         if (document.documentElement.scrollWidth > edge) out.unshift(`page scrolls: ${document.documentElement.scrollWidth}`);
         return out.slice(0, 5);
       }), { message: `${where} at ${width}px` })
@@ -42,8 +56,10 @@ test("funeral home partner: from its link to a confirmed commission", async ({ p
   test.setTimeout(420_000);
 
   const unique = Date.now().toString(36);
-  const home = `E2E Funeral Home ${unique}`;
-  const slug = `e2e-funeral-home-${unique}`;
+  // A long name, as real ones are, so the overflow checks have something to measure.
+  const home = `E2E ${unique} Funeral Home and Cremation Chapel of Roslyn Heights`;
+  // The panel suggests the link name from it, cut at 60 characters.
+  const slug = home.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/-$/, "");
   const street = `${Date.now() % 100_000} Mineola Ave`;
   const honored = "Rosa Alvarez";
 

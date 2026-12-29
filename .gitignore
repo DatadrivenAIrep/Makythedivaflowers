@@ -77,3 +77,9 @@ test-results/
 
 # Event sheet photos, videos and floor plans (runtime uploads)
 /data/event-files/
+
+# End-to-end runs (playwright.config.ts)
+/data/e2e-orders.json*
+/data/e2e-print-queue.json*
+/data/e2e-delivery-photos/
+/data/e2e-event-files/

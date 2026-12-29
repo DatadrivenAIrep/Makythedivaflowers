@@ -18,6 +18,12 @@ export default defineConfig({
       INTAKE_PASSWORD: "test-pass",
       INTAKE_SESSION_SECRET: "test-secret-32-chars-minimum-1234",
       SQLITE_FILE: "data/diva.e2e.sqlite",
+      // Everything else the app writes, so a run leaves the shop's files alone.
+      ORDER_STORAGE_FILE: "data/e2e-orders.json",
+      PRINT_QUEUE_FILE: "data/e2e-print-queue.json",
+      DELIVERY_PHOTOS_DIR: "data/e2e-delivery-photos",
+      EVENT_FILES_DIR: "data/e2e-event-files",
+      TWILIO_DRY_RUN: "true",
     },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
