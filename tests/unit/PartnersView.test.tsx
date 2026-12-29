@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from "@testing-librar
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import PartnersView from "@/components/admin/funeral-homes/PartnersView";
+import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import type { Overview, PartnerRow } from "@/lib/funeral-partner-overview";
 
 const push = vi.fn();
@@ -210,9 +211,23 @@ describe("alta", () => {
     const [patch] = calls(mock, "PATCH");
     expect(patch[0]).toBe("/api/admin/funeral-homes/fh_new");
     expect(bodyOf(patch)).toEqual({
-      status: "active", slug: "nueva-funeraria", phone: "516 555 0100",
+      status: "active", slug: "nueva-funeraria", phone: "516 555 0100", startedOn: shopDateStr(new Date()),
       terms: { basePct: 20, topPct: 30, thresholdCents: null, payDays: 15 },
     });
+  });
+
+  it("la fecha de inicio puede ser pasada, no futura", async () => {
+    const mock = server([() => json({})]);
+    open();
+    fill();
+    const today = shopDateStr(new Date());
+    type("Fecha de inicio", addDaysStr(today, 1));
+    expect(screen.getByText("La fecha de inicio no puede ser futura.")).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    type("Fecha de inicio", addDaysStr(today, -20));
+    fireEvent.click(save());
+    await waitFor(() => expect(calls(mock, "PATCH")).toHaveLength(1));
+    expect(bodyOf(calls(mock, "PATCH")[0])).toMatchObject({ startedOn: addDaysStr(today, -20) });
   });
 
   it("fuera de zona lo explica, deja lo escrito y el reintento no la crea dos veces", async () => {

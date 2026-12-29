@@ -334,6 +334,25 @@ describe("cambios y alta", () => {
     await expectError(call(detailPatch, "PATCH", { id: h }, { body }), 400, "invalid_body");
   });
 
+  it("con fecha de inicio pasada, un pedido entre la firma y la activación lleva su porcentaje", async () => {
+    at("2027-02-10T15:00:00.000Z");
+    const plain = addFuneralHome({ name: "Capilla", address: MINEOLA });
+    const res = await call(detailPatch, "PATCH", { id: plain.id }, {
+      body: { status: "active", startedOn: "2027-01-03", terms: { ...TERMS, basePct: 10 } },
+    });
+    expect((await res.json()).partner.startedOn).toBe("2027-01-03");
+    await sale(plain.id, "antes", 100_000, "2027-01-08T15:00:00.000Z");
+    expect(openMonths(plain.id, "2027-02-10")[0]).toMatchObject({ month: "2027-01", commissionCents: 10_000 });
+  });
+
+  it("la fecha de inicio: futura 409, fija después, y no es una fecha 400", async () => {
+    const plain = addFuneralHome({ name: "Capilla", address: MINEOLA });
+    const send = (body: object, id = plain.id) => call(detailPatch, "PATCH", { id }, { body });
+    await expectError(send({ status: "active", startedOn: "2027-01-02" }), 409, "start_future");
+    await expectError(send({ status: "active", startedOn: "2027-02-30" }), 400, "invalid_body");
+    await expectError(send({ status: "active", startedOn: "2026-12-01" }, h), 409, "start_locked");
+  });
+
   it("si la activación falla no queda nada a medias", async () => {
     const far = addFuneralHome({ name: "Lejos", address: { ...MINEOLA, zip: "99999" } });
     await expectError(

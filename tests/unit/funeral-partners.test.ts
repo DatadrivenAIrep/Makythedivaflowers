@@ -9,7 +9,7 @@ import { appendInternalNote, changeFulfillmentStatus } from "@/lib/order-mutatio
 import { addFuneralHome, listFuneralHomes, removeFuneralHome } from "@/lib/funeral-homes";
 import {
   DEFAULT_TERMS, PartnerError, getActivePartnerBySlug, getPartner, listPartners, setPartnerStatus,
-  setTerms, slugify, termsFor, upcomingTerms, updatePartner,
+  savePartnerChanges, setTerms, slugify, termsApplyFrom, termsFor, upcomingTerms, updatePartner,
 } from "@/lib/funeral-partners";
 import type { Order } from "@/types/order";
 import type { Address } from "@/types/address";
@@ -160,6 +160,68 @@ describe("activación y slug", () => {
     expectCode(() => updatePartner("fh_nada", { notes: "x" }), "partner_not_found");
     expectCode(() => setPartnerStatus("fh_nada", "active", "2027-01-10"), "partner_not_found");
     expectCode(() => setTerms("fh_nada", CHANGED, "2027-01-10"), "partner_not_found");
+  });
+});
+
+describe("fecha de inicio", () => {
+  const TODAY = "2027-01-10";
+  const activate = (id: string, over: Parameters<typeof savePartnerChanges>[1] = {}) =>
+    savePartnerChanges(id, { status: "active", ...over }, TODAY);
+
+  it("se elige al activar; sin elegirla es hoy", () => {
+    const a = add(), b = add("Otra");
+    activate(a.id, { startedOn: "2026-11-20" });
+    activate(b.id);
+    expect(getPartner(a.id)?.startedOn).toBe("2026-11-20");
+    expect(getPartner(b.id)?.startedOn).toBe(TODAY);
+  });
+
+  it.each([["2027-01-11", "start_future"], ["2019-12-31", "start_invalid"]])("rechaza %s con %s y no activa", (startedOn, code) => {
+    const h = add();
+    expectCode(() => activate(h.id, { startedOn, terms: CHANGED }), code);
+    expect(getPartner(h.id)).toMatchObject({ status: "none", startedOn: null });
+    expect(getDb().prepare("SELECT COUNT(*) AS n FROM funeral_home_terms").get()).toEqual({ n: 0 });
+  });
+
+  it("después de la primera activación queda fija", () => {
+    const h = add();
+    activate(h.id, { startedOn: "2026-11-20" });
+    savePartnerChanges(h.id, { status: "ended" }, TODAY);
+    expectCode(() => activate(h.id, { startedOn: "2026-12-01" }), "start_locked");
+    activate(h.id, { startedOn: "2026-11-20" });
+    expect(getPartner(h.id)).toMatchObject({ status: "active", startedOn: "2026-11-20" });
+  });
+
+  it("solo va junto con la activación", () => {
+    const h = add();
+    expectCode(() => savePartnerChanges(h.id, { startedOn: "2026-11-20" }, TODAY), "start_locked");
+  });
+
+  const months = (id: string) => getDb()
+    .prepare("SELECT effective_month AS m, base_pct AS b FROM funeral_home_terms WHERE home_id = ? ORDER BY m").all(id)
+    .map((r) => { const { m, b } = r as { m: string; b: number }; return [m, b]; });
+
+  it("las primeras condiciones rigen desde el mes de inicio: las de fábrica y las escritas al activar", () => {
+    const a = add(), b = add("Otra");
+    activate(a.id, { startedOn: "2026-11-20" });
+    activate(b.id, { startedOn: "2026-11-20", terms: CHANGED });
+    expect(months(a.id)).toEqual([["2026-11", 20]]);
+    expect(months(b.id)).toEqual([["2026-11", 25]]);
+  });
+
+  it("las guardadas antes de activar también se llevan al mes de inicio", () => {
+    const h = add();
+    setTerms(h.id, CHANGED, TODAY);
+    activate(h.id, { startedOn: "2026-11-20" });
+    expect(months(h.id)).toEqual([["2026-11", 25]]);
+  });
+
+  it("corregirlas antes del primer pedido corrige desde el inicio, no solo desde este mes", () => {
+    const h = add();
+    activate(h.id, { startedOn: "2026-11-20" });
+    expect(termsApplyFrom(h.id, TODAY)).toBe("2026-11");
+    setTerms(h.id, CHANGED, TODAY);
+    expect(months(h.id)).toEqual([["2026-11", 25]]);
   });
 });
 

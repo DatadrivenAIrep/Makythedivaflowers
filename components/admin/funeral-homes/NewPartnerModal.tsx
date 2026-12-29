@@ -7,9 +7,11 @@ import AddressAutocomplete from "@/components/admin/intake/AddressAutocomplete";
 import Field, { Select } from "@/components/admin/ui/Field";
 import Modal, { ignoreHeldEnter } from "@/components/admin/ui/Modal";
 import Notice from "@/components/admin/ui/Notice";
-import { DEFAULT_TERMS, SLUG_MAX, slugify } from "@/lib/funeral-partner-defaults";
+import { DEFAULT_TERMS, SLUG_MAX, slugify, startProblem } from "@/lib/funeral-partner-defaults";
 import type { Overview } from "@/lib/funeral-partner-overview";
+import { isRealDay } from "@/lib/format-datetime";
 import { siteBaseUrl } from "@/lib/site-url";
+import { shopDateStr } from "@/lib/tv-slots";
 import TermsFields, { draftOf } from "./TermsFields";
 import { errorKey } from "./errors";
 import { missingHomeFields, readTerms } from "./shared";
@@ -46,6 +48,8 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
   const [phone, setPhone] = useState("");
   const [typedSlug, setTypedSlug] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => draftOf(DEFAULT_TERMS));
+  const today = shopDateStr(new Date());
+  const [startedOn, setStartedOn] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // State arrives a beat late: a second press in the same instant would create two homes.
@@ -59,9 +63,10 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
   const picked = candidates.find((c) => c.id === homeId);
   const slug = typedSlug ?? slugify(picked?.name ?? home.name);
   const terms = readTerms(draft.base, draft.top, draft.threshold, draft.payDays);
-  // Terms explain themselves beside their fields.
-  const missing = [...(picked ? [] : missingHomeFields(home)), ...(slug === "" ? ["form_slug"] : [])].map((key) => t(key));
-  const valid = missing.length === 0 && terms !== null;
+  const startError = isRealDay(startedOn) ? startProblem(startedOn, today) : null;
+  // Terms and the start date explain themselves beside their fields.
+  const missing = [...(picked ? [] : missingHomeFields(home)), ...(slug === "" ? ["form_slug"] : []), ...(isRealDay(startedOn) ? [] : ["form_start"])].map((key) => t(key));
+  const valid = missing.length === 0 && terms !== null && !startError;
   const set = (patch: Partial<NewHome>) => setHome((h) => ({ ...h, ...patch }));
 
   /** The saved home for what is typed: the one from before, or a new one. */
@@ -103,7 +108,7 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
     try {
       const id = picked ? picked.id : await saveHome();
       await ask(`${HOMES_API}/${id}`, "PATCH", {
-        status: "active", slug, terms,
+        status: "active", slug, startedOn, terms,
         // Sent again here: only activation says when a phone is not one.
         // Never empty: that would erase the phone already saved.
         ...(picked || !phone.trim() ? {} : { phone: phone.trim() }),
@@ -165,6 +170,10 @@ export default function NewPartnerModal({ locale, candidates, onClose, onStale }
         <div>
           <Field label={t("form_slug")} maxLength={SLUG_MAX} autoCapitalize="none" value={slug} onChange={(e) => setTypedSlug(e.target.value.toLowerCase())} />
           {slug && <p className="mt-1 text-[13px] text-mute-600 [overflow-wrap:anywhere]">{t("slug_preview", { url: `${siteBaseUrl()}/f/${slug}` })}</p>}
+        </div>
+        <div>
+          <Field type="date" label={t("form_start")} value={startedOn} max={today} error={startError ? t(`error_${startError}`) : undefined} onChange={(e) => setStartedOn(e.target.value)} />
+          <p className="mt-1 text-[13px] text-mute-600">{t("start_about")}</p>
         </div>
         <fieldset className="space-y-3">
           <legend className="mb-2 font-display text-lg text-ink">{t("form_terms")}</legend>

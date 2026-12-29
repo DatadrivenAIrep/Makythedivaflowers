@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
 import { usPhone10 } from "@/lib/format";
-import { DEFAULT_TERMS, SLUG_MAX, slugify } from "@/lib/funeral-partner-defaults";
+import { DEFAULT_TERMS, SLUG_MAX, slugify, startProblem } from "@/lib/funeral-partner-defaults";
 import { computeDeliveryCentsForZip } from "@/lib/totals";
 import type { Address } from "@/types/address";
 import type { Partner, PartnerStatus, Terms } from "@/types/funeral-partner";
@@ -144,15 +144,34 @@ export function updatePartner(id: string, patch: PartnerFields): Partner {
   });
 }
 
-function writeStatus(id: string, status: NextStatus, today: string): void {
+/** The day the agreement starts is chosen with the first activation and never moves. */
+function startDay(cur: Partner, chosen: string | undefined, today: string): string {
+  if (cur.startedOn) {
+    if (chosen !== undefined && chosen !== cur.startedOn) throw new PartnerError("start_locked");
+    return cur.startedOn;
+  }
+  const problem = chosen === undefined ? null : startProblem(chosen, today);
+  if (problem) throw new PartnerError(problem);
+  return chosen ?? today;
+}
+
+function writeStatus(id: string, status: NextStatus, today: string, chosenStart?: string): void {
   const cur = requirePartner(id);
   const db = getDb();
   if (status === "active") {
+    const startedOn = startDay(cur, chosenStart, today);
     if (computeDeliveryCentsForZip(cur.address.zip) === null) throw new PartnerError("zip_not_in_zone");
     db.prepare("UPDATE funeral_homes SET status = 'active', slug = ?, started_on = ?, ended_on = NULL WHERE id = ?")
-      .run(cur.slug ?? freeSlug(cur.name, id), cur.startedOn ?? today, id);
+      .run(cur.slug ?? freeSlug(cur.name, id), startedOn, id);
     if (!db.prepare("SELECT 1 FROM funeral_home_terms WHERE home_id = ?").get(id)) {
-      insertTerms(id, monthOf(today), DEFAULT_TERMS);
+      insertTerms(id, monthOf(startedOn), DEFAULT_TERMS);
+    } else if (!cur.startedOn) {
+      // Saved before activating: they must cover the agreement from its first month.
+      db.prepare(
+        `UPDATE funeral_home_terms SET effective_month = ?1
+          WHERE home_id = ?2 AND effective_month > ?1
+            AND effective_month = (SELECT MIN(effective_month) FROM funeral_home_terms WHERE home_id = ?2)`,
+      ).run(monthOf(startedOn), id);
     }
   } else {
     // An ended partnership only goes back to active.
@@ -235,13 +254,12 @@ function hasCommissionHistory(homeId: string): boolean {
 
 /**
  * Once a home has referred orders or statements, new terms start next month so
- * what was already earned keeps its rate. Before that, they correct the terms
- * in force.
+ * what was already earned keeps its rate. Before that, they correct the
+ * agreement from its first month, so an order from those days that is credited
+ * later gets the corrected rate too.
  */
 function startMonth(partner: Partner, hasHistory: boolean, today: string): string {
-  const month = monthOf(today);
-  if (hasHistory) return nextMonth(month);
-  return partner.startedOn && monthOf(partner.startedOn) > month ? monthOf(partner.startedOn) : month;
+  return hasHistory ? nextMonth(monthOf(today)) : monthOf(partner.startedOn ?? today);
 }
 
 /** The month terms saved today would start in. */
@@ -267,16 +285,17 @@ export function setTerms(homeId: string, terms: Terms, today: string): { month: 
   return withTransaction(() => writeTerms(homeId, terms, today));
 }
 
-/** Slug first and status last: activating uses the slug and the terms already there. */
+/** Slug before status, which uses it; terms last, because they start with the agreement. */
 export function savePartnerChanges(
   id: string,
-  { terms, status, ...fields }: PartnerFields & { terms?: Terms; status?: NextStatus },
+  { terms, status, startedOn, ...fields }: PartnerFields & { terms?: Terms; status?: NextStatus; startedOn?: string },
   today: string,
 ): void {
   runMigrations();
   withTransaction(() => {
     writeFields(id, fields);
+    if (startedOn !== undefined && status !== "active") throw new PartnerError("start_locked");
+    if (status) writeStatus(id, status, today, startedOn);
     if (terms) writeTerms(id, terms, today);
-    if (status) writeStatus(id, status, today);
   });
 }

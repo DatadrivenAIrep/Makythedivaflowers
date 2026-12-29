@@ -4,18 +4,19 @@ import { useTranslations } from "next-intl";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import AddressAutocomplete from "@/components/admin/intake/AddressAutocomplete";
 import Card from "@/components/admin/ui/Card";
-import Field from "@/components/admin/ui/Field";
+import Field, { TextArea } from "@/components/admin/ui/Field";
 import { ignoreHeldEnter } from "@/components/admin/ui/Modal";
 import Result, { type Outcome } from "@/components/admin/ui/Result";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
+import Switch from "@/components/admin/ui/Switch";
 import { formatPhoneUS } from "@/lib/format";
 import type { Address } from "@/types/address";
 import type { Partner } from "@/types/funeral-partner";
 import { missingHomeFields } from "./shared";
 
-export type HomePatch = { name?: string; phone?: string; address?: Address };
+export type HomePatch = { name?: string; phone?: string; address?: Address; w9Received?: boolean; notes?: string | null };
 
-type Draft = { name: string; phone: string; street1: string; street2: string; city: string; state: string; zip: string };
+type Draft = { name: string; phone: string; street1: string; street2: string; city: string; state: string; zip: string; w9: boolean; notes: string };
 
 type Props = {
   partner: Partner;
@@ -29,6 +30,7 @@ type Props = {
 const draftOf = (p: Partner): Draft => ({
   name: p.name, phone: p.phone ? formatPhoneUS(p.phone) : "",
   street1: p.address.street1, street2: p.address.street2 ?? "", city: p.address.city, state: p.address.state, zip: p.address.zip,
+  w9: p.w9Received, notes: p.notes ?? "",
 });
 
 const addressOf = (d: Draft): Address => ({
@@ -43,6 +45,8 @@ function changes(from: Draft, to: Draft): HomePatch {
     ...(to.name.trim() !== from.name ? { name: to.name.trim() } : {}),
     ...(to.phone.trim() !== from.phone ? { phone: to.phone.trim() } : {}),
     ...(JSON.stringify(address) !== JSON.stringify(addressOf(from)) ? { address } : {}),
+    ...(to.w9 !== from.w9 ? { w9Received: to.w9 } : {}),
+    ...(to.notes.trim() !== from.notes ? { notes: to.notes.trim() || null } : {}),
   };
 }
 
@@ -76,6 +80,12 @@ export default function HomeCard({ partner, busy, outcome, onSave, saved }: Prop
               <Field label={t("form_state")} maxLength={2} value={draft.state} onChange={(e) => set({ state: e.target.value })} />
               <Field label={t("form_zip")} inputMode="numeric" maxLength={10} value={draft.zip} onChange={(e) => set({ zip: e.target.value })} />
             </div>
+            <div className="flex items-center justify-between gap-3 text-[15px] text-ink">
+              <span aria-hidden>{t("form_w9")}</span>
+              <Switch label={t("form_w9")} checked={draft.w9} onChange={(w9) => set({ w9 })} onText={t("yes")} offText={t("no")} />
+            </div>
+            <TextArea label={t("form_notes")} rows={3} maxLength={2000} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+            <p className="text-[13px] text-mute-600">{t("notes_about")}</p>
             {partner.slug && <p className="text-[13px] text-mute-600">{t("home_link_stays")}</p>}
             {missing.length > 0 && <p className="text-[13px] text-mute-600">{t("still_missing", { fields: missing.join(", ") })}</p>}
             <div className="flex flex-wrap justify-end gap-2">
@@ -94,6 +104,16 @@ export default function HomeCard({ partner, busy, outcome, onSave, saved }: Prop
                 <dt className="text-[13px] text-mute-500">{t("form_street")}</dt>
                 <dd>{[address.street1, address.street2, address.city, `${address.state} ${address.zip}`].filter(Boolean).join(", ")}</dd>
               </div>
+              <div>
+                <dt className="text-[13px] text-mute-500">W-9</dt>
+                <dd>{t(partner.w9Received ? "w9_received" : "w9_missing")}</dd>
+              </div>
+              {partner.notes && (
+                <div>
+                  <dt className="text-[13px] text-mute-500">{t("form_notes")}</dt>
+                  <dd className="whitespace-pre-line">{partner.notes}</dd>
+                </div>
+              )}
             </dl>
             <AdminButton disabled={busy} onClick={() => { const from = draftOf(partner); setEditing({ from, draft: from, at: saved }); }}>{t("change_home")}</AdminButton>
           </>

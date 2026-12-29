@@ -31,6 +31,8 @@ export const termsBody = z
 
 export const partnerPatch = z.object({
   status: z.enum(["active", "paused", "ended"]).optional(),
+  // Only with the first activation; which days are allowed is the lib's rule.
+  startedOn: day.optional(),
   // Shape and uniqueness are the lib's: it answers slug_invalid or slug_taken.
   slug: z.string().max(100).optional(),
   w9Received: z.boolean().optional(),

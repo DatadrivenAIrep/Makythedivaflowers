@@ -208,16 +208,16 @@ export default function PartnerDetailView({ locale, initial }: Props) {
     );
   }
 
-  function askStatus(status: StatusAction, slug?: string) {
+  function askStatus(status: StatusAction, first?: { slug: string; startedOn: string }) {
     const label = t({ active: "activate", paused: "pause", ended: "end_agreement" }[status]);
     confirm(
       {
         title: `${label}: ${partner.name}`,
         confirm: label,
         danger: status === "ended",
-        body: <p>{t(`${status}_about`)}</p>,
+        body: (<><p>{t(`${status}_about`)}</p>{first && <p>{t("start_confirm", { date: formatDateOnly(first.startedOn, locale) })}</p>}</>),
       },
-      "agreement", "PATCH", api, { status, ...(slug ? { slug } : {}) }, t(`${status}_done`),
+      "agreement", "PATCH", api, { status, ...first }, t(`${status}_done`),
     );
   }
 

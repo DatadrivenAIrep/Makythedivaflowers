@@ -16,3 +16,11 @@ export function slugify(name: string): string {
     .slice(0, SLUG_MAX)
     .replace(/-+$/, "");
 }
+
+/** Older than any agreement: a mistyped year is refused, not turned into decades of months. */
+const START_MIN = "2020-01-01";
+
+/** What is wrong with the day an agreement starts, or null. Days as YYYY-MM-DD. */
+export function startProblem(startedOn: string, today: string): "start_future" | "start_invalid" | null {
+  return startedOn > today ? "start_future" : startedOn < START_MIN ? "start_invalid" : null;
+}

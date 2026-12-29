@@ -495,6 +495,29 @@ describe("datos de la funeraria", () => {
     });
   });
 
+  it("marca el W-9 y guarda la nota interna", async () => {
+    const mock = stub(() => json(detail({ partner: { ...withPhone.partner, w9Received: true, notes: "Llamar al director" } })));
+    wrap(withPhone);
+    expect(card().getByText("No recibido")).toBeInTheDocument();
+    click("Cambiar datos");
+    fireEvent.click(screen.getByRole("switch", { name: "W-9 recibido" }));
+    type("Nota interna", "Llamar al director");
+    click("Guardar datos");
+    expect(await card().findByText("Datos guardados.")).toBeInTheDocument();
+    expect(card().getByText("Llamar al director")).toBeInTheDocument();
+    expect(bodyOf(writes(mock)[0])).toEqual({ w9Received: true, notes: "Llamar al director" });
+    expect(card().getByText("Recibido")).toBeInTheDocument();
+  });
+
+  it("vaciar la nota la borra", async () => {
+    const mock = stub(() => json(withPhone));
+    wrap(detail({ partner: { ...withPhone.partner, notes: "vieja" } }));
+    click("Cambiar datos");
+    type("Nota interna", " ");
+    click("Guardar datos");
+    await waitFor(() => expect(bodyOf(writes(mock)[0])).toEqual({ notes: null }));
+  });
+
   it("si no se pudo, lo explica ahí mismo y deja lo escrito", async () => {
     stub((_, init) => init?.method ? json({ error: "address_not_in_zone" }, 409) : json(withPhone));
     wrap(withPhone);
@@ -553,7 +576,29 @@ describe("convenio, condiciones y link", () => {
     click("Activar");
     press("Activar");
     await waitFor(() => expect(writes(mock)).toHaveLength(1));
-    expect(bodyOf(writes(mock)[0])).toEqual({ status: "active", slug: "roslyn-fh" });
+    expect(bodyOf(writes(mock)[0])).toEqual({ status: "active", slug: "roslyn-fh", startedOn: "2027-03-10" });
+  });
+
+  it("al activar deja elegir una fecha de inicio pasada, no futura", async () => {
+    const mock = stub(() => json(detail()));
+    const base = detail();
+    wrap(detail({ partner: { ...base.partner, status: "none", slug: null, startedOn: null }, links: null, months: [] }));
+    type("Fecha de inicio", "2027-03-11");
+    expect(screen.getByText("La fecha de inicio no puede ser futura.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Activar" })).toBeDisabled();
+    type("Fecha de inicio", "2027-02-01");
+    click("Activar");
+    expect(dialog()).toHaveTextContent("1 feb 2027");
+    press("Activar");
+    await waitFor(() => expect(writes(mock)).toHaveLength(1));
+    expect(bodyOf(writes(mock)[0])).toMatchObject({ startedOn: "2027-02-01" });
+  });
+
+  it("ya activada, la fecha de inicio solo se lee, también cuando terminó", () => {
+    const base = detail();
+    wrap(detail({ partner: { ...base.partner, status: "ended", endedOn: "2027-03-01" } }));
+    expect(screen.queryByLabelText("Fecha de inicio")).toBeNull();
+    expect(screen.getByText(/Desde el 1 dic 2026/)).toHaveTextContent("Terminado el 1 mar 2027");
   });
 
   it("ya activada no deja cambiar el link", () => {
