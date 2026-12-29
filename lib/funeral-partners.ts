@@ -1,0 +1,236 @@
+import "server-only";
+import { getDb } from "@/lib/db";
+import { runMigrations } from "@/lib/db-migrate";
+import { withTransaction } from "@/lib/db-tx";
+import { computeDeliveryCentsForZip } from "@/lib/totals";
+import type { Address } from "@/types/address";
+import type { Partner, PartnerStatus, Terms } from "@/types/funeral-partner";
+
+export const DEFAULT_TERMS: Terms = { basePct: 20, topPct: 30, thresholdCents: null, payDays: 15 };
+
+const MAX_PCT = 30;
+const SLUG_MAX = 60;
+const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export class PartnerError extends Error {
+  code: string;
+  constructor(code: string) {
+    super(code);
+    this.name = "PartnerError";
+    this.code = code;
+  }
+}
+
+type Row = {
+  id: string; name: string; phone: string | null; address_json: string;
+  status: PartnerStatus; slug: string | null; started_on: string | null; ended_on: string | null;
+  w9_received: number; notes: string | null;
+};
+
+type TermsRow = {
+  effective_month: string; base_pct: number; top_pct: number;
+  threshold_cents: number | null; pay_days: number;
+};
+
+export function slugify(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/, "");
+}
+
+function toPartner(r: Row): Partner {
+  return {
+    id: r.id,
+    name: r.name,
+    ...(r.phone ? { phone: r.phone } : {}),
+    address: JSON.parse(r.address_json) as Address,
+    status: r.status,
+    slug: r.slug,
+    startedOn: r.started_on,
+    endedOn: r.ended_on,
+    w9Received: r.w9_received === 1,
+    notes: r.notes,
+  };
+}
+
+export function getPartner(id: string): Partner | null {
+  runMigrations();
+  const row = getDb().prepare("SELECT * FROM funeral_homes WHERE id = ?").get(id) as Row | undefined;
+  return row ? toPartner(row) : null;
+}
+
+function requirePartner(id: string): Partner {
+  const partner = getPartner(id);
+  if (!partner) throw new PartnerError("partner_not_found");
+  return partner;
+}
+
+export function getActivePartnerBySlug(slug: string): Partner | null {
+  runMigrations();
+  const row = getDb()
+    .prepare("SELECT * FROM funeral_homes WHERE slug = ? AND status = 'active'")
+    .get(slug.toLowerCase()) as Row | undefined;
+  return row ? toPartner(row) : null;
+}
+
+export function listPartners(): Partner[] {
+  runMigrations();
+  const rows = getDb()
+    .prepare("SELECT * FROM funeral_homes WHERE status != 'none' ORDER BY name COLLATE NOCASE")
+    .all() as Row[];
+  return rows.map(toPartner);
+}
+
+function slugTaken(slug: string, exceptId: string): boolean {
+  return !!getDb().prepare("SELECT 1 FROM funeral_homes WHERE slug = ? AND id != ?").get(slug, exceptId);
+}
+
+function freeSlug(name: string, id: string): string {
+  const base = slugify(name) || "funeraria";
+  let slug = base;
+  for (let n = 2; slugTaken(slug, id); n++) {
+    const suffix = `-${n}`;
+    slug = base.slice(0, SLUG_MAX - suffix.length).replace(/-+$/, "") + suffix;
+  }
+  return slug;
+}
+
+export function updatePartner(
+  id: string,
+  patch: { slug?: string; w9Received?: boolean; notes?: string | null; phone?: string },
+): Partner {
+  runMigrations();
+  return withTransaction(() => {
+    const cur = requirePartner(id);
+    const sets: Record<string, string | number | null> = {};
+    if (patch.slug !== undefined && patch.slug !== cur.slug) {
+      // Once activated, the link may already be printed: it never changes.
+      if (cur.startedOn) throw new PartnerError("slug_locked");
+      if (patch.slug.length > SLUG_MAX || !SLUG_RE.test(patch.slug)) throw new PartnerError("slug_invalid");
+      if (slugTaken(patch.slug, id)) throw new PartnerError("slug_taken");
+      sets.slug = patch.slug;
+    }
+    if (patch.w9Received !== undefined) sets.w9_received = patch.w9Received ? 1 : 0;
+    if (patch.notes !== undefined) sets.notes = patch.notes;
+    if (patch.phone !== undefined) {
+      const digits = patch.phone.replace(/\D/g, "").slice(-10);
+      // Empty clears it; a half-typed number leaves the saved one alone.
+      if (digits.length === 10) sets.phone = digits;
+      else if (!patch.phone.trim()) sets.phone = null;
+    }
+    const columns = Object.keys(sets);
+    if (columns.length > 0) {
+      getDb()
+        .prepare(`UPDATE funeral_homes SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
+        .run(...Object.values(sets), id);
+    }
+    return requirePartner(id);
+  });
+}
+
+export function setPartnerStatus(id: string, status: "active" | "paused" | "ended", today: string): Partner {
+  runMigrations();
+  return withTransaction(() => {
+    const cur = requirePartner(id);
+    const db = getDb();
+    if (status === "active") {
+      if (computeDeliveryCentsForZip(cur.address.zip) === null) throw new PartnerError("zip_not_in_zone");
+      db.prepare("UPDATE funeral_homes SET status = 'active', slug = ?, started_on = ?, ended_on = NULL WHERE id = ?")
+        .run(cur.slug ?? freeSlug(cur.name, id), cur.startedOn ?? today, id);
+      if (!db.prepare("SELECT 1 FROM funeral_home_terms WHERE home_id = ?").get(id)) {
+        insertTerms(id, monthOf(today), DEFAULT_TERMS);
+      }
+    } else {
+      if (cur.status === "none") throw new PartnerError("partner_not_found");
+      db.prepare("UPDATE funeral_homes SET status = ?, ended_on = ? WHERE id = ?")
+        .run(status, status === "ended" ? (cur.endedOn ?? today) : null, id);
+    }
+    return requirePartner(id);
+  });
+}
+
+function monthOf(day: string): string {
+  return day.slice(0, 7);
+}
+
+function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
+function toTerms(r: TermsRow): Terms {
+  return { basePct: r.base_pct, topPct: r.top_pct, thresholdCents: r.threshold_cents, payDays: r.pay_days };
+}
+
+function insertTerms(homeId: string, month: string, t: Terms): void {
+  getDb()
+    .prepare(
+      `INSERT OR REPLACE INTO funeral_home_terms
+         (home_id, effective_month, base_pct, top_pct, threshold_cents, pay_days, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(homeId, month, t.basePct, t.topPct, t.thresholdCents, t.payDays, new Date().toISOString());
+}
+
+export function termsFor(homeId: string, month: string): Terms {
+  runMigrations();
+  const db = getDb();
+  const row = (db
+    .prepare("SELECT * FROM funeral_home_terms WHERE home_id = ? AND effective_month <= ? ORDER BY effective_month DESC LIMIT 1")
+    .get(homeId, month) ??
+    db
+      .prepare("SELECT * FROM funeral_home_terms WHERE home_id = ? ORDER BY effective_month LIMIT 1")
+      .get(homeId)) as TermsRow | undefined;
+  return row ? toTerms(row) : { ...DEFAULT_TERMS };
+}
+
+export function upcomingTerms(homeId: string, today: string): { month: string; terms: Terms } | null {
+  runMigrations();
+  const row = getDb()
+    .prepare("SELECT * FROM funeral_home_terms WHERE home_id = ? AND effective_month > ? ORDER BY effective_month LIMIT 1")
+    .get(homeId, monthOf(today)) as TermsRow | undefined;
+  return row ? { month: row.effective_month, terms: toTerms(row) } : null;
+}
+
+function validTerms({ basePct, topPct, thresholdCents, payDays }: Terms): boolean {
+  return (
+    Number.isInteger(basePct) && Number.isInteger(topPct) &&
+    basePct >= 0 && basePct <= topPct && topPct <= MAX_PCT &&
+    (thresholdCents === null || (Number.isInteger(thresholdCents) && thresholdCents > 0)) &&
+    Number.isInteger(payDays) && payDays >= 0
+  );
+}
+
+/**
+ * Once a home has referred orders or statements, new terms start next month so
+ * what was already earned keeps its rate. Before that, they correct the terms
+ * in force.
+ */
+export function setTerms(homeId: string, terms: Terms, today: string): { month: string } {
+  runMigrations();
+  return withTransaction(() => {
+    const cur = requirePartner(homeId);
+    if (!validTerms(terms)) throw new PartnerError("terms_invalid");
+    const db = getDb();
+    const hasHistory = !!db
+      .prepare(
+        `SELECT 1 FROM order_referrals WHERE home_id = ?
+         UNION ALL SELECT 1 FROM commission_statements WHERE home_id = ?`,
+      )
+      .get(homeId, homeId);
+    let month = monthOf(today);
+    if (hasHistory) {
+      month = nextMonth(month);
+    } else {
+      if (cur.startedOn && monthOf(cur.startedOn) > month) month = monthOf(cur.startedOn);
+      db.prepare("DELETE FROM funeral_home_terms WHERE home_id = ? AND effective_month > ?").run(homeId, month);
+    }
+    insertTerms(homeId, month, terms);
+    return { month };
+  });
+}

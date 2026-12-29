@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { addFuneralHome, listFuneralHomes, recentFuneralAddresses, removeFuneralHome } from "@/lib/funeral-homes";
+import { PartnerError } from "@/lib/funeral-partners";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,11 @@ export async function POST(req: Request): Promise<Response> {
 export async function DELETE(req: Request): Promise<Response> {
   const parsed = deleteBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_body" }, { status: 400 });
-  removeFuneralHome(parsed.data.id);
+  try {
+    removeFuneralHome(parsed.data.id);
+  } catch (e) {
+    if (e instanceof PartnerError) return NextResponse.json({ error: e.code }, { status: 409 });
+    throw e;
+  }
   return NextResponse.json(snapshot());
 }

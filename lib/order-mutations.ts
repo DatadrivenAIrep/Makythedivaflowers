@@ -194,7 +194,11 @@ export async function changeFulfillmentStatus(
   if (toIdx <= fromIdx) throw new Error(`invalid transition ${cur.status} → ${status}`);
   const now = new Date().toISOString();
   const next: Order = { ...cur, status, updatedAt: now };
-  upsert(next);
+  withTransaction(() => {
+    upsert(next);
+    // Not part of Order, so later edits never overwrite it; commissions read it.
+    if (status === "delivered") db.prepare("UPDATE orders SET delivered_at = ? WHERE id = ?").run(now, orderId);
+  });
   await recordOrderChange({
     orderId, actor: "maky", kind: "fulfillment",
     summary: `Estado: ${cur.status} → ${status}`,

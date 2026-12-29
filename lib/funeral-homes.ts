@@ -2,7 +2,10 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { addressKey } from "@/lib/address-key";
+import { withTransaction } from "@/lib/db-tx";
+import { PartnerError } from "@/lib/funeral-partners";
 import type { Address } from "@/types/address";
+import type { PartnerStatus } from "@/types/funeral-partner";
 
 export type FuneralHome = {
   id: string;
@@ -10,6 +13,7 @@ export type FuneralHome = {
   /** Digits only, when the shop saved one. */
   phone?: string;
   address: Address;
+  partnerStatus: PartnerStatus;
 };
 
 /** A delivery address from past funeral orders that has no saved funeral home yet. */
@@ -17,7 +21,7 @@ export type FuneralAddress = { address: Address; orderCount: number; lastDate: s
 
 const RECENT_LIMIT = 6;
 
-type Row = { id: string; name: string; phone: string | null; address_json: string };
+type Row = { id: string; name: string; phone: string | null; address_json: string; status: PartnerStatus };
 
 function newId(): string {
   return `fh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -26,13 +30,14 @@ function newId(): string {
 export function listFuneralHomes(): FuneralHome[] {
   runMigrations();
   const rows = getDb()
-    .prepare("SELECT id, name, phone, address_json FROM funeral_homes ORDER BY name COLLATE NOCASE")
+    .prepare("SELECT id, name, phone, address_json, status FROM funeral_homes ORDER BY name COLLATE NOCASE")
     .all() as Row[];
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     ...(r.phone ? { phone: r.phone } : {}),
     address: JSON.parse(r.address_json) as Address,
+    partnerStatus: r.status,
   }));
 }
 
@@ -44,6 +49,7 @@ export function addFuneralHome(input: { name: string; phone?: string; address: A
     name: input.name.trim(),
     ...(phone.length === 10 ? { phone } : {}),
     address: input.address,
+    partnerStatus: "none",
   };
   getDb()
     .prepare("INSERT INTO funeral_homes (id, name, phone, address_json, created_at) VALUES (?, ?, ?, ?, ?)")
@@ -53,7 +59,21 @@ export function addFuneralHome(input: { name: string; phone?: string; address: A
 
 export function removeFuneralHome(id: string): void {
   runMigrations();
-  getDb().prepare("DELETE FROM funeral_homes WHERE id = ?").run(id);
+  withTransaction(() => {
+    const db = getDb();
+    // A partner, or a home with money history, is ended from its panel, never deleted.
+    const tied = db
+      .prepare(
+        `SELECT 1 FROM funeral_homes WHERE id = ? AND status != 'none'
+         UNION ALL SELECT 1 FROM order_referrals WHERE home_id = ?
+         UNION ALL SELECT 1 FROM commission_statements WHERE home_id = ?
+         UNION ALL SELECT 1 FROM commission_adjustments WHERE home_id = ?`,
+      )
+      .get(id, id, id, id);
+    if (tied) throw new PartnerError("has_partnership");
+    db.prepare("DELETE FROM funeral_home_terms WHERE home_id = ?").run(id);
+    db.prepare("DELETE FROM funeral_homes WHERE id = ?").run(id);
+  });
 }
 
 /** Where past funeral orders went, most used first, minus places already saved. */
