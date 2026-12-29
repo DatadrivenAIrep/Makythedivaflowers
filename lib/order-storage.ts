@@ -2,7 +2,7 @@ import "server-only";
 import path from "node:path";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
-import { orderToRow, rowToOrder, type OrderRow } from "@/lib/order-row";
+import { orderToRow, rowToOrder, statusOncePaid, type OrderRow } from "@/lib/order-row";
 import { withTransaction } from "@/lib/db-tx";
 import { updateJsonList } from "@/lib/json-file";
 import { recordPaymentRow, type PaymentRowInput } from "@/lib/payments-storage";
@@ -224,8 +224,13 @@ export async function updateOrderStatusByPaymentIntent(
   if (status === "paid") {
     if (cur.paymentStatus === "paid") return;
     paidDelta = cur.totals.totalCents - (cur.amountPaidCents ?? 0);
-    next = { ...next, paymentStatus: "paid", paidAt: now, amountPaidCents: cur.totals.totalCents };
+    next = {
+      ...next, status: statusOncePaid(cur.status), paymentStatus: "paid", paidAt: now, amountPaidCents: cur.totals.totalCents,
+    };
   } else {
+    // Stripe does not promise the order of its events: an earlier decline can
+    // arrive after the payment that followed it.
+    if (status === "failed" && cur.paymentStatus === "paid") return;
     if (TERMINAL_FULFILLMENT.includes(cur.status) && cur.status !== status) return;
     if (cur.status === status) return;
     next = { ...next, status };
@@ -274,7 +279,9 @@ export async function updateOrderPaidByCheckoutSession(sessionId: string): Promi
       .get(sessionId) as { id: string; total_cents: number; amount_paid_cents: number | null } | undefined;
     if (!cur) return; // already paid (Stripe retry) or unknown session: nothing moved
     db.prepare(
-      `UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, ?), amount_paid_cents = total_cents, updated_at = ? WHERE stripe_checkout_session_id = ? AND payment_status != 'paid'`,
+      `UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, ?), amount_paid_cents = total_cents,
+         fulfillment_status = CASE fulfillment_status WHEN 'failed' THEN 'pending' ELSE fulfillment_status END,
+         updated_at = ? WHERE stripe_checkout_session_id = ? AND payment_status != 'paid'`,
     ).run(now, now, sessionId);
     // A payment link charges total − amount paid and never redeems a gift card,
     // so the whole delta is card money collected by Stripe.

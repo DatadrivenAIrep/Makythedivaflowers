@@ -130,8 +130,10 @@ function applyToOrders(accountId: string, amountCents: number, entryId: string, 
     const paid = o.amount_paid_cents + a.appliedCents;
     const full = paid >= o.total_cents;
     db.prepare(
-      `UPDATE orders SET amount_paid_cents = ?, payment_status = ?, paid_at = CASE WHEN ? THEN COALESCE(paid_at, ?) ELSE paid_at END, updated_at = ? WHERE id = ?`,
-    ).run(paid, full ? "paid" : "pending", full ? 1 : 0, now, now, a.id);
+      `UPDATE orders SET amount_paid_cents = ?, payment_status = ?, paid_at = CASE WHEN ? THEN COALESCE(paid_at, ?) ELSE paid_at END,
+         fulfillment_status = CASE WHEN ? AND fulfillment_status = 'failed' THEN 'pending' ELSE fulfillment_status END,
+         updated_at = ? WHERE id = ?`,
+    ).run(paid, full ? "paid" : "pending", full ? 1 : 0, now, full ? 1 : 0, now, a.id);
     insertOrderChange(a.id, actor, "payment",
       `Pago de cuenta ${money(a.appliedCents)}${full ? " · pagada" : ` · saldo ${money(o.total_cents - paid)}`} · ${entryId}`);
   }
@@ -239,7 +241,9 @@ function syncOrderPaymentFields(orderId: string, accountId: string, entryId: str
   if (o.amount_paid_cents >= o.total_cents) {
     const excess = o.amount_paid_cents - o.total_cents; // measured before the cap
     db.prepare(
-      `UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, ?), amount_paid_cents = ?, updated_at = ? WHERE id = ?`,
+      `UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, ?), amount_paid_cents = ?,
+         fulfillment_status = CASE fulfillment_status WHEN 'failed' THEN 'pending' ELSE fulfillment_status END,
+         updated_at = ? WHERE id = ?`,
     ).run(now, o.total_cents, now, orderId);
     if (excess > 0) applyToOrders(accountId, excess, entryId, actor, orderId);
   } else if (o.payment_status === "paid") {
