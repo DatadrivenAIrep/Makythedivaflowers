@@ -61,14 +61,14 @@ type Strings = (typeof STRINGS)[Locale];
 
 const STYLES = `
 *{box-sizing:border-box}
-body{margin:0;background:#f4f1ec;color:#1d1a17;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;overflow-wrap:break-word;background:#f4f1ec;color:#1d1a17;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page{max-width:8.5in;margin:24px auto;background:#fff;padding:0.6in;box-shadow:0 1px 8px rgba(0,0,0,.08)}
 .toolbar{max-width:8.5in;margin:16px auto 0;padding:0 16px;text-align:right}
 .toolbar button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #1d1a17;background:#1d1a17;color:#fff;cursor:pointer}
 header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:20px;border-bottom:1px solid #e6e0d8}
 header img{height:56px}
 .shop{font-size:12px;color:#6b635b;margin-top:6px}
-.meta{text-align:right;margin-left:auto}
+.meta{text-align:right;margin-left:auto;max-width:100%}
 .meta h1{margin:0 0 6px;font-size:22px;letter-spacing:.06em;text-transform:uppercase}
 .meta p{margin:0}
 .stamp{display:inline-block;margin-top:10px;padding:4px 10px;border:2px solid;border-radius:6px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
@@ -80,13 +80,26 @@ table{width:100%;border-collapse:collapse}
 thead{display:table-header-group}
 tr{break-inside:avoid}
 th{text-align:left;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#6b635b;border-bottom:1px solid #e6e0d8;padding:6px 8px 6px 0}
-td{padding:6px 8px 6px 0;border-bottom:1px solid #f0ebe4;vertical-align:top;overflow-wrap:anywhere}
+td{padding:6px 8px 6px 0;border-bottom:1px solid #f0ebe4;vertical-align:top}
+.long{overflow-wrap:anywhere}
 .num{text-align:right;white-space:nowrap;padding-right:0;padding-left:8px}
 .order{white-space:nowrap}
 .sums{width:55%;margin:16px 0 0 auto;break-inside:avoid}
 .sums .total td{border-top:1px solid #1d1a17;font-weight:700;font-size:15px;padding-top:8px}
 .due{text-align:right;margin:8px 0 0;font-weight:600}
-@media (max-width:640px){.page{margin:12px 0;padding:20px 16px}.sums{width:100%}}
+@media screen and (max-width:700px){
+body{font-size:14px}
+.page{margin:12px 0;padding:20px 16px}
+.sums{width:100%}
+.lines thead{display:none}
+.lines tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid #f0ebe4}
+.lines td{grid-column:1/-1;padding:0;border:0}
+.lines [data-label]::before{content:attr(data-label) " ";color:#6b635b;font-weight:400}
+.lines .order,.lines .commission{grid-area:1/1;font-size:15px;font-weight:700}
+.lines .commission{grid-column:2}
+.lines .confirmed{grid-area:4/1}
+.lines .base{grid-area:4/2}
+}
 @page{size:letter;margin:0.6in}
 @media print{body{background:#fff}.toolbar{display:none}.scroll{overflow:visible}.page{margin:0;padding:0;box-shadow:none;max-width:none}}
 `;
@@ -102,6 +115,11 @@ function reasonText(a: Adjustment, s: Strings): string {
   const number = /FC-\d+/.exec(a.reason)?.[0];
   if (a.kind === "manual" || !number) return a.reason;
   return a.kind === "carry" ? s.carry(number) : s.correction(number);
+}
+
+/** Only a word too long for any column may break: the rest set how narrow a column gets. */
+function Words({ children }: { children: string }) {
+  return children.split(/([^\s-]{21,})/).map((part, i) => (i % 2 ? <span key={i} className="long">{part}</span> : part));
 }
 
 function Report({ st, p, locale, logoUri }: { st: CommissionStatement; p: Partner; locale: Locale; logoUri: string }) {
@@ -148,7 +166,7 @@ function Report({ st, p, locale, logoUri }: { st: CommissionStatement; p: Partne
         {st.lines.length > 0 ? (
           <div className="scroll">
             <h2>{s.sales}</h2>
-            <table>
+            <table className="lines">
               <thead>
                 <tr>
                   <th>{s.order}</th><th>{s.confirmed}</th><th>{s.item}</th><th>{s.name}</th><th>{s.via}</th>
@@ -159,12 +177,12 @@ function Report({ st, p, locale, logoUri }: { st: CommissionStatement; p: Partne
                 {st.lines.map((l) => (
                   <tr key={l.orderId}>
                     <td className="order">{l.orderNumber === null ? "—" : `#${l.orderNumber}`}</td>
-                    <td>{l.confirmedAt ? date(shopDateStr(new Date(l.confirmedAt))) : "—"}</td>
-                    <td>{l.title[locale]}</td>
-                    <td>{l.recipientName ?? s.noName[l.method]}</td>
+                    <td className="confirmed" data-label={s.confirmed}>{l.confirmedAt ? date(shopDateStr(new Date(l.confirmedAt))) : "—"}</td>
+                    <td><Words>{l.title[locale]}</Words></td>
+                    <td><Words>{l.recipientName ?? s.noName[l.method]}</Words></td>
                     <td>{s.vias[l.via]}</td>
-                    <td className="num">{money(l.baseCents, locale)}</td>
-                    <td className="num">{money(l.commissionCents, locale)}</td>
+                    <td className="num base" data-label={s.base}>{money(l.baseCents, locale)}</td>
+                    <td className="num commission" data-label={s.commission}>{money(l.commissionCents, locale)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -180,7 +198,7 @@ function Report({ st, p, locale, logoUri }: { st: CommissionStatement; p: Partne
                 {st.adjustments.map((a) => (
                   <tr key={a.id}>
                     <td>{date(shopDateStr(new Date(a.createdAt)))}</td>
-                    <td>{reasonText(a, s)}</td>
+                    <td><Words>{reasonText(a, s)}</Words></td>
                     <td className="num">{money(a.amountCents, locale)}</td>
                   </tr>
                 ))}
