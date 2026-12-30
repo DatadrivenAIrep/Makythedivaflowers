@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
 import { usPhone10 } from "@/lib/format";
-import { DEFAULT_TERMS, SLUG_MAX, slugify, startProblem } from "@/lib/funeral-partner-defaults";
+import { DEFAULT_TERMS, SLUG_MAX, cutSlug, slugify, startProblem } from "@/lib/funeral-partner-defaults";
 import { computeDeliveryCentsForZip } from "@/lib/totals";
 import type { Address } from "@/types/address";
 import type { Partner, PartnerStatus, Terms } from "@/types/funeral-partner";
@@ -90,7 +90,7 @@ function freeSlug(name: string, id: string): string {
   let slug = base;
   for (let n = 2; slugTaken(slug, id); n++) {
     const suffix = `-${n}`;
-    slug = base.slice(0, SLUG_MAX - suffix.length).replace(/-+$/, "") + suffix;
+    slug = cutSlug(base, SLUG_MAX - suffix.length) + suffix;
   }
   return slug;
 }
