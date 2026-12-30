@@ -10,7 +10,8 @@ import { formatPhoneUS } from "@/lib/format";
 import { partnerPhone10 } from "@/lib/partner-phone";
 import type { Locale } from "@/types/locale";
 
-const HELP_LINK = "inline-flex min-h-11 items-center whitespace-nowrap text-ink underline underline-offset-4";
+// Inline, with its height in padding: as a box of its own, the period after it can drop to the next line.
+const HELP_LINK = "whitespace-nowrap py-3.5 text-ink underline underline-offset-4";
 
 type Failure = "error_phone" | "error_code" | "error_limited" | "error_offline" | "error_server";
 
