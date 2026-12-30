@@ -23,6 +23,7 @@ import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { getPartner, setPartnerStatus } from "@/lib/funeral-partners";
 import { PARTNER_SESSION_COOKIE, signPartnerSession } from "@/lib/partner-auth";
+import { safePartnerNext } from "@/lib/partner-next";
 import { addPerson, removePerson } from "@/lib/partner-people";
 import { withPortal } from "@/lib/partner-portal-http";
 import { portalOrders, portalStatements, portalSummary } from "@/lib/partner-portal-view";
@@ -218,6 +219,27 @@ describe("documento", () => {
     const theirs = await report(other, "b1");
     await expectError(doc(theirs.id), 404, "not_found");
     await expectError(doc("inventado"), 404, "not_found");
+  });
+
+  it("sin sesión, el navegador va al acceso en su idioma y vuelve a los reportes; lo demás recibe el 401", async () => {
+    const { id } = await report(h, "o1");
+    const visit = async (query: string, accept: string, slug = A) => {
+      const req = new Request(`http://localhost/x${query}`, { headers: { accept } });
+      const res = await documentGet(req, { params: Promise.resolve({ slug, sid: id }) });
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      return res;
+    };
+    const browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    for (const [query, locale] of [["", "en"], ["?locale=en", "en"], ["?locale=es", "es"], ["?locale=//x.test", "en"]]) {
+      const res = await visit(query, browser);
+      expect(res.status).toBe(303);
+      const to = res.headers.get("location")!;
+      expect(to).toBe(`/${locale}/partners?next=${encodeURIComponent(`/${locale}/partners/${A}/reports`)}`);
+      expect(safePartnerNext(new URL(to, "http://x.test").searchParams.get("next"))).not.toBeNull();
+    }
+    // Nothing typed as the home gets past the sign-in's own address.
+    expect((await visit("", browser, "/x.test?a=b&next=c")).headers.get("location")).toMatch(/^\/en\/partners\?next=[^&]*$/);
+    for (const accept of ["*/*", "application/json"]) await expectError(visit("", accept), 401, "signed_out");
   });
 
   it("400 con un idioma raro", async () => {
