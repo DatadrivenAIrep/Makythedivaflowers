@@ -24,10 +24,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function show(locale: "en" | "es" = "en", next: string | null = null) {
+function show(locale: "en" | "es" = "en", next: string | null = null, textsFrom: string | null = "+15165550188") {
   render(
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es}>
-      <PartnerSignIn locale={locale} next={next} />
+      <PartnerSignIn locale={locale} next={next} textsFrom={textsFrom} />
     </NextIntlClientProvider>,
   );
 }
@@ -54,12 +54,30 @@ describe("PartnerSignIn", () => {
     await toCode();
     expect(calls("request-code")).toEqual([{ phone: PHONE, locale: "en" }]);
     expect(screen.getByText(`If ${PHONE} has access, a code is on its way.`)).toBeInTheDocument();
-    expect(screen.getByText(/Didn't get it\? Call us at/)).toHaveTextContent("Didn't get it? Call us at 516 484 3456.");
+    expect(screen.getByText(/Didn't get it\?/)).toHaveTextContent(
+      "Didn't get it? If you ever replied STOP to our texts, text START to (516) 555-0188 and then ask for a new code. For anything else, call us at 516 484 3456.",
+    );
+    expect(screen.getByRole("link", { name: "(516) 555-0188" })).toHaveAttribute("href", "sms:+15165550188");
     expect(screen.getByRole("link", { name: "516 484 3456" })).toHaveAttribute("href", "tel:+15164843456");
     expect(codeField()).toHaveFocus();
     expect(codeField()).toHaveAttribute("inputmode", "numeric");
     expect(codeField()).toHaveAttribute("autocomplete", "one-time-code");
     expect(codeField()).toHaveAccessibleDescription(`If ${PHONE} has access, a code is on its way.`);
+  });
+
+  it("si no se sabe de qué número salen los mensajes, dice que responda al último", async () => {
+    show("en", null, null);
+    await toCode();
+    expect(screen.getByText(/Didn't get it\?/)).toHaveTextContent("If you ever replied STOP to our texts, reply START to our last text and then ask for a new code.");
+  });
+
+  it("en español también explica cómo volver a recibir mensajes", async () => {
+    show("es");
+    await userEvent.type(screen.getByLabelText("Número de celular"), PHONE);
+    await userEvent.click(screen.getByRole("button", { name: "Envíame un código" }));
+    expect(await screen.findByText(/¿No te llegó\?/)).toHaveTextContent(
+      "¿No te llegó? Si alguna vez respondiste STOP a nuestros mensajes, envía START al (516) 555-0188 y luego pide otro código. Para cualquier otra cosa, llámanos al 516 484 3456.",
+    );
   });
 
   it("un número incompleto se avisa sin pedir nada", async () => {

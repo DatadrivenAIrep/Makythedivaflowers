@@ -48,7 +48,10 @@ export default function StatementsCard({ locale, statements, paidThisYearCents, 
   /** Names only when someone was not told: the usual case stays one short line. */
   function told(s: CommissionStatement) {
     const people = notices.find((n) => n.statementId === s.id)?.people ?? [];
-    const names = (outcome: (typeof people)[number]["outcome"]) => people.filter((p) => p.outcome === outcome).map((p) => p.name);
+    const names = (outcome: (typeof people)[number]["outcome"]) =>
+      people.filter((p) => p.outcome === outcome && (outcome === "sent" || p.hasAccess)).map((p) => p.name);
+    // Nothing left to do about a notice they did not get.
+    const gone = people.filter((p) => p.outcome !== "sent" && !p.hasAccess).map((p) => p.name);
     const sent = people.filter((p) => p.outcome === "sent");
     const when = sent.length > 0 && shopDateTime(sent.map((p) => p.at).sort().at(-1)!, locale);
     const rest = (["unconfirmed", "failed", "skipped"] as const)
@@ -58,10 +61,11 @@ export default function StatementsCard({ locale, statements, paidThisYearCents, 
         {/* The server and the browser may write the time with different spaces. */}
         {when && (
           <p suppressHydrationWarning className="text-[13px] text-mute-600 [overflow-wrap:anywhere]">
-            {rest ? t("notice_sent", { names: names("sent").join(", "), when }) : t("notified_line", { count: sent.length, when })}
+            {rest || gone.length > 0 ? t("notice_sent", { names: names("sent").join(", "), when }) : t("notified_line", { count: sent.length, when })}
           </p>
         )}
         {rest && <p className="text-[13px] font-medium text-admin-urgent-ink [overflow-wrap:anywhere]">{rest}</p>}
+        {gone.length > 0 && <p className="text-[13px] text-mute-600 [overflow-wrap:anywhere]">{t("notice_gone", { count: gone.length, names: gone.join(", ") })}</p>}
       </>
     );
   }

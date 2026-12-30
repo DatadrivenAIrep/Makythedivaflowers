@@ -13,6 +13,7 @@ import type { Adjustment, MonthView } from "@/lib/commission-ledger";
 import type { CommissionStatement, Correction } from "@/lib/commission-statements";
 import type { PartnerDetail } from "@/lib/funeral-partner-overview";
 import type { NoticeResult } from "@/lib/partner-notices";
+import { formatPhoneUS } from "@/lib/format";
 import { formatDateOnly } from "@/lib/format-datetime";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import type { PartnerPerson } from "@/types/funeral-partner";
@@ -237,6 +238,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
     const text = [
       dryRun && t("notified_dry_run", { count: sent }),
       parts.length > 0 && t("notified_done", { number, what: parts.join(", ") }),
+      skipped > 0 && t("stop_about", { from: data.textsFrom ? formatPhoneUS(data.textsFrom) : "none" }),
       unconfirmed > 0 && t("notified_unknown", { count: unconfirmed }),
       // Only when nothing asks to wait.
       failed > 0 && unconfirmed === 0 && t("notified_retry"),
@@ -382,7 +384,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
           outcome={outcome("statements")} onPay={openPayment} onUnpay={(s) => askStatement(s, "unpay")} onVoid={(s) => askStatement(s, "void")} />
 
         <PeopleCard locale={locale} partner={partner} people={data.people} portalUrl={data.portalUrl} portalOpen={data.portalOpen}
-          busy={locked} outcome={outcome("people")} onAdd={addPerson} onRemove={askRemovePerson} />
+          optedOut={data.optedOut} smsOff={data.smsOff} textsFrom={data.textsFrom} busy={locked} outcome={outcome("people")} onAdd={addPerson} onRemove={askRemovePerson} />
 
         <HomeCard partner={partner} busy={locked} outcome={outcome("home")} saved={savedHome} onSave={(patch) => void saveHome(patch)} />
 

@@ -11,11 +11,12 @@ import { listFuneralHomes } from "@/lib/funeral-homes";
 import {
   getPartner, listPartners, monthOf, termsApplyFrom, termsFor, upcomingTerms,
 } from "@/lib/funeral-partners";
-import { listNotices, noticeText, type NoticeSummary } from "@/lib/partner-notices";
+import { askedForNoTexts, listNotices, noticeText, type NoticeSummary } from "@/lib/partner-notices";
 import { listPeople, portalOpen } from "@/lib/partner-people";
 import { buttonSnippet, referralQrUrl, referralUrl } from "@/lib/referral-link";
 import { siteBaseUrl } from "@/lib/site-url";
 import { ordersBoughtByHome, possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
+import { twilioDryRun, twilioPhoneNumber, twilioSmsEnabled } from "@/lib/twilio-config";
 import type { Partner, PartnerPerson, Terms } from "@/types/funeral-partner";
 import type { OrderFulfillment } from "@/types/order";
 
@@ -49,6 +50,12 @@ export type PartnerDetail = {
   /** Orders whose buyer has the home's own phone and the shop has not confirmed. */
   buyerIsHome: string[];
   people: PartnerPerson[];
+  /** Ids of the people who asked for no messages. */
+  optedOut: string[];
+  /** Texts are off or in test mode, so no sign-in code goes out. */
+  smsOff: boolean;
+  /** The number the shop's texts come from, when it is set. */
+  textsFrom: string | null;
   /** Where the home's people sign in, the same for every home. */
   portalUrl: string;
   /** Whether they get in today. */
@@ -118,6 +125,7 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
   const orders = agreed ? referredOrders(id, today) : [];
   const statements = listStatements(id);
   const open = portalOpen(partner, today);
+  const people = listPeople(id);
   return {
     partner,
     terms: termsFor(id, monthOf(today)),
@@ -137,7 +145,10 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
     termsApplyFrom: termsApplyFrom(id, today),
     paidThisYearCents: paidInYear(id, today.slice(0, 4)),
     buyerIsHome: ordersBoughtByHome(partner),
-    people: listPeople(id),
+    people,
+    optedOut: people.filter((p) => askedForNoTexts(p.phone)).map((p) => p.id),
+    smsOff: !twilioSmsEnabled() || twilioDryRun(),
+    textsFrom: twilioPhoneNumber() || null,
     portalUrl: `${siteBaseUrl()}/en/partners`,
     portalOpen: open,
     notices: listNotices(id),

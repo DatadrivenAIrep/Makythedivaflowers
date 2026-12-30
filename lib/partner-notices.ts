@@ -26,7 +26,7 @@ const TEST_MODE = "dry_run";
 /** The last real attempt for each person of a report, whether or not they still have access. */
 export type NoticeSummary = {
   statementId: string;
-  people: { name: string; outcome: "sent" | "unconfirmed" | "failed" | "skipped"; at: string }[];
+  people: { name: string; outcome: "sent" | "unconfirmed" | "failed" | "skipped"; at: string; hasAccess: boolean }[];
 };
 export type NoticeResult = {
   sent: number; skipped: number; failed: number; recent: number;
@@ -202,10 +202,29 @@ export function listNotices(homeId: string): NoticeSummary[] {
         ORDER BY n.created_at, n.rowid`,
     )
     .all(homeId) as { statementId: string; name: string; phone: string; status: "sending" | "sent" | "skipped" | "failed"; at: string }[];
+  const inside = new Set(listPeople(homeId).map((p) => phoneKey(p.phone)));
   const reports = new Map<string, Map<string, NoticeSummary["people"][number]>>();
   for (const { statementId, name, phone, status, at } of rows) {
     const people = reports.get(statementId) ?? new Map();
-    reports.set(statementId, people.set(phoneKey(phone), { name, outcome: status === "sending" ? "unconfirmed" : status, at }));
+    const key = phoneKey(phone);
+    reports.set(statementId, people.set(key, {
+      name, outcome: status === "sending" ? "unconfirmed" : status, at, hasAccess: inside.has(key),
+    }));
   }
   return [...reports].map(([statementId, people]) => ({ statementId, people: [...people.values()] }));
+}
+
+/**
+ * Whether this number asked for no messages. The shop only records a STOP from
+ * someone it has as a customer; for the rest, Twilio's last answer tells.
+ */
+export function askedForNoTexts(phone: string): boolean {
+  if (phoneOptedOut(phone)) return true;
+  const last = getDb()
+    .prepare(
+      `SELECT n.error FROM commission_statement_notices n JOIN funeral_home_people p ON p.id = n.person_id
+        WHERE p.phone = ? AND n.error IS NOT '${TEST_MODE}' ORDER BY n.created_at DESC, n.rowid DESC LIMIT 1`,
+    )
+    .get(phone) as { error: string | null } | undefined;
+  return last?.error === UNSUBSCRIBED;
 }

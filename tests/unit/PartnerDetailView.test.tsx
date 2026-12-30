@@ -51,7 +51,8 @@ const detail = (over: Partial<PartnerDetail> = {}): PartnerDetail => ({
   },
   months: [month("2027-03")], pending: [], statements: [], corrections: [],
   termsApplyFrom: "2027-04", paidThisYearCents: 0, buyerIsHome: [], people: [],
-  portalUrl: "https://x.test/en/partners", portalOpen: true, notices: [], noticeTexts: {}, ...over,
+  portalUrl: "https://x.test/en/partners", portalOpen: true, notices: [], noticeTexts: {},
+  optedOut: [], smsOff: false, textsFrom: "+15165550188", ...over,
 });
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
@@ -741,7 +742,7 @@ describe("personas del portal y aviso", () => {
   const RESULT = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, recentUnconfirmed: 0, gone: 0, dryRun: false };
   const AT = "2027-03-10T15:00:00.000Z";
   const told = (...people: [string, "sent" | "unconfirmed" | "failed" | "skipped"][]) =>
-    [{ statementId: "st_1", people: people.map(([name, outcome]) => ({ name, outcome, at: AT })) }];
+    [{ statementId: "st_1", people: people.map(([name, outcome]) => ({ name, outcome, at: AT, hasAccess: true })) }];
   async function notify(notified: object, fresh: Partial<PartnerDetail> = {}) {
     const mock = stub(() => json({ ...ready(fresh), notified }));
     wrap(ready());
@@ -849,6 +850,15 @@ describe("personas del portal y aviso", () => {
     expect(reports().queryByText(/^Avisado/)).toBeNull();
   });
 
+  it("a quien se le quitó el acceso ya no se le marca en rojo lo que no le llegó", () => {
+    const [report] = told(["Ana", "sent"], ["Bea", "failed"], ["Luz", "failed"]);
+    report.people[1].hasAccess = false;
+    wrap(ready({ notices: [report] }));
+    expect(reports().getByText("Avisado: Ana · 10 mar 2027, 10:00")).toBeInTheDocument();
+    expect(reports().getByText("Falló el envío: Luz")).toHaveClass("text-admin-urgent-ink");
+    expect(reports().getByText("Ya no tiene acceso: Bea")).not.toHaveClass("text-admin-urgent-ink");
+  });
+
   it("dice si alguien ya no tenía acceso al enviar", async () => {
     await notify({ ...RESULT, sent: 1, gone: 1 });
     expect(reports().getByRole("status")).toHaveTextContent("Aviso de FC-1001: 1 enviado, 1 ya no tiene acceso.");
@@ -866,7 +876,9 @@ describe("personas del portal y aviso", () => {
 
   it("si nadie lo recibió, no parece un éxito", async () => {
     await notify({ ...RESULT, skipped: 2 });
-    expect(reports().getByRole("alert")).toHaveTextContent("Aviso de FC-1001: 2 pidieron no recibir mensajes.");
+    expect(reports().getByRole("alert")).toHaveTextContent(
+      "Aviso de FC-1001: 2 pidieron no recibir mensajes. Quien respondió STOP tampoco recibe los códigos para entrar hasta que envíe START al (516) 555-0188.",
+    );
   });
 
   it("el modo prueba no se cuenta como enviado", async () => {

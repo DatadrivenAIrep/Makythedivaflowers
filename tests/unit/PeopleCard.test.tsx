@@ -17,6 +17,7 @@ function show(over: Over = {}, locale: "en" | "es" = "es") {
   render(
     <NextIntlClientProvider locale={locale} messages={{ en, es }[locale] as Record<string, unknown>}>
       <PeopleCard locale={locale} partner={partner()} people={[ana, bea]} portalUrl={URL_} portalOpen busy={false} outcome={null}
+        optedOut={[]} smsOff={false} textsFrom="+15165550188"
         onAdd={onAdd} onRemove={onRemove} {...over} />
     </NextIntlClientProvider>,
   );
@@ -84,6 +85,34 @@ describe("personas del portal", () => {
     type("Celular", "5165550103");
     expect(submit()).toBeDisabled();
     expect(screen.getByRole("button", { name: "Quitar Bea" })).toBeDisabled();
+  });
+
+  it("quien pidió no recibir mensajes lo lleva en su fila, con cómo volver a recibir los códigos", () => {
+    show({ optedOut: ["p2"] });
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(first).not.toHaveTextContent("mensajes");
+    expect(second).toHaveTextContent(
+      "Pidió no recibir mensajes. Quien respondió STOP tampoco recibe los códigos para entrar hasta que envíe START al (516) 555-0188.",
+    );
+  });
+
+  it("sin número propio configurado, dice que responda al último mensaje", () => {
+    show({ optedOut: ["p1"], textsFrom: null }, "en");
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(
+      "Asked for no messages. Anyone who replied STOP does not get sign-in codes either until they reply START to our last text.",
+    );
+  });
+
+  it("con los SMS apagados o en prueba avisa que nadie puede entrar", () => {
+    const text = /Los mensajes de texto están apagados o en modo prueba en Ajustes/;
+    show({ smsOff: true });
+    expect(screen.getByText(text)).toHaveTextContent("no salen los códigos y nadie puede entrar con uno nuevo.");
+  });
+
+  it("con los SMS encendidos, o con el portal ya cerrado, no lo dice", () => {
+    show();
+    show({ smsOff: true, portalOpen: false, partner: partner({ status: "none" }) });
+    expect(screen.queryByText(/modo prueba/)).toBeNull();
   });
 
   it("en inglés", () => {

@@ -6,8 +6,11 @@ import { FormField } from "@/components/ui/form/FormField";
 import { TextInput } from "@/components/ui/form/TextInput";
 import { FormSubmit } from "@/components/ui/form/FormSubmit";
 import { SITE } from "@/data/site";
+import { formatPhoneUS } from "@/lib/format";
 import { partnerPhone10 } from "@/lib/partner-phone";
 import type { Locale } from "@/types/locale";
+
+const HELP_LINK = "inline-flex min-h-11 items-center whitespace-nowrap text-ink underline underline-offset-4";
 
 type Failure = "error_phone" | "error_code" | "error_limited" | "error_offline" | "error_server";
 
@@ -27,7 +30,14 @@ async function post(path: string, body: unknown): Promise<Failure | null> {
   return res.status === 429 ? "error_limited" : res.status === 401 ? "error_code" : "error_server";
 }
 
-export function PartnerSignIn({ locale, next }: { locale: Locale; next: string | null }) {
+type Props = {
+  locale: Locale;
+  next: string | null;
+  /** The number the shop's texts come from, when it is set. */
+  textsFrom: string | null;
+};
+
+export function PartnerSignIn({ locale, next, textsFrom }: Props) {
   const t = useTranslations("partner_portal.sign_in");
   const router = useRouter();
   const [stage, setStage] = useState<"phone" | "code">("phone");
@@ -164,11 +174,13 @@ export function PartnerSignIn({ locale, next }: { locale: Locale; next: string |
       </div>
       <p className="text-base leading-relaxed text-ink/75">
         {t.rich("help", {
+          from: textsFrom ? formatPhoneUS(textsFrom) : "none",
+          sms: (chunks) => (
+            <a href={`sms:${textsFrom}`} className={HELP_LINK}>{chunks}</a>
+          ),
           phone: SITE.phoneDisplay,
           tel: (chunks) => (
-            <a href={SITE.phoneHref} className="inline-flex min-h-11 items-center whitespace-nowrap text-ink underline underline-offset-4">
-              {chunks}
-            </a>
+            <a href={SITE.phoneHref} className={HELP_LINK}>{chunks}</a>
           ),
         })}
       </p>

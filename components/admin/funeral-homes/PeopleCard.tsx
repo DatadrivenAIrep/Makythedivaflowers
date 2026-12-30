@@ -23,6 +23,10 @@ type Props = {
   people: PartnerPerson[];
   portalUrl: string;
   portalOpen: boolean;
+  /** Ids of those who asked for no messages. */
+  optedOut: string[];
+  smsOff: boolean;
+  textsFrom: string | null;
   busy: boolean;
   outcome: Outcome | null;
   /** True once added: only then the form empties. */
@@ -32,7 +36,7 @@ type Props = {
 
 const EMPTY: NewPerson = { name: "", phone: "", locale: "en" };
 
-export default function PeopleCard({ locale, partner, people, portalUrl, portalOpen, busy, outcome, onAdd, onRemove }: Props) {
+export default function PeopleCard({ locale, partner, people, portalUrl, portalOpen, optedOut, smsOff, textsFrom, busy, outcome, onAdd, onRemove }: Props) {
   const t = useTranslations("admin_funeral_homes");
   const [draft, setDraft] = useState(EMPTY);
   const set = (next: Partial<NewPerson>) => setDraft((d) => ({ ...d, ...next }));
@@ -48,6 +52,9 @@ export default function PeopleCard({ locale, partner, people, portalUrl, portalO
       <Card className="space-y-3">
         <SectionTitle title={t("people_title")} />
         <p className="text-[15px] text-mute-600">{t("people_about")}</p>
+        {smsOff && portalOpen && (
+          <p className="rounded-xl bg-admin-attention px-3 py-2 text-[15px] text-admin-attention-ink">{t("people_sms_off")}</p>
+        )}
         {people.length === 0 ? <EmptyState>{t("people_empty")}</EmptyState> : (
           <ul className="divide-y divide-admin-line text-[15px]">
             {people.map((p) => (
@@ -55,6 +62,7 @@ export default function PeopleCard({ locale, partner, people, portalUrl, portalO
                 <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <p className="font-bold text-ink">{p.name}</p>
                   <p className="text-mute-600"><span className="whitespace-nowrap">{formatPhoneUS(p.phone)}</span> · {t(`language_${p.locale}`)}</p>
+                  {optedOut.includes(p.id) && <p className="text-ink">{t("person_opted_out")} {t("stop_about", { from: textsFrom ? formatPhoneUS(textsFrom) : "none" })}</p>}
                 </div>
                 <AdminButton variant="danger" disabled={busy} aria-label={`${t("remove")} ${p.name}`} onClick={() => onRemove(p)}>{t("remove")}</AdminButton>
               </li>
