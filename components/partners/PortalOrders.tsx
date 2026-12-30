@@ -73,7 +73,7 @@ export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare
       <PortalStale locale={locale} stale={stale} updatedAt={updatedAt} />
       <h1 ref={headingRef} tabIndex={-1} className={PORTAL_H1}>{t("title")}</h1>
       <p className="mt-4 max-w-prose text-base leading-relaxed text-ink/75">{t("about")}</p>
-      <div className="mb-6 mt-6 grid gap-4 min-[360px]:grid-cols-2 md:max-w-xl">
+      <div className="mb-6 mt-6 grid gap-4 min-[480px]:grid-cols-2 md:max-w-xl">
         <Filter label={t("month")} value={chosen.month ?? ""} onChange={(month) => change({ ...chosen, month: month || undefined })}>
           <option value="">{t("all_months")}</option>
           {months.map((m) => <option key={m} value={m}>{monthName(m, locale)}</option>)}

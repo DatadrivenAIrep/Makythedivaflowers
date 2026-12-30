@@ -36,6 +36,25 @@ async function replaceCode(phone: string, code: string) {
   inDb((db) => db.prepare("UPDATE partner_login_codes SET code_hash = ? WHERE phone = ?").run(hash, phone));
 }
 
+/** The chosen option of each filter fits: a cut one ends in «…» and widens nothing. */
+async function expectFiltersReadable(page: Page) {
+  const size = page.viewportSize()!;
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cut = await page.locator("select").evaluateAll((selects) => selects.map((el) => {
+      const select = el as HTMLSelectElement;
+      const style = getComputedStyle(select);
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = style.font;
+      const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return { text: select.selectedOptions[0].text, fits: pen.measureText(select.selectedOptions[0].text).width <= room, tall: select.offsetHeight >= 44 };
+    }));
+    expect(cut).toHaveLength(2);
+    expect(cut.filter((c) => !c.fits || !c.tall), `filters at ${width}px`).toEqual([]);
+  }
+  await page.setViewportSize(size);
+}
+
 async function signIn(page: Page, phone: string) {
   await page.getByLabel("Mobile number").fill(phone);
   await page.getByRole("button", { name: "Text me a code" }).click();
@@ -176,6 +195,7 @@ test("partner portal: from the code to losing access", async ({ page, browser })
   await expect(portal.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
   await expect(portal.getByRole("listitem").filter({ hasText: honored })).toContainText(/Report FC-\d+/);
   await expectNoOverflow(portal, "the portal's orders");
+  await expectFiltersReadable(portal);
   await sections.getByRole("link", { name: "Reports" }).click();
   await expect(portal.getByText(/^To be paid by /)).toBeVisible();
   await expectNoOverflow(portal, "the portal's reports");
@@ -212,12 +232,15 @@ test("partner portal: from the code to losing access", async ({ page, browser })
   await expect(portal.getByRole("heading", { level: 1, name: "Reportes" })).toBeVisible();
   await expect(portal.getByText(/^Por pagar, a más tardar el /)).toBeVisible();
   await expectNoOverflow(portal, "the portal's reports in Spanish");
+  await portal.goto(`/es/partners/${slugA}/orders`);
+  await expect(portal.getByRole("heading", { level: 1, name: "Pedidos" })).toBeVisible();
+  await expectFiltersReadable(portal);
 
   // Removed in the panel: their next tap takes them out.
   await people.getByRole("button", { name: "Remove Dana Director" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove access" }).click();
   await expect(people.getByText("Dana Director no longer has access.")).toBeVisible();
-  await portal.getByRole("navigation", { name: "Secciones del portal" }).getByRole("link", { name: "Pedidos" }).click();
+  await portal.getByRole("navigation", { name: "Secciones del portal" }).getByRole("link", { name: "Reportes" }).click();
   await expect(portal).toHaveURL(/\/es\/partners\?next=/);
   await expect(portal.getByLabel("Número de celular")).toBeVisible();
   await expect(portal.getByText(honored)).toHaveCount(0);
