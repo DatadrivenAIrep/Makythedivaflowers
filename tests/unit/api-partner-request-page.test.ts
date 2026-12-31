@@ -252,6 +252,37 @@ describe("POST /p/[code]/pay", () => {
     expect(page).toContain(PHONE);
   });
 
+  it("si Stripe falla y mientras tanto quedó cancelada o pagada, sale esa página", async () => {
+    await pay();
+    stripe.retrieve.mockImplementationOnce(async () => { setStatus("canceled"); throw new Error("down"); });
+    const canceled = await pay();
+    expect(canceled.status).toBe(200);
+    const page = await canceled.text();
+    expect(page).toContain("cancelado");
+    expect(page).not.toContain("<form");
+
+    setStatus("waiting");
+    stripe.retrieve.mockImplementationOnce(async () => {
+      await settleRequest(request.id, paidSession(request));
+      throw new Error("down");
+    });
+    expect(await (await pay()).text()).toContain("Pago recibido");
+  });
+
+  it("cobrada pero sin poder guardar la orden: que no pague otra vez", async () => {
+    await pay();
+    stripe.pay("cs_1");
+    getDb().exec("CREATE TRIGGER broken BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT, 'broken'); END");
+    const res = await pay();
+    expect(res.status).toBe(502);
+    expectPrivate(res);
+    const page = await res.text();
+    expect(page).toContain("no pague otra vez");
+    expect(page).toContain(`href="/p/${request.code}?paid=1&amp;n=12&amp;lang=en"`);
+    expect(page).toContain(PHONE);
+    expect(page).not.toContain("<form");
+  });
+
   it("código desconocido: 404", async () => {
     expect((await pay("", "AbCdEfGh")).status).toBe(404);
     expect((await pay("", "nope")).status).toBe(404);

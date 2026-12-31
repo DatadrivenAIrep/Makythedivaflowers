@@ -1,4 +1,4 @@
-import { openCheckout, type PayStep } from "@/lib/partner-request-checkout";
+import { UnconfirmedPayment, openCheckout, type PayStep } from "@/lib/partner-request-checkout";
 import { buildRequestPage, requestNotFoundPage } from "@/lib/partner-request-html";
 import { chosenLocale, findRequest, htmlResponse, seeOther } from "@/lib/partner-request-page-http";
 import { RequestError } from "@/lib/partner-requests";
@@ -19,7 +19,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ code: string }
     if (!(e instanceof RequestError)) {
       console.error(JSON.stringify({ event: "partner_request_pay_failed", requestId: request.id, error: errorCode(e) }));
     }
-    return htmlResponse(await buildRequestPage(request, { locale: lang ?? request.payer.locale, payFailed: true }), 502);
+    // It may have been paid or canceled while Stripe was being asked.
+    const current = findRequest(request.code) ?? request;
+    const unconfirmed = e instanceof UnconfirmedPayment;
+    const page = await buildRequestPage(current, { locale: lang ?? request.payer.locale, payFailed: true, unconfirmed });
+    return htmlResponse(page, current.state === "waiting" || (unconfirmed && current.state !== "paid") ? 502 : 200);
   }
   return seeOther(step.kind === "pay" ? step.url : `/p/${request.code}${lang ? `?lang=${lang}` : ""}`);
 }

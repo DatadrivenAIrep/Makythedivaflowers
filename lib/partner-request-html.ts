@@ -24,6 +24,8 @@ export type PageOptions = {
   /** How many times it has reloaded while confirming. */
   reloads?: number;
   payFailed?: boolean;
+  /** Paid at Stripe, but not saved here yet. */
+  unconfirmed?: boolean;
 };
 
 class Html {
@@ -165,13 +167,15 @@ ${cardMessage && html`<section><h2>${t("card")}</h2><p class="card">${cardMessag
 }
 
 export async function buildRequestPage(request: PartnerRequest, options: PageOptions): Promise<string> {
-  const { locale, justPaid, reloads = 0, payFailed } = options;
+  const { locale, payFailed, unconfirmed } = options;
+  const justPaid = options.justPaid || unconfirmed;
+  const reloads = unconfirmed ? MAX_RELOADS : options.reloads ?? 0;
   const t = translator(locale);
   // The payer's language needs no mark in the address.
   const keep = locale === request.payer.locale ? undefined : locale;
   const other = locale === "es" ? "en" : "es";
   // Stripe gives 31 minutes at least, so they can pay a little after the hour.
-  const confirming = justPaid && (request.state === "waiting" || request.state === "expired");
+  const confirming = unconfirmed || (justPaid && (request.state === "waiting" || request.state === "expired"));
   const page = (title: string, body: Html, head?: Html) => shell({
     locale, title, body, head, t,
     langHref: pageHref(request.code, {

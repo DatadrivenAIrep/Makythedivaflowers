@@ -14,10 +14,10 @@ vi.mock("@/lib/stripe-server", () => ({ stripe: { checkout: { sessions: mocks.se
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { setPartnerStatus } from "@/lib/funeral-partners";
-import { cancelRequest, closeCheckout, openCheckout } from "@/lib/partner-request-checkout";
+import { UnconfirmedPayment, cancelRequest, closeCheckout, openCheckout } from "@/lib/partner-request-checkout";
 import { settleRequest } from "@/lib/partner-request-paid";
 import { getRequest, type PartnerRequest } from "@/lib/partner-requests";
-import { fakeStripe } from "../helpers/fake-stripe";
+import { fakeStripe, stripeError } from "../helpers/fake-stripe";
 import { at } from "../helpers/funeral-sales";
 import { NOW, PAYER, paidSession, sentRequest } from "../helpers/partner-request";
 
@@ -88,7 +88,7 @@ describe("openCheckout", () => {
       metadata,
       payment_intent_data: { metadata },
       locale: "es",
-      expires_at: seconds("2027-01-06T15:00:00Z"),
+      expires_at: seconds("2027-01-06T14:59:00Z"),
       success_url: `https://shop.test/p/${request.code}?paid=1`,
       cancel_url: `https://shop.test/p/${request.code}`,
     });
@@ -103,6 +103,94 @@ describe("openCheckout", () => {
     at("2027-01-05T15:05:00Z");
     expect(await openCheckout(request.id)).toEqual(urlOf("cs_1"));
     expect(stripe.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("mientras Stripe crea la sesión, el segundo toque la espera sin soltar el intento", async () => {
+    const slow = gate();
+    stripe.holdNext(slow.wait);
+    const first = openCheckout(request.id);
+    await slow.arrived;
+    const second = openCheckout(request.id);
+    await vi.waitFor(() => expect(stripe.create).toHaveBeenCalledTimes(2));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(saved()).toMatchObject({ stripe_attempt: 1, stripe_expires_at: expiries()[0] });
+    slow.go();
+    expect(await Promise.all([first, second])).toEqual([urlOf("cs_1"), urlOf("cs_1")]);
+    expect(stripe.sessions.size).toBe(1);
+  });
+
+  it("si el toque que esperaba falla, el segundo abre un intento nuevo", async () => {
+    const slow = gate();
+    stripe.holdNext(async () => { await slow.wait(); throw stripeError("api_error"); });
+    const first = openCheckout(request.id);
+    await slow.arrived;
+    const second = openCheckout(request.id);
+    await vi.waitFor(() => expect(stripe.create).toHaveBeenCalledTimes(2));
+    slow.go();
+    await expect(first).rejects.toMatchObject({ code: "stripe_unavailable" });
+    expect(await second).toEqual(urlOf("cs_1"));
+    expect(saved().stripe_attempt).toBe(2);
+  });
+
+  it("si cancelan mientras espera a otro toque, los dos quedan cerrados", async () => {
+    const slow = gate();
+    stripe.holdNext(slow.wait);
+    const first = openCheckout(request.id);
+    await slow.arrived;
+    const second = openCheckout(request.id);
+    await vi.waitFor(() => expect(stripe.create).toHaveBeenCalledTimes(2));
+    await cancelRequest(request.id, "director");
+    expect(await second).toEqual({ kind: "closed" });
+    slow.go();
+    expect(await first).toEqual({ kind: "closed" });
+    expect(stripe.open()).toEqual([]);
+  });
+
+  it("la espera tiene límite, y el intento sigue vivo para el próximo toque", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    at(NOW.toISOString());
+    const slow = gate();
+    stripe.holdNext(slow.wait);
+    const first = openCheckout(request.id);
+    await slow.arrived;
+    const second = expect(openCheckout(request.id)).rejects.toMatchObject({ code: "stripe_unavailable" });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await second;
+    expect(saved()).toMatchObject({ stripe_attempt: 1, stripe_expires_at: expiries()[0] });
+    slow.go();
+    expect(await first).toEqual(urlOf("cs_1"));
+  });
+
+  it("cada llamada a Stripe lleva 15 segundos y un solo reintento", async () => {
+    await openCheckout(request.id);
+    await cancelRequest(request.id, "director");
+    for (const { mock } of [stripe.create, stripe.retrieve, stripe.expire]) {
+      expect(mock.calls).toHaveLength(1);
+      expect((mock.calls[0] as unknown[]).at(-1)).toMatchObject({ timeout: 15_000, maxNetworkRetries: 1 });
+    }
+  });
+
+  it("una sesión que Stripe no conoce no estorba: abre otra", async () => {
+    await openCheckout(request.id);
+    stripe.forget("cs_1");
+    expect(await openCheckout(request.id)).toMatchObject({ kind: "pay" });
+    expect(saved().stripe_attempt).toBe(2);
+  });
+
+  it.each(["api_error", "ETIMEDOUT", "platform_api_key_expired"])("con %s al consultar no abre otra", async (code) => {
+    await openCheckout(request.id);
+    stripe.retrieve.mockRejectedValueOnce(stripeError(code));
+    await expect(openCheckout(request.id)).rejects.toMatchObject({ code: "stripe_unavailable" });
+    expect(saved()).toMatchObject({ stripe_session_id: "cs_1", stripe_attempt: 1 });
+  });
+
+  it("si la orden no se pudo guardar, el error lo distingue", async () => {
+    await openCheckout(request.id);
+    stripe.pay("cs_1");
+    getDb().exec("CREATE TRIGGER broken BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT, 'broken'); END");
+    await expect(openCheckout(request.id)).rejects.toBeInstanceOf(UnconfirmedPayment);
+    await expect(cancelRequest(request.id, "director")).rejects.toMatchObject({ code: "stripe_unavailable" });
+    expect(saved().status).toBe("waiting");
   });
 
   it("vencida la sesión, crea la del intento siguiente", async () => {
@@ -217,6 +305,19 @@ describe("openCheckout", () => {
     expect(stripe.sessions.size).toBe(2);
   });
 
+  it("si no puede cerrar la que sobra, queda en el registro con su código", async () => {
+    const slow = gate();
+    stripe.holdNext(slow.wait);
+    const opening = openCheckout(request.id);
+    await slow.arrived;
+    await cancelRequest(request.id, "director");
+    stripe.expire.mockRejectedValueOnce(stripeError("rate_limit"));
+    slow.go();
+    expect(await opening).toEqual({ kind: "closed" });
+    const line = log.mock.calls.flat().map(String).find((l: string) => l.includes("rate_limit"));
+    expect(JSON.parse(line!)).toMatchObject({ requestId: request.id, error: "rate_limit" });
+  });
+
   it("no toca la sesión guardada de una pagada", async () => {
     const slow = gate();
     stripe.create.mockImplementationOnce(async (...args) => { await slow.wait(); return stripe.real.create(...args); });
@@ -278,6 +379,12 @@ describe("cancelar", () => {
     stripe.expire.mockRejectedValueOnce(new Error("down"));
     await expect(cancelRequest(request.id, "director")).rejects.toMatchObject({ code: "stripe_unavailable" });
     expect(getRequest(request.id)?.state).toBe("waiting");
+  });
+
+  it("una sesión que Stripe no conoce no impide cancelar", async () => {
+    await openCheckout(request.id);
+    stripe.forget("cs_1");
+    expect(await cancelRequest(request.id, "director")).toBe("canceled");
   });
 
   it("si la familia abre otra sesión mientras se cierra la primera, también la cierra", async () => {

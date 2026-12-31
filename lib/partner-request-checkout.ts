@@ -15,11 +15,24 @@ import { stripe } from "@/lib/stripe-server";
 /** `closed`: canceled, or past the delivery time. */
 export type PayStep = { kind: "pay"; url: string } | { kind: "paid" } | { kind: "closed" };
 
-const DAY_SECONDS = 24 * 60 * 60;
+/** Stripe completed the payment, but its order could not be saved yet: they must not pay again. */
+export class UnconfirmedPayment extends RequestError {
+  constructor() {
+    super("stripe_unavailable");
+  }
+}
+
+/** Someone is waiting on a phone. */
+const STRIPE_OPTIONS = { timeout: 15_000, maxNetworkRetries: 1 };
+/** Stripe allows 24 hours; one minute less, in case its clock is behind ours. */
+const MAX_SECONDS = 24 * 60 * 60 - 60;
 /** Stripe asks for 30 minutes at least; the extra one covers the trip there. */
 const MIN_SECONDS = 31 * 60;
 /** Each round means someone else moved the request meanwhile. */
 const MAX_ROUNDS = 5;
+/** How long a tap waits for another one's session: 15 seconds in all. */
+const POLL_MS = 250;
+const MAX_POLLS = 60;
 
 type Saved = {
   status: "waiting" | "paid" | "canceled";
@@ -40,24 +53,37 @@ function requireRequest(requestId: string, now?: Date): PartnerRequest {
 }
 
 /** Only a code: Stripe's message can carry the link. */
-function unavailable(step: string, requestId: string, e: unknown): RequestError {
+function logFailure(step: string, requestId: string, e: unknown): void {
   console.error(JSON.stringify({ event: "partner_request_stripe_failed", step, requestId, error: errorCode(e) }));
+}
+
+function unavailable(step: string, requestId: string, e: unknown): RequestError {
+  logFailure(step, requestId, e);
   return new RequestError("stripe_unavailable");
 }
 
-async function retrieve(requestId: string, sessionId: string): Promise<Stripe.Checkout.Session> {
+/** Null when Stripe does not know it: nobody can pay it. Any other error proves nothing. */
+async function retrieve(requestId: string, sessionId: string): Promise<Stripe.Checkout.Session | null> {
   try {
-    return await stripe.checkout.sessions.retrieve(sessionId);
+    return await stripe.checkout.sessions.retrieve(sessionId, {}, STRIPE_OPTIONS);
   } catch (e) {
+    if (errorCode(e) === "resource_missing") {
+      logFailure("retrieve", requestId, e);
+      return null;
+    }
     throw unavailable("retrieve", requestId, e);
   }
 }
 
 /** A finished session is a paid one, since only cards are taken. */
 async function settle(requestId: string, session: Stripe.Checkout.Session, now?: Date): Promise<void> {
-  if (await settleRequest(requestId, session, now) === "not_paid") {
-    throw unavailable("settle", requestId, { code: "complete_not_paid" });
+  try {
+    if (await settleRequest(requestId, session, now) !== "not_paid") return;
+    logFailure("settle", requestId, { code: "complete_not_paid" });
+  } catch (e) {
+    logFailure("settle", requestId, e);
   }
+  throw new UnconfirmedPayment();
 }
 
 /** A tap that finds another one's attempt still without a session joins it. Null when the request moved on since `endedId` was read. */
@@ -70,7 +96,7 @@ function reserveAttempt(request: PartnerRequest, endedId: string | null, now: Da
       return { number: saved.stripe_attempt, expiresAt: saved.stripe_expires_at };
     }
     const cutoff = Math.floor(payCutoff(request).getTime() / 1000);
-    const expiresAt = Math.max(Math.min(nowSeconds + DAY_SECONDS, cutoff), nowSeconds + MIN_SECONDS);
+    const expiresAt = Math.max(Math.min(nowSeconds + MAX_SECONDS, cutoff), nowSeconds + MIN_SECONDS);
     const number = saved.stripe_attempt + 1;
     getDb()
       .prepare(
@@ -104,15 +130,19 @@ function sessionParams(request: PartnerRequest, expiresAt: number): Stripe.Check
   };
 }
 
-/** The address to pay at; null when another tap or a cancellation got there first. */
-async function createSession(request: PartnerRequest, attempt: Attempt): Promise<string | null> {
+/**
+ * The address to pay at; null when another tap or a cancellation got there
+ * first; "busy" while another tap's call for this same attempt is still running.
+ */
+async function createSession(request: PartnerRequest, attempt: Attempt): Promise<{ url: string } | "busy" | null> {
   let session: Stripe.Checkout.Session;
   try {
     session = await stripe.checkout.sessions.create(
-      sessionParams(request, attempt.expiresAt), { idempotencyKey: `${request.id}:${attempt.number}` },
+      sessionParams(request, attempt.expiresAt), { ...STRIPE_OPTIONS, idempotencyKey: `${request.id}:${attempt.number}` },
     );
     if (!session.url) throw Object.assign(new Error("no url"), { code: "session_without_url" });
   } catch (e) {
+    if (errorCode(e) === "idempotency_key_in_use") return "busy";
     const failed = unavailable("create", request.id, e);
     // Only while nobody else finished this same attempt.
     const { changes } = getDb()
@@ -132,15 +162,24 @@ async function createSession(request: PartnerRequest, attempt: Attempt): Promise
           AND (stripe_session_id IS NULL OR stripe_session_id = ?)`,
     )
     .run(session.id, attempt.expiresAt, request.id, attempt.number, session.id);
-  if (Number(changes) > 0) return session.url;
+  if (Number(changes) > 0) return { url: session.url };
 
   // Nobody was given this address, so failing to close it harms no one.
-  await stripe.checkout.sessions.expire(session.id).catch(() => {});
+  await stripe.checkout.sessions.expire(session.id, {}, STRIPE_OPTIONS)
+    .catch((e: unknown) => logFailure("expire_unused", request.id, e));
   return null;
+}
+
+/** True until the other tap saves its session or fails, or the request is paid or canceled. */
+function stillCreating(requestId: string, attempt: Attempt): boolean {
+  const saved = readSaved(requestId);
+  return saved.status === "waiting" && saved.stripe_attempt === attempt.number
+    && saved.stripe_session_id === null && saved.stripe_expires_at !== null;
 }
 
 /** Where the family's tap on Pay leads. The same open session for every tap. */
 export async function openCheckout(requestId: string, now: Date = new Date()): Promise<PayStep> {
+  let polls = 0;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const request = requireRequest(requestId, now);
     if (request.state === "paid") return { kind: "paid" };
@@ -148,18 +187,27 @@ export async function openCheckout(requestId: string, now: Date = new Date()): P
     if (sessionId) {
       // Asked even when it is too late to pay: they may have paid just before.
       const session = await retrieve(requestId, sessionId);
-      if (session.status === "complete") {
+      if (session?.status === "complete") {
         await settle(requestId, session, now);
         return { kind: "paid" };
       }
-      if (session.status === "open" && session.url && request.state === "waiting") {
+      if (session?.status === "open" && session.url && request.state === "waiting") {
         return { kind: "pay", url: session.url };
       }
     }
     if (request.state !== "waiting") return { kind: "closed" };
     const attempt = reserveAttempt(request, sessionId, now);
-    const url = attempt && await createSession(request, attempt);
-    if (url) return { kind: "pay", url };
+    if (!attempt) continue;
+    const created = await createSession(request, attempt);
+    if (created === "busy") {
+      while (stillCreating(requestId, attempt)) {
+        // The attempt stays as it is, so the next tap gets the same session.
+        if (polls++ >= MAX_POLLS) throw unavailable("wait", requestId, { code: "idempotency_key_in_use" });
+        await new Promise((done) => setTimeout(done, POLL_MS));
+      }
+    } else if (created) {
+      return { kind: "pay", url: created.url };
+    }
   }
   throw unavailable("open", requestId, { code: "too_many_rounds" });
 }
@@ -170,16 +218,16 @@ async function closeCurrent(requestId: string): Promise<"paid" | { closedId: str
   if (status === "paid") return "paid";
   if (!sessionId) return { closedId: null };
   let session = await retrieve(requestId, sessionId);
-  if (session.status === "open") {
+  if (session?.status === "open") {
     try {
-      session = await stripe.checkout.sessions.expire(sessionId);
+      session = await stripe.checkout.sessions.expire(sessionId, {}, STRIPE_OPTIONS);
     } catch (e) {
       // Stripe refuses when it was just paid.
       session = await retrieve(requestId, sessionId);
-      if (session.status === "open") throw unavailable("expire", requestId, e);
+      if (session?.status === "open") throw unavailable("expire", requestId, e);
     }
   }
-  if (session.status !== "complete") return { closedId: sessionId };
+  if (session?.status !== "complete") return { closedId: sessionId };
   await settle(requestId, session);
   return "paid";
 }
