@@ -10,11 +10,11 @@ export function money(cents: number, compact = false): string {
 }
 
 /** Always in this order, whatever each one sells: neighbours are the pairs that tell apart best. */
-export const CHANNEL_ORDER: ChannelId[] = ["phone", "web", "whatsapp", "walk-in", "event"];
+export const CHANNEL_ORDER: ChannelId[] = ["phone", "web", "whatsapp", "walk-in", "event", "funeral-home"];
 
 // Fixed per channel (validated on white, in CHANNEL_ORDER) — never by rank.
 export const CHANNEL_COLOR: Record<ChannelId, string> = {
-  phone: "#B8345E", web: "#4C8FC7", whatsapp: "#A66A00", "walk-in": "#8E6CC9", event: "#1F8A70",
+  phone: "#B8345E", web: "#4C8FC7", whatsapp: "#A66A00", "walk-in": "#8E6CC9", event: "#1F8A70", "funeral-home": "#2B3A67",
 };
 
 /** Ink of the charts, and their text size: they are drawn at real size, so this is what is read. */

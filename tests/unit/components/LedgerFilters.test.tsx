@@ -80,3 +80,11 @@ it("the server marks no period: its day may not be the shop's, and the browser w
   render(<LedgerFilters value={value} onChange={() => {}} />);
   expect(screen.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
 });
+
+it("filters by the funeral-home source", () => {
+  const onChange = vi.fn();
+  render(<LedgerFilters value={{}} onChange={onChange} />);
+  fireEvent.click(screen.getByRole("button", { name: "source" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "source_funeral_home" }));
+  expect(onChange).toHaveBeenCalledWith({ source: ["funeral-home"] });
+});

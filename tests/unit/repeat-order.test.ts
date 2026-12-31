@@ -114,3 +114,9 @@ describe("repeatOrderPayload", () => {
     expect(repeatOrderPayload(order(), PRODUCTS).from).toEqual({ id: "ord_1", orderNumber: 1234, createdAt: "2026-10-03T15:00:00Z" });
   });
 });
+
+describe("repeatOrderPayload: funeral-home", () => {
+  it("is repeated from the panel as a phone order", () => {
+    expect(repeatOrderPayload(order({ source: "funeral-home" }), PRODUCTS).payload.channel).toBe("phone");
+  });
+});

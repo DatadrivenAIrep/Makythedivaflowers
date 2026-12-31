@@ -56,8 +56,8 @@ export function repeatOrderPayload(order: Order, products: readonly Product[]): 
 
   const fresh = makeInitialFulfillment();
   const f = order.fulfillment;
-  // A web order repeated by staff is a phone order: the buyer is calling it in.
-  const channel: Channel = order.source === "web" ? "phone" : order.source;
+  // A web or funeral-home order repeated by staff is a phone order: the buyer is calling it in.
+  const channel: Channel = order.source === "web" || order.source === "funeral-home" ? "phone" : order.source;
 
   return {
     payload: {

@@ -8,6 +8,7 @@ describe("channelOf", () => {
   it("maps known sources and folds anything else into the shop", () => {
     expect(channelOf("web")).toBe("web");
     expect(channelOf("whatsapp")).toBe("whatsapp");
+    expect(channelOf("funeral-home")).toBe("funeral-home");
     expect(channelOf("mystery")).toBe("walk-in");
   });
 });
@@ -20,7 +21,7 @@ describe("channelTrend", () => {
       mo({ day: "2026-10-12", source: "phone", amountPaidCents: 2000 }),
     ], p);
     expect(b).toHaveLength(7);
-    expect(b[6]).toEqual({ key: "2026-10-12", web: 3000, phone: 2000, whatsapp: 0, "walk-in": 0, event: 0 });
+    expect(b[6]).toEqual({ key: "2026-10-12", web: 3000, phone: 2000, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0 });
   });
 });
 
@@ -40,7 +41,7 @@ describe("channelShares", () => {
     const cur = [mo({ day: "2026-10-01", source: "web", amountPaidCents: 6000 }), mo({ day: "2026-10-01", source: "phone", amountPaidCents: 4000 })];
     const prev = [mo({ day: "2026-09-01", source: "web", amountPaidCents: 5000 }), mo({ day: "2026-09-01", source: "phone", amountPaidCents: 5000 })];
     const s = channelShares(cur, prev);
-    expect(s.map((x) => x.channel)).toEqual(["web", "phone", "whatsapp", "walk-in", "event"]);
+    expect(s.map((x) => x.channel)).toEqual(["web", "phone", "whatsapp", "walk-in", "event", "funeral-home"]);
     expect(s[0]).toEqual({ channel: "web", cents: 6000, orders: 1, sharePct: 60, shareDeltaPts: 10 });
     expect(channelShares(cur, null)[0].shareDeltaPts).toBeNull();
   });

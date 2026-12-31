@@ -104,7 +104,7 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }: Props
       const res = await fetch(`/api/admin/orders/${orderId}`, { cache: "no-store" });
       const body = (await res.json()) as DetailResp;
       if (!cancelled) setData(body);
-      if (!cancelled && body.order.source === "web") {
+      if (!cancelled && (body.order.source === "web" || body.order.source === "funeral-home")) {
         void fetch(`/api/admin/orders/${orderId}/ack`, { method: "POST" });
       }
     })();

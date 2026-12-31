@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 const wrap = (ui: React.ReactNode) =>
   render(<NextIntlClientProvider locale="es" messages={esMessages as Record<string, unknown>}>{ui}</NextIntlClientProvider>);
 
-const zeroCh = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 };
+const zeroCh = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0 };
 const payload: MetricsPayload = {
   range: "30d",
   period: { range: "30d", start: "2026-09-13", end: "2026-10-12", prevStart: "2026-08-14", prevEnd: "2026-09-12", granularity: "day" },

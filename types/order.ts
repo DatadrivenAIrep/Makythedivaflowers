@@ -33,7 +33,7 @@ export type OrderTotals = {
   totalCents: number;
 };
 
-export type OrderSource = "web" | "walk-in" | "phone" | "whatsapp" | "event";
+export type OrderSource = "web" | "walk-in" | "phone" | "whatsapp" | "event" | "funeral-home";
 export type PaymentMethod = "cash" | "zelle" | "card-terminal" | "ach" | "stripe" | "gift-card" | "house-account";
 export type PaymentStatus = "paid" | "pending" | "refunded";
 

@@ -3,7 +3,7 @@ import { bucketKey, bucketKeys, delta, inPeriod, type Delta, type Period } from 
 import { isLive, revenueOf, type MetricOrder } from "@/lib/metrics/orders";
 import { DIGITAL_CARD_ID } from "@/lib/digital-card-offer";
 
-export const CHANNELS = ["web", "phone", "whatsapp", "walk-in", "event"] as const;
+export const CHANNELS = ["web", "phone", "whatsapp", "walk-in", "event", "funeral-home"] as const;
 export type ChannelId = (typeof CHANNELS)[number];
 
 export function channelOf(source: string): ChannelId {
@@ -13,7 +13,7 @@ export function channelOf(source: string): ChannelId {
 export type ChannelBucket = { key: string } & Record<ChannelId, number>;
 
 function emptyChannels(): Record<ChannelId, number> {
-  return { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 };
+  return { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0 };
 }
 
 export function channelTrend(orders: MetricOrder[], period: Period): ChannelBucket[] {

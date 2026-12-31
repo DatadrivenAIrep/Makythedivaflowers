@@ -67,7 +67,7 @@ describe("SalesTrendChart", () => {
 
 describe("ChannelColumns", () => {
   it("lists every channel with its share and change in the legend", () => {
-    const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 };
+    const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0 };
     wrap(
       <ChannelColumns
         granularity="month" locale="es"
@@ -141,7 +141,7 @@ describe("chart accessibility and axes (fix round 1)", () => {
     expect(screen.getByRole("status").textContent).toContain("14 pedidos");
   });
   it("names each channel bucket group", () => {
-    const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 };
+    const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0 };
     wrap(
       <ChannelColumns
         granularity="month" locale="es"
@@ -166,7 +166,7 @@ describe("x-axis labels do not collide (final fix)", () => {
     expect(labels).not.toContain("11 oct");
   });
   it("hides the label just before the last one in the channel columns", () => {
-    const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 };
+    const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0 };
     const { container } = wrap(
       <ChannelColumns granularity="day" locale="es" shares={[]} buckets={days.map((key) => ({ key, ...zero, web: 1000 }))} />,
     );
@@ -178,7 +178,7 @@ describe("x-axis labels do not collide (final fix)", () => {
 
 describe("charts are drawn at the width they have", () => {
   afterEach(() => vi.restoreAllMocks());
-  const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 };
+  const zero = { web: 0, phone: 0, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0 };
   const days = Array.from({ length: 30 }, (_, i) => addDaysStr("2026-09-13", i));
 
   it.each([
@@ -199,10 +199,10 @@ describe("charts are drawn at the width they have", () => {
   });
 
   it("each channel keeps its color and place, whatever it sells", () => {
-    const share = (channel: "web" | "phone" | "whatsapp" | "walk-in" | "event", cents: number) => ({ channel, cents, orders: 1, sharePct: 20, shareDeltaPts: null });
-    wrap(<ChannelColumns granularity="day" locale="es" buckets={[]} shares={[share("event", 5), share("web", 4), share("walk-in", 3), share("phone", 2), share("whatsapp", 1)]} />);
+    const share = (channel: "web" | "phone" | "whatsapp" | "walk-in" | "event" | "funeral-home", cents: number) => ({ channel, cents, orders: 1, sharePct: 20, shareDeltaPts: null });
+    wrap(<ChannelColumns granularity="day" locale="es" buckets={[]} shares={[share("funeral-home", 6), share("event", 5), share("web", 4), share("walk-in", 3), share("phone", 2), share("whatsapp", 1)]} />);
     const rows = screen.getAllByRole("listitem");
-    expect(rows.map((r) => r.textContent?.match(/^\D+(?= 20%)/)?.[0])).toEqual(["Teléfono", "Web", "WhatsApp", "Tienda", "Eventos"]);
-    expect(rows.map((r) => r.querySelector("[data-color]")?.getAttribute("data-color"))).toEqual(["#B8345E", "#4C8FC7", "#A66A00", "#8E6CC9", "#1F8A70"]);
+    expect(rows.map((r) => r.textContent?.match(/^\D+(?= 20%)/)?.[0])).toEqual(["Teléfono", "Web", "WhatsApp", "Tienda", "Eventos", "Funeraria"]);
+    expect(rows.map((r) => r.querySelector("[data-color]")?.getAttribute("data-color"))).toEqual(["#B8345E", "#4C8FC7", "#A66A00", "#8E6CC9", "#1F8A70", "#2B3A67"]);
   });
 });

@@ -49,6 +49,7 @@ const SRC_OPTIONS: Option[] = [
   { id: "phone", labelKey: "source_phone" },
   { id: "whatsapp", labelKey: "source_whatsapp" },
   { id: "event", labelKey: "source_event" },
+  { id: "funeral-home", labelKey: "source_funeral_home" },
 ];
 
 const METHOD_OPTIONS: Option[] = [

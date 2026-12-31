@@ -51,7 +51,7 @@ export async function getPendingQueue(): Promise<PendingItem[]> {
     LEFT JOIN order_acknowledgments a ON a.order_id = o.id
     WHERE ${activeOrderVisibilitySql("o")} AND (
       -- web_unacknowledged
-      (o.source = 'web' AND a.order_id IS NULL AND o.created_at >= ?)
+      (o.source IN ('web','funeral-home') AND a.order_id IS NULL AND o.created_at >= ?)
       -- intake_unpaid_stale
       OR (o.source != 'web' AND o.payment_status = 'pending' AND o.payment_method IS NOT 'house-account'
           AND o.created_at <= ? AND o.stripe_checkout_session_id IS NOT NULL)
@@ -99,7 +99,7 @@ export async function getPendingQueue(): Promise<PendingItem[]> {
       !!order.stripeCheckoutSessionId
     ) reasons.push("intake_unpaid_stale");
     if (
-      order.source === "web" &&
+      (order.source === "web" || order.source === "funeral-home") &&
       !acked.has(order.id) &&
       order.createdAt >= cutoffCap
     ) reasons.push("web_unacknowledged");

@@ -68,3 +68,9 @@ describe("getRecentFeed", () => {
     expect(times).toEqual(sorted);
   });
 });
+
+it("names a funeral-home order in Spanish", async () => {
+  seed({ id: "f", source: "funeral-home", createdAt: "2026-05-25T13:00:00Z", paymentStatus: "paid" });
+  const r = await getRecentFeed(24);
+  expect(r.events.find(e => e.kind === "created")?.label).toBe("Orden funeraria: R · $150.00");
+});

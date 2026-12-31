@@ -30,6 +30,7 @@ const SOURCE_LABEL_ES: Record<string, string> = {
   whatsapp: "Orden WhatsApp",
   "walk-in": "Orden en tienda",
   event: "Orden evento",
+  "funeral-home": "Orden funeraria",
 };
 
 function orderLabel(o: Order): string {

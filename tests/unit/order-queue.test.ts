@@ -124,3 +124,21 @@ describe("getPendingQueue", () => {
     expect(q.filter(i => i.orderId === "dup").length).toBe(1);
   });
 });
+
+describe("getPendingQueue: funeral-home orders", () => {
+  const paid = (id: string) => seed({ id, source: "funeral-home", paymentStatus: "paid", fulfillmentStatus: "pending",
+    fulfillmentMethod: "delivery", windowDate: "2026-06-01", createdAt: "2026-05-25T13:00:00Z" });
+
+  it("flags a paid one nobody has opened", async () => {
+    paid("f1");
+    const q = await getPendingQueue();
+    expect(q.find(i => i.orderId === "f1")?.reason).toBe("web_unacknowledged");
+  });
+
+  it("skips it once acknowledged", async () => {
+    paid("f2");
+    acknowledgeOrder("f2", "maky");
+    const q = await getPendingQueue();
+    expect(q.find(i => i.orderId === "f2")).toBeUndefined();
+  });
+});

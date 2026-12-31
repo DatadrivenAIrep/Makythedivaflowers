@@ -137,3 +137,17 @@ it("no repite claves entre sus bloques", async () => {
   expect(logged.mock.calls.filter(([message]) => String(message).includes("same key"))).toEqual([]);
   logged.mockRestore();
 });
+
+it("calls /ack for a funeral-home order", async () => {
+  vi.spyOn(global, "fetch").mockImplementation((input) =>
+    Promise.resolve(new Response(
+      String(input).endsWith("/o4")
+        ? JSON.stringify({ order: { ...order, id: "o4", source: "funeral-home", paymentStatus: "paid" }, customer: null, messages: [] })
+        : "{}",
+      { status: 200 },
+    )));
+  render(<OrderDetailDrawer orderId="o4" onClose={() => {}} onChanged={() => {}} />);
+  await waitFor(() => expect(screen.getAllByText(/Maria Lopez/).length).toBeGreaterThan(0));
+  const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+  expect(calls.some((u) => u.endsWith("/o4/ack"))).toBe(true);
+});

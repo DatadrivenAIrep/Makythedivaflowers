@@ -33,3 +33,10 @@ it("aggregates pending orders + unacked leads + unacked contacts with counts", a
   expect(snap.items.find((i) => i.id === "o1")?.kind).toBe("order");
   expect(snap.items.find((i) => i.id === "c1")?.label).toBe("Contacto · Luis");
 });
+
+it("labels a funeral-home order", async () => {
+  seedWebOrder("f1");
+  getDb().prepare("UPDATE orders SET source = 'funeral-home' WHERE id = 'f1'").run();
+  const snap = await getAttention();
+  expect(snap.items.find((i) => i.id === "f1")?.label).toBe("Orden funeraria · Maria");
+});

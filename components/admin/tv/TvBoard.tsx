@@ -18,6 +18,7 @@ const SOURCE: Record<string, { icon: string; label: string; color: string }> = {
   whatsapp: { icon: "💬", label: "WhatsApp", color: "#1FA855" },
   "walk-in": { icon: "🏬", label: "En tienda", color: "#9A7638" },
   event: { icon: "🎀", label: "Evento", color: "#9A63B8" },
+  "funeral-home": { icon: "🕊️", label: "Funeraria", color: "#2B3A67" },
 };
 const URGENCY_VAR: Record<string, string> = {
   red: "var(--color-error)", amber: "var(--color-warn)", green: "var(--color-success)",

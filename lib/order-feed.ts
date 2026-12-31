@@ -45,7 +45,7 @@ export async function getRecentFeed(sinceHours = 24): Promise<{ events: FeedEven
     if (r.created_at >= since) {
       events.push({
         kind: "created", orderId: r.id, at: r.created_at,
-        label: `Orden ${r.source}: ${r.recipient_name} · ${fmtMoney(r.total_cents)}`,
+        label: `Orden ${r.source === "funeral-home" ? "funeraria" : r.source}: ${r.recipient_name} · ${fmtMoney(r.total_cents)}`,
         source: r.source, totalCents: r.total_cents, recipientName: r.recipient_name,
       });
     }
