@@ -1808,6 +1808,7 @@
     "reason_delivery_undispatched": "Entrega · sin despachar",
     "reason_intake_unpaid_stale": "Link enviado · sin pagar",
     "reason_web_unacknowledged": "Orden web nueva",
+    "reason_funeral_unacknowledged": "Pedido de funeraria nuevo",
     "pending_hint": "lo más urgente primero",
     "stat_messages": "Mensajes sin leer",
     "new_requests": "Nuevas solicitudes",

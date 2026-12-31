@@ -1808,6 +1808,7 @@
     "reason_delivery_undispatched": "Delivery · not dispatched",
     "reason_intake_unpaid_stale": "Link sent · unpaid",
     "reason_web_unacknowledged": "New web order",
+    "reason_funeral_unacknowledged": "New funeral home order",
     "pending_hint": "most urgent first",
     "stat_messages": "Unread messages",
     "new_requests": "New requests",

@@ -94,3 +94,13 @@ it.each(["delivery_today_unpaid", "pickup_today_unpaid", "delivery_today_undispa
     expect(screen.queryByText(`reason_${reason}`)).toBeNull();
     expect(screen.getByText(`reason_${reason.replace("_today", "")}`)).toBeInTheDocument();
   });
+
+it("an unseen funeral-home order is not called a web order", async () => {
+  render(<PendingCard order={{ ...baseOrder, source: "funeral-home" } as never} reason="web_unacknowledged" onAction={() => {}} onOpen={() => {}} />);
+  expect(screen.getByText("reason_funeral_unacknowledged")).toBeInTheDocument();
+  expect(screen.queryByText("reason_web_unacknowledged")).toBeNull();
+  const es = (await import("@/messages/es.json")).default.admin_dashboard;
+  const en = (await import("@/messages/en.json")).default.admin_dashboard;
+  expect([es.reason_funeral_unacknowledged, en.reason_funeral_unacknowledged])
+    .toEqual(["Pedido de funeraria nuevo", "New funeral home order"]);
+});

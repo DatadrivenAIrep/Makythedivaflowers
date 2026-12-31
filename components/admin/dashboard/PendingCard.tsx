@@ -86,7 +86,8 @@ export default function PendingCard({ order, reason, onOpen, onAction }: Props) 
   // "Today" was decided on the server, whose clock may already be in tomorrow (New York's evening is
   // the next day in UTC). The word only appears when the order's own date agrees with this device.
   const isToday = order.fulfillment.method !== "in-store" && order.fulfillment.window.date === localYmd();
-  const reasonKey = isToday ? reason : reason.replace("_today", "");
+  const reasonKey = reason === "web_unacknowledged" && order.source === "funeral-home" ? "funeral_unacknowledged"
+    : isToday ? reason : reason.replace("_today", "");
   const paymentText = order.paymentStatus === "paid" ? t("paid_dot")
     : (order.amountPaidCents ?? 0) > 0 ? t("deposit_dot", { amount: money(order.amountPaidCents ?? 0) })
     : t("payment_pending_dot");
