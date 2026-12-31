@@ -11,10 +11,16 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run dev",
+    // Not `npm run dev`: that one replaces NODE_OPTIONS.
+    command: "npx --no-install next dev",
     url: "http://localhost:3333/en",
     env: {
       PORT: "3333",
+      NODE_OPTIONS: "--experimental-sqlite --require ./tests/e2e/only-this-machine.cjs",
+      // Where the links in the messages, and the way back from Stripe, lead to.
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3333",
+      STRIPE_SECRET_KEY: "sk_test_e2e",
+      STRIPE_WEBHOOK_SECRET: "whsec_e2e",
       INTAKE_PASSWORD: "test-pass",
       INTAKE_SESSION_SECRET: "test-secret-32-chars-minimum-1234",
       SQLITE_FILE: "data/diva.e2e.sqlite",
