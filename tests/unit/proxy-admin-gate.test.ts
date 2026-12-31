@@ -22,6 +22,7 @@ describe("the admin needs a session under ANY first segment", () => {
     "/c/admin/pipeline",
     "/s/admin/customers",
     "/i/admin/customers",
+    "/p/admin/customers",
     "/fr/admin/pipeline",
     "/en/%61dmin/pipeline",
   ])("%s redirects to the login", async (path) => {
@@ -53,7 +54,7 @@ describe("the admin needs a session under ANY first segment", () => {
   );
 
   it("still skips files and short links", () => {
-    for (const path of ["/logo.png", "/images/rose.webp", "/c/Ab3dE5fG", "/s/ZYqxtnDE"]) {
+    for (const path of ["/logo.png", "/images/rose.webp", "/c/Ab3dE5fG", "/s/ZYqxtnDE", "/p/AbCdEfGh", "/p/AbCdEfGh/pay"]) {
       expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: url(path) })).toBe(false);
     }
   });

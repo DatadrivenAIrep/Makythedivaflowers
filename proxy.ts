@@ -100,7 +100,7 @@ export default async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api|_next|_vercel|c/|s/|i/|f/|.*\\..*).*)",
+    "/((?!api|_next|_vercel|c/|s/|i/|f/|p/|.*\\..*).*)",
     "/api/admin/:path*",
     // The first pattern skips paths with a dot and a few prefixes; the admin
     // must never be skipped, whatever comes before it.
