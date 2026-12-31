@@ -178,3 +178,36 @@ describe("conversationThread MMS", () => {
     expect(thread.find((m) => m.id === id)?.mediaUrl).toBe(`/api/delivery-photo/${tok}`);
   });
 });
+
+describe("the payment link of a funeral home's request", () => {
+  const at = (n: number) => `2027-01-05T15:0${n}:00.000Z`;
+  function request(payerPhone: string) {
+    const db = getDb();
+    db.prepare("INSERT INTO funeral_homes (id, name, address_json, created_at) VALUES ('h1', 'Funeraria Uno', '{}', ?)").run(at(0));
+    db.prepare(
+      `INSERT INTO partner_requests (id, code, client_key, home_id, person_id, payer_name, payer_phone, locale, consent_at,
+         lines_json, titles_json, totals_json, fulfillment_json, window_date, window_time, order_id, created_at, updated_at)
+       VALUES ('r1', 'AbCdEfGh', 'k1', 'h1', 'p1', 'Pablo Ejemplo', ?, 'es', ?, '[]', '[]', '{}', '{}', '2027-01-08', '14:00', 'do_x', ?, ?)`,
+    ).run(payerPhone, at(0), at(0), at(0));
+    const send = db.prepare("INSERT INTO partner_request_sends (id, request_id, status, error, body, actor, created_at) VALUES (?, 'r1', ?, ?, ?, 'maky', ?)");
+    send.run("s1", "failed", "21211", "falló", at(1));
+    send.run("s2", "sending", "ECONNRESET", "sin confirmar", at(2));
+    send.run("s3", "skipped", "opted_out", "omitido", at(3));
+    send.run("s4", "sent", "dry_run", "de prueba", at(4));
+    send.run("s5", "sent", null, "el link", at(5));
+  }
+
+  it("shows only what really went out, in the payer's thread", () => {
+    request("5165550120");
+    expect(conversationThread("5165550120").thread).toEqual([
+      { id: "s5", direction: "out", kind: "transactional", text: "el link", template: "partner_request", status: "sent", at: at(5) },
+    ]);
+  });
+
+  it("joins the thread of a payer who is already a customer", () => {
+    seed();
+    request("5168512815");
+    expect(conversationThread("c1").thread.map((m) => m.id)).toContain("s5");
+    expect(listConversations()).toHaveLength(1);
+  });
+});

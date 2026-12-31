@@ -97,6 +97,8 @@ type InRow = {
 };
 type HasRow = { id: string; body: string | null; sent_at: string | null; created_at: string; billing_phone: string };
 
+type ReqRow = { id: string; body: string; created_at: string; payer_phone: string };
+
 type NameForResult = { key: string; name?: string; phone: string; customerId?: string };
 
 /**
@@ -201,6 +203,22 @@ function fetchEvents(limit: number): RawEvent[] {
     events.push({
       ...who, id: h.id, direction: "out", kind: "transactional", text: h.body ?? "",
       template: "house_statement", status: "sent", at: h.sent_at ?? h.created_at,
+    });
+  }
+  // Payment links of a funeral home's requests. A test-mode send keeps an error, so it stays out.
+  const reqs = db
+    .prepare(
+      `SELECT s.id, s.body, s.created_at, r.payer_phone
+         FROM partner_request_sends s JOIN partner_requests r ON r.id = s.request_id
+        WHERE s.status = 'sent' AND s.error IS NULL
+        ORDER BY s.created_at DESC LIMIT ?`,
+    )
+    .all(limit) as ReqRow[];
+  for (const r of reqs) {
+    const who = nameFor(null, r.payer_phone, phoneCache);
+    events.push({
+      ...who, id: r.id, direction: "out", kind: "transactional", text: r.body,
+      template: "partner_request", status: "sent", at: r.created_at,
     });
   }
   return events;

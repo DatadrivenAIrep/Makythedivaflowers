@@ -10,18 +10,14 @@ import { withTransaction } from "@/lib/db-tx";
 import { readPartner } from "@/lib/funeral-partners";
 import { listPeople, portalOpen } from "@/lib/partner-people";
 import { partnerPhone10 } from "@/lib/partner-phone";
+import { TEST_MODE, UNSUBSCRIBED, errorCode, textPerson } from "@/lib/partner-sms";
 import { siteBaseUrl } from "@/lib/site-url";
 import { shopDateStr } from "@/lib/tv-slots";
 import { twilioDryRun, twilioSmsEnabled } from "@/lib/twilio-config";
-import { sendSms } from "@/lib/twilio-server";
 import type { PartnerPerson } from "@/types/funeral-partner";
 import type { Locale } from "@/types/locale";
 
 const REPEAT_AFTER_MS = 10 * 60_000;
-/** Twilio's code for a number that replied STOP. */
-const UNSUBSCRIBED = "21610";
-/** Saved as the error of every test-mode row: nobody was really told, or failed to be. */
-const TEST_MODE = "dry_run";
 
 /** The last real attempt for each person of a report, whether or not they still have access. */
 export type NoticeSummary = {
@@ -116,49 +112,6 @@ function reserve(statementId: string, now: Date, dryRun: boolean, personIds?: st
   });
 }
 
-/** A short code, never Twilio's own message: that one can carry the number. */
-function errorCode(e: unknown): string {
-  const { code, status, name } = (e ?? {}) as { code?: unknown; status?: unknown; name?: unknown };
-  return String(code ?? status ?? name ?? "unknown").slice(0, 40);
-}
-
-/** What stops a text before anything is asked of Twilio. */
-const NOT_ASKED: Record<string, string> = {
-  twilio_not_configured: "twilio_not_configured",
-  twilio_from_missing: "twilio_from_missing",
-  "accountSid must start with AC": "twilio_account_invalid",
-};
-
-type Outcome = { result: "sent" | "skipped" | "failed" | "unknown"; error?: string };
-
-/** `failed` only when it surely did not go out, since that can be repeated at once. */
-function sendError(e: unknown): Outcome {
-  const { code, status, message } = (e ?? {}) as { code?: unknown; status?: unknown; message?: unknown };
-  const ours = typeof message === "string" ? NOT_ASKED[message] : undefined;
-  if (ours) return { result: "failed", error: ours };
-  const error = errorCode(e);
-  // 408 is a timeout too. Twilio's codes are numbers; a dropped connection's is text («ECONNRESET»).
-  const rejected = typeof status === "number" ? status >= 400 && status < 500 && status !== 408 : typeof code === "number";
-  if (!rejected) return { result: "unknown", error };
-  return { result: error === UNSUBSCRIBED ? "skipped" : "failed", error };
-}
-
-async function send({ person, text }: Reserved, dryRun: boolean): Promise<Outcome> {
-  try {
-    if (phoneOptedOut(person.phone)) return { result: "skipped", error: "opted_out" };
-  } catch (e) {
-    return { result: "failed", error: errorCode(e) };
-  }
-  if (!partnerPhone10(person.phone)) return { result: "failed", error: "phone_invalid" };
-  if (dryRun) return { result: "sent" };
-  try {
-    await sendSms(person.phone, text);
-    return { result: "sent" };
-  } catch (e) {
-    return sendError(e);
-  }
-}
-
 /**
  * Texts each person of the home, once per phone; with `personIds`, only those
  * of them who still have access. The rows are saved before anything is sent, so
@@ -174,7 +127,7 @@ export async function notifyStatement(statementId: string, now: Date = new Date(
     console.error(JSON.stringify({ event, statementId, personId: r.person.id, error }));
 
   await Promise.all(reserved.map(async (r) => {
-    const { result: came, error } = await send(r, dryRun);
+    const { result: came, error } = await textPerson(r.person.phone, r.text, dryRun);
     result[came]++;
     if (came === "failed" || came === "unknown") log(`partner_notice_${came}`, r, error ?? "unknown");
     const status = came === "unknown" ? "sending" : came;

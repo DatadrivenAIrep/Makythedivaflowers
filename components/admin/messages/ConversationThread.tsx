@@ -20,6 +20,7 @@ const KNOWN_TEMPLATES = new Set([
   "gift_card_issued",
   "invoice",
   "payment_reminder",
+  "partner_request",
 ]);
 
 const KNOWN_STATUSES = new Set(["sent", "failed", "skipped"]);

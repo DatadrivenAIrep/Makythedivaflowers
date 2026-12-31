@@ -2802,6 +2802,7 @@
     "tpl_gift_card_issued": "Gift card sent",
     "tpl_invoice": "Invoice sent",
     "tpl_payment_reminder": "Payment reminder",
+    "tpl_partner_request": "Funeral home order link",
     "unread": "Unread",
     "ctx_label": "Who's texting",
     "ctx_loading": "Looking up customer…",

@@ -2802,6 +2802,7 @@
     "tpl_gift_card_issued": "Gift card enviada",
     "tpl_invoice": "Factura enviada",
     "tpl_payment_reminder": "Recordatorio de pago",
+    "tpl_partner_request": "Link de pedido de funeraria",
     "unread": "Sin leer",
     "ctx_label": "Quién escribe",
     "ctx_loading": "Buscando cliente…",
