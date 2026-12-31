@@ -6,7 +6,9 @@ import path from "node:path";
 
 const mocks = vi.hoisted(() => ({ sendSms: vi.fn(), notifyOrderPaid: vi.fn(), beforeSave: vi.fn() }));
 vi.mock("@/lib/twilio-server", () => ({ sendSms: mocks.sendSms }));
-vi.mock("@/lib/order-notifications", () => ({ notifyOrderPaid: mocks.notifyOrderPaid }));
+vi.mock("@/lib/order-notifications", async (orig) => ({
+  ...(await orig<typeof import("@/lib/order-notifications")>()), notifyOrderPaid: mocks.notifyOrderPaid,
+}));
 vi.mock("@/lib/print-queue", async (orig) => {
   const actual = await orig<typeof import("@/lib/print-queue")>();
   return { ...actual, enqueuePrintJob: vi.fn(actual.enqueuePrintJob) };
@@ -32,6 +34,9 @@ import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { setPartnerStatus } from "@/lib/funeral-partners";
 import { onWebOrderPaid } from "@/lib/on-web-order-paid";
+import { editOrder } from "@/lib/order-edit";
+import { buildInvoiceModel } from "@/lib/invoice";
+import { __buildBody, __buildHtml } from "@/lib/order-notifications";
 import { getReceivables } from "@/lib/order-receivables";
 import { getOrder } from "@/lib/order-storage";
 import { settleRequest, type PaidSession } from "@/lib/partner-request-paid";
@@ -39,6 +44,7 @@ import { getRequest, type PartnerRequest } from "@/lib/partner-requests";
 import { enqueuePrintJob } from "@/lib/print-queue";
 import { buildSheetHtml } from "@/lib/print-render-html";
 import { setPriceOverride } from "@/lib/product-prices";
+import { repeatOrderPayload } from "@/lib/repeat-order";
 import { getReferral, possibleReferrals, setReferral } from "@/lib/referral-storage";
 import { at } from "../helpers/funeral-sales";
 import { HEART, NOW, PAYER, paidSession, sentRequest } from "../helpers/partner-request";
@@ -153,6 +159,58 @@ describe("la orden", () => {
     }
   });
 
+  const heart = () => PRODUCTS.find((p) => p.id === HEART.productId)!;
+  it.each<[string, () => () => void]>([
+    ["borrado del catálogo", () => {
+      const index = PRODUCTS.indexOf(heart());
+      const [product] = PRODUCTS.splice(index, 1);
+      return () => void PRODUCTS.splice(index, 0, product);
+    }],
+    ["sin ese tamaño", () => {
+      const product = heart();
+      const { variants } = product;
+      product.variants = variants.map((v) => ({ ...v, id: `${v.id}-nuevo` }));
+      return () => { product.variants = variants; };
+    }],
+    ["solo por cotización", () => {
+      const product = heart();
+      const { quoteOnly } = product;
+      product.quoteOnly = true;
+      return () => { product.quoteOnly = quoteOnly; };
+    }],
+  ])("un arreglo %s entre el envío y el pago sigue en la orden, con su nombre y precio", async (_, remove) => {
+    const peace = { productId: "p-sym-b1-02", variantId: "grand", qty: 1 };
+    at(NOW.toISOString());
+    request = sentRequest({ lines: [{ ...HEART, qty: 2 }, peace] });
+    at(PAID_AT.toISOString());
+    const { es: title, cents } = request.titles[0];
+    const restore = remove();
+    try {
+      expect(await settle()).toBe("created");
+      const order = (await getOrder(request.orderId))!;
+      expect(order.lines).toEqual([
+        { kind: "custom", title, priceCents: cents / 2, qty: 2 },
+        { kind: "catalog", ...peace, addOnIds: [] },
+      ]);
+      expect(order.totals).toEqual(request.totals);
+
+      expect(await buildSheetHtml(order)).toContain(title);
+      expect(__buildBody(order)).toContain(`2× ${title} — `);
+      expect(__buildHtml(order)).toContain(title);
+      expect(__buildHtml(order)).toContain("2 items");
+      expect(buildInvoiceModel(order).lines[0]).toMatchObject({ title, qty: 2, amountCents: cents });
+
+      expect(referredOrders(request.homeId, "2027-01-06")[0].title.es).toBe(`${title} +1`);
+      const repeated = repeatOrderPayload(order, PRODUCTS);
+      expect(repeated.dropped).toEqual([]);
+      expect(repeated.payload.lines).toEqual(order.lines);
+      const { order: edited } = await editOrder(order.id, { cardMessage: "Otro mensaje" }, "maky");
+      expect(edited.totals).toEqual(request.totals);
+    } finally {
+      restore();
+    }
+  });
+
   it("si Stripe cobró otra cantidad, se anota lo cobrado y Maky se entera", async () => {
     const cents = request.totals.totalCents - 1_000;
     expect(await settle({ amount_total: cents })).toBe("created");
@@ -189,8 +247,11 @@ describe("una sola vez", () => {
     expect(await settleRequest("nada", session(), PAID_AT)).toBe("not_found");
     expect(count("orders")).toBe(0);
     expect(row()).toMatchObject({ status: "waiting" });
-    expect(mocks.sendSms).not.toHaveBeenCalled();
     expect(log.mock.calls.join()).toContain("partner_request_paid_not_found");
+    expect(mocks.sendSms.mock.calls).toEqual([[
+      SITE.mobile.e164,
+      `Pago recibido de un pedido de funeraria que no aparece: ${money(request.totals.totalCents)}. Reviselo en Stripe.`,
+    ]]);
   });
 
   it("si no se puede guardar, lanza y no queda nada; el reintento la completa", async () => {

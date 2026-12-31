@@ -4,7 +4,7 @@ import { Resend } from "resend";
 import type { Order } from "@/types/order";
 import { getPricedProducts } from "@/lib/product-prices";
 import { SITE } from "@/data/site";
-import { resolveCartLines } from "@/lib/cart-helpers";
+import { resolveCartLine } from "@/lib/cart-helpers";
 import { formatMoneyCents, formatPhoneUS, formatDeliveryWindow } from "@/lib/format";
 
 const COLORS = {
@@ -39,6 +39,29 @@ function getResend(): Resend | null {
   if (!key) return null;
   resendClient = new Resend(key);
   return resendClient;
+}
+
+type EmailItem = {
+  title: string; variant?: string; addOns: string[]; qty: number; cents: number; image?: string;
+};
+
+function emailItems(order: Order): EmailItem[] {
+  const products = getPricedProducts();
+  return order.lines.flatMap((line): EmailItem[] => {
+    if (line.kind === "custom") {
+      return [{ title: line.title, addOns: [], qty: line.qty, cents: line.priceCents * line.qty }];
+    }
+    const r = resolveCartLine(line, products);
+    if (!r) return [];
+    return [{
+      title: r.product.title.en,
+      variant: r.variant.label.en,
+      addOns: r.addOns.map((a) => a.label.en),
+      qty: line.qty,
+      cents: r.lineTotalCents,
+      image: r.product.images?.[0]?.src,
+    }];
+  });
 }
 
 export function __buildBody(order: Order): string {
@@ -77,17 +100,9 @@ export function __buildBody(order: Order): string {
   lines.push("");
 
   lines.push("ITEMS");
-  const resolved = resolveCartLines(order.lines, getPricedProducts());
-  for (const r of resolved) {
-    const variantLabel = r.variant.label.en;
-    const productTitle = r.product.title.en;
-    lines.push(
-      `${r.line.qty}× ${productTitle} — ${variantLabel} — ${m(r.lineTotalCents)}`,
-    );
-    if (r.addOns.length > 0) {
-      const names = r.addOns.map((a) => a.label.en).join(", ");
-      lines.push(`   Add-ons: ${names}`);
-    }
+  for (const item of emailItems(order)) {
+    lines.push(`${item.qty}× ${item.title}${item.variant ? ` — ${item.variant}` : ""} — ${m(item.cents)}`);
+    if (item.addOns.length > 0) lines.push(`   Add-ons: ${item.addOns.join(", ")}`);
   }
   lines.push("");
 
@@ -189,21 +204,18 @@ export function __buildHtml(order: Order): string {
           window: "",
         };
 
-  const resolved = resolveCartLines(order.lines, getPricedProducts());
-  const heroProduct = resolved[0];
-  const heroImgSrc = heroProduct?.product.images?.[0]?.src;
-  const heroImgUrl = heroImgSrc ? abs(heroImgSrc) : null;
-  const heroProductCount = resolved.length;
-  const itemsHtml = resolved
-    .map((r) => {
-      const firstImg = r.product.images?.[0]?.src;
-      const imgUrl = firstImg ? abs(firstImg) : null;
+  const items = emailItems(order);
+  const hero = items[0];
+  const heroImgUrl = hero?.image ? abs(hero.image) : null;
+  const itemsHtml = items
+    .map((item) => {
+      const imgUrl = item.image ? abs(item.image) : null;
       const addOnsLine =
-        r.addOns.length > 0
-          ? `<div style="font-size:13px;color:${COLORS.inkMute};margin-top:6px;line-height:1.4;">+ ${escapeHtml(r.addOns.map((a) => a.label.en).join(", "))}</div>`
+        item.addOns.length > 0
+          ? `<div style="font-size:13px;color:${COLORS.inkMute};margin-top:6px;line-height:1.4;">+ ${escapeHtml(item.addOns.join(", "))}</div>`
           : "";
       const thumb = imgUrl
-        ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(r.product.title.en)}" width="92" height="92" style="width:92px;height:92px;object-fit:cover;display:block;border-radius:6px;background:${COLORS.bone};" />`
+        ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(item.title)}" width="92" height="92" style="width:92px;height:92px;object-fit:cover;display:block;border-radius:6px;background:${COLORS.bone};" />`
         : `<div style="width:92px;height:92px;background:${COLORS.bone};border-radius:6px;"></div>`;
       return `
         <tr>
@@ -212,15 +224,15 @@ export function __buildHtml(order: Order): string {
           </td>
           <td style="padding:14px 0 14px 16px;border-bottom:1px solid ${COLORS.rule};vertical-align:top;">
             <div style="font-size:16px;color:${COLORS.ink};line-height:1.35;font-weight:600;">
-              ${escapeHtml(r.product.title.en)}
+              ${escapeHtml(item.title)}
             </div>
             <div style="font-size:13px;color:${COLORS.inkSoft};margin-top:2px;letter-spacing:0.01em;">
-              ${escapeHtml(r.variant.label.en)} &nbsp;·&nbsp; <strong style="color:${COLORS.ink};">${r.line.qty}×</strong>
+              ${item.variant ? `${escapeHtml(item.variant)} &nbsp;·&nbsp; ` : ""}<strong style="color:${COLORS.ink};">${item.qty}×</strong>
             </div>
             ${addOnsLine}
           </td>
           <td style="padding:14px 0;border-bottom:1px solid ${COLORS.rule};text-align:right;vertical-align:top;font-size:15px;color:${COLORS.ink};white-space:nowrap;font-weight:600;">
-            ${m(r.lineTotalCents)}
+            ${m(item.cents)}
           </td>
         </tr>`;
     })
@@ -293,7 +305,7 @@ export function __buildHtml(order: Order): string {
             <tr>
               <td style="padding:32px 0 32px 32px;vertical-align:middle;width:60%;">
                 <div style="font-family:${FONT_STACKS.mono};font-size:10px;letter-spacing:0.22em;text-transform:uppercase;color:${COLORS.rouge};margin-bottom:8px;font-weight:600;">
-                  ${heroProductCount > 1 ? `New paid order · ${heroProductCount} items` : "New paid order"}
+                  ${items.length > 1 ? `New paid order · ${items.length} items` : "New paid order"}
                 </div>
                 <h1 style="margin:0;font-family:${FONT_STACKS.display};font-size:38px;line-height:1.0;color:${COLORS.ink};font-weight:600;letter-spacing:-0.02em;">
                   ${escapeHtml(totalLabel)}
@@ -304,7 +316,7 @@ export function __buildHtml(order: Order): string {
               </td>
               <td style="padding:24px 32px 24px 0;vertical-align:middle;text-align:right;width:40%;">
                 ${heroImgUrl
-                  ? `<img src="${escapeHtml(heroImgUrl)}" alt="${escapeHtml(heroProduct.product.title.en)}" width="160" height="160" style="width:160px;height:160px;object-fit:cover;display:inline-block;border-radius:10px;background:${COLORS.bone};box-shadow:0 6px 18px rgba(0,0,0,0.12);" />`
+                  ? `<img src="${escapeHtml(heroImgUrl)}" alt="${escapeHtml(hero.title)}" width="160" height="160" style="width:160px;height:160px;object-fit:cover;display:inline-block;border-radius:10px;background:${COLORS.bone};box-shadow:0 6px 18px rgba(0,0,0,0.12);" />`
                   : ""}
               </td>
             </tr>

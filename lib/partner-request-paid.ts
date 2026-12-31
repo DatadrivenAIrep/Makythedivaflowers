@@ -1,6 +1,8 @@
 // The family paid what a funeral director put together: it becomes a paid order, once.
 import "server-only";
 import type Stripe from "stripe";
+import { PRODUCTS } from "@/data/products";
+import { resolveCartLine } from "@/lib/cart-helpers";
 import { getDb } from "@/lib/db";
 import { notifyOwner } from "@/lib/notify-owner";
 import { onWebOrderPaid } from "@/lib/on-web-order-paid";
@@ -11,7 +13,7 @@ import { errorCode } from "@/lib/partner-sms";
 import { enqueuePrintJob } from "@/lib/print-queue";
 import { attributeDirectorOrder } from "@/lib/referral-storage";
 import { plainSms } from "@/lib/sms-plain";
-import type { Order } from "@/types/order";
+import type { CartLine, Order } from "@/types/order";
 
 export type PaidSession = Pick<
   Stripe.Checkout.Session, "id" | "payment_status" | "amount_total" | "payment_intent" | "customer_details"
@@ -35,6 +37,18 @@ function logError(event: string, detail: Record<string, unknown>): void {
   console.error(JSON.stringify({ event, ...detail }));
 }
 
+/**
+ * A piece taken off the catalog since it was sent would be missing from the
+ * sheet, the email and the invoice: it goes in as one written by the shop, in
+ * Spanish like those, at the price the family saw.
+ */
+function linesToMake({ lines, titles }: PartnerRequest): CartLine[] {
+  return lines.map((line, i) => {
+    if (line.kind === "custom" || resolveCartLine(line, PRODUCTS)) return line;
+    return { kind: "custom", title: titles[i].es, priceCents: titles[i].cents / line.qty, qty: line.qty };
+  });
+}
+
 function toOrder(request: PartnerRequest, session: PaidSession, collectedCents: number, at: string): Order {
   const intent = session.payment_intent;
   return {
@@ -42,7 +56,7 @@ function toOrder(request: PartnerRequest, session: PaidSession, collectedCents: 
     source: "funeral-home",
     funeral: true,
     locale: request.payer.locale,
-    lines: request.lines,
+    lines: linesToMake(request),
     fulfillment: request.fulfillment,
     contact: {
       name: request.payer.name,
@@ -99,7 +113,11 @@ export async function settleRequest(
   if (session.payment_status !== "paid") return "not_paid";
   const request = getRequest(requestId, now);
   if (!request) {
-    logError("partner_request_paid_not_found", { requestId, sessionId: session.id });
+    const amountCents = session.amount_total ?? 0;
+    logError("partner_request_paid_not_found", { requestId, sessionId: session.id, amountCents });
+    await tellOwner(
+      `Pago recibido de un pedido de funeraria que no aparece: ${money(amountCents)}. Reviselo en Stripe.`,
+    );
     return "not_found";
   }
   if (request.state === "paid") return settledBefore(request, session, now);

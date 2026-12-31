@@ -67,3 +67,18 @@ describe("order-notifications buildHtml", () => {
     expect(html).not.toMatch(/Window/i);
   });
 });
+
+describe("staff-made pieces", () => {
+  const order: Order = {
+    ...baseOrder,
+    lines: [{ kind: "custom", title: "Corona <blanca>", priceCents: 12_500, qty: 2 }, ...baseOrder.lines],
+  };
+
+  it("appear with their name, quantity and price", () => {
+    expect(buildBody(order)).toContain("2× Corona <blanca> — $250");
+    const html = buildHtml(order);
+    expect(html).toContain("Corona &lt;blanca&gt;");
+    expect(html).toContain("$250");
+    expect(html).toContain("2 items");
+  });
+});

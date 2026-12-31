@@ -13,6 +13,7 @@ vi.mock("@/lib/stripe-server", () => ({
 }));
 
 import { POST } from "@/app/api/stripe/webhook/route";
+import { SITE } from "@/data/site";
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { getOrder } from "@/lib/order-storage";
@@ -100,8 +101,11 @@ describe("webhook: pago de una solicitud de funeraria", () => {
 
   it("sin pagar, o sin una solicitud conocida, responde 200 y no crea nada", async () => {
     expect(await completed({ payment_status: "unpaid" })).toBe(200);
+    expect(mocks.sendSms).not.toHaveBeenCalled();
     expect(await completed({ metadata: { kind: "partner_request" } })).toBe(200);
     expect(await completed({ metadata: { kind: "partner_request", requestId: "nada" } })).toBe(200);
+    // Each of the two unknown ones tells the owner.
+    expect(mocks.sendSms.mock.calls.map(([to]) => to)).toEqual([SITE.mobile.e164, SITE.mobile.e164]);
     expect(count("orders")).toBe(0);
   });
 });
