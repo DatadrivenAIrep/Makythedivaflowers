@@ -9,8 +9,8 @@ import { addFuneralHome } from "@/lib/funeral-homes";
 import { getPartner, setPartnerStatus, updatePartner } from "@/lib/funeral-partners";
 import { encodeReferral } from "@/lib/referral-cookie";
 import {
-  ReferralError, buyerLooksLikeHome, claimReferralFromCookie, getReferral, ordersBoughtByHome, possibleReferrals,
-  setReferral,
+  ReferralError, attributeDirectorOrder, buyerLooksLikeHome, claimReferralFromCookie, getReferral, ordersBoughtByHome,
+  possibleReferrals, referralState, setReferral,
 } from "@/lib/referral-storage";
 import { addPerson, removePerson } from "@/lib/partner-people";
 import type { Order } from "@/types/order";
@@ -100,6 +100,51 @@ describe("cookie", () => {
     expect(() => claimReferralFromCookie("o1", cookie(a.slug!), NOW)).not.toThrow();
     expect(log).toHaveBeenCalledTimes(1);
     expect(JSON.parse(log.mock.calls[0][0] as string)).toMatchObject({ event: "referral_claim_failed", orderId: "o1" });
+  });
+});
+
+describe("pedido armado por el director", () => {
+  it("atribuye una sola vez, sin contar como confirmado por la tienda", async () => {
+    const a = partner();
+    const b = partner("Otra", MINEOLA);
+    await order("o1", { source: "funeral-home" });
+    attributeDirectorOrder("o1", a.id, NOW);
+    const first = getReferral("o1");
+    expect(first).toEqual({ homeId: a.id, homeName: NAME, via: "director", actor: "director", at: NOW.toISOString() });
+    expect(referralState("o1").confirmedByShop).toBe(false);
+    attributeDirectorOrder("o1", b.id, new Date(NOW.getTime() + 60_000));
+    claimReferralFromCookie("o1", cookie(b.slug!), NOW);
+    expect(getReferral("o1")).toEqual(first);
+    await assign("o1", a.id);
+    expect(getReferral("o1")).toMatchObject({ via: "director", actor: "maky" });
+    expect(referralState("o1").confirmedByShop).toBe(true);
+  });
+
+  it("no pisa el «No» de Maky, y vale con el convenio terminado", async () => {
+    const a = partner();
+    await order("o1");
+    await order("o2");
+    await assign("o1", null);
+    setPartnerStatus(a.id, "ended", "2027-01-18");
+    attributeDirectorOrder("o1", a.id, NOW);
+    attributeDirectorOrder("o2", a.id, NOW);
+    expect(getReferral("o1")).toMatchObject({ homeId: null, actor: "maky" });
+    expect(getReferral("o2")).toMatchObject({ homeId: a.id, actor: "director" });
+  });
+
+  it("con la tabla rota no lanza y lo registra", () => {
+    const a = partner();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    getDb().exec("DROP TABLE order_referrals");
+    expect(() => attributeDirectorOrder("o1", a.id, NOW)).not.toThrow();
+    expect(JSON.parse(log.mock.calls[0][0] as string)).toMatchObject({ event: "referral_director_failed", orderId: "o1" });
+  });
+
+  it("cuenta entre los que pudo comprar la propia funeraria", async () => {
+    const a = partner();
+    await order("o1", { contact: { phone: "5165550300" } });
+    attributeDirectorOrder("o1", a.id, NOW);
+    expect(ordersBoughtByHome(a)).toEqual(["o1"]);
   });
 });
 

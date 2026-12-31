@@ -91,6 +91,27 @@ export function claimReferralFromCookie(orderId: string, cookieHeader: string | 
   }
 }
 
+/**
+ * An order the home's director put together. Never throws, and never replaces a
+ * mark, a «No» from the shop included. It counts even if the agreement ended
+ * before the family paid.
+ */
+export function attributeDirectorOrder(orderId: string, homeId: string, now: Date = new Date()): void {
+  try {
+    runMigrations();
+    const at = now.toISOString();
+    getDb()
+      .prepare(
+        `INSERT INTO order_referrals (order_id, home_id, via, actor, created_at, updated_at)
+         VALUES (?, ?, 'director', 'director', ?, ?)
+         ON CONFLICT(order_id) DO NOTHING`,
+      )
+      .run(orderId, homeId, at, at);
+  } catch (e) {
+    console.error(JSON.stringify({ event: "referral_director_failed", orderId, error: String(e) }));
+  }
+}
+
 function assertAttributable(order: Order, homeId: string): void {
   const home = readPartner(homeId);
   if (!home || home.status === "none" || !home.startedOn) throw new ReferralError("partner_not_found");
@@ -192,7 +213,7 @@ export function possibleReferrals(now: Date = new Date()): PossibleReferral[] {
 }
 
 export type ReferralState = {
-  /** The shop marked or answered it, so it is not only what a link claimed. */
+  /** The shop marked or answered it, so it is not only what a link or a director claimed. */
   confirmedByShop: boolean;
   /** A closed month counted it: changing it becomes a correction. */
   inStatement: boolean;
@@ -206,7 +227,7 @@ export function referralState(orderId: string): ReferralState {
     .prepare("SELECT 1 FROM commission_statements WHERE status != 'void' AND instr(lines_json, ?) > 0")
     .get(`"orderId":${JSON.stringify(orderId)}`);
   return {
-    confirmedByShop: referral !== null && referral.actor !== "system",
+    confirmedByShop: referral !== null && referral.actor !== "system" && referral.actor !== "director",
     inStatement: !!counted,
     suggestedHomeId: referral ? null : (possibleReferrals().find((p) => p.orderId === orderId)?.homeId ?? null),
   };
@@ -224,7 +245,7 @@ export function buyerLooksLikeHome(order: Order, home: Partner): boolean {
 }
 
 /**
- * The orders a home may have bought itself, which only a link credited to it.
+ * The orders a home may have bought itself, which only a link or its director credited to it.
  * Kept apart from the ledger's lines: those are frozen in the home's report.
  */
 export function ordersBoughtByHome(home: Partner): string[] {
@@ -233,7 +254,7 @@ export function ordersBoughtByHome(home: Partner): string[] {
   const rows = getDb()
     .prepare(
       `SELECT o.id, o.contact_phone AS phone FROM order_referrals r JOIN orders o ON o.id = r.order_id
-        WHERE r.home_id = ? AND r.actor = 'system'`,
+        WHERE r.home_id = ? AND r.actor IN ('system', 'director')`,
     )
     .all(home.id) as { id: string; phone: string | null }[];
   return rows.filter((r) => phones.has(usPhone10(r.phone) ?? "")).map((r) => r.id);

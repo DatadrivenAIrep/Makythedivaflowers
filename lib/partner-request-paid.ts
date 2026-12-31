@@ -1,0 +1,154 @@
+// The family paid what a funeral director put together: it becomes a paid order, once.
+import "server-only";
+import type Stripe from "stripe";
+import { getDb } from "@/lib/db";
+import { notifyOwner } from "@/lib/notify-owner";
+import { onWebOrderPaid } from "@/lib/on-web-order-paid";
+import { notifyOrderPaid } from "@/lib/order-notifications";
+import { getOrder, saveOrder } from "@/lib/order-storage";
+import { getRequest, payCutoff, type PartnerRequest } from "@/lib/partner-requests";
+import { errorCode } from "@/lib/partner-sms";
+import { enqueuePrintJob } from "@/lib/print-queue";
+import { attributeDirectorOrder } from "@/lib/referral-storage";
+import { plainSms } from "@/lib/sms-plain";
+import type { Order } from "@/types/order";
+
+export type PaidSession = Pick<
+  Stripe.Checkout.Session, "id" | "payment_status" | "amount_total" | "payment_intent" | "customer_details"
+>;
+export type SettleResult = "created" | "already" | "second_payment" | "not_paid" | "not_found";
+
+class AlreadyPaid extends Error {}
+
+type Saved = { status: "waiting" | "paid" | "canceled"; stripe_session_id: string | null };
+
+function readSaved(requestId: string): Saved {
+  return getDb().prepare("SELECT status, stripe_session_id FROM partner_requests WHERE id = ?").get(requestId) as Saved;
+}
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+const numberOf = (order: Order | null, orderId: string) =>
+  order?.orderNumber != null ? `#${order.orderNumber}` : orderId;
+const tellOwner = (text: string) => notifyOwner(plainSms(text));
+
+function logError(event: string, detail: Record<string, unknown>): void {
+  console.error(JSON.stringify({ event, ...detail }));
+}
+
+function toOrder(request: PartnerRequest, session: PaidSession, collectedCents: number, at: string): Order {
+  const intent = session.payment_intent;
+  return {
+    id: request.orderId,
+    source: "funeral-home",
+    funeral: true,
+    locale: request.payer.locale,
+    lines: request.lines,
+    fulfillment: request.fulfillment,
+    contact: {
+      name: request.payer.name,
+      phone: request.payer.phone,
+      email: session.customer_details?.email ?? undefined,
+    },
+    totals: request.totals,
+    status: "pending",
+    paymentStatus: "paid",
+    paymentMethod: "stripe",
+    paidAt: at,
+    amountPaidCents: collectedCents,
+    stripeCheckoutSessionId: session.id,
+    stripePaymentIntentId: (typeof intent === "string" ? intent : intent?.id) ?? undefined,
+    smsConsent: true,
+    smsMarketingConsent: false,
+    createdAt: at,
+    updatedAt: at,
+  };
+}
+
+/** The request was paid before: by this same session, or by another one that has to be given back. */
+async function settledBefore(request: PartnerRequest, session: PaidSession, now: Date): Promise<SettleResult> {
+  if (readSaved(request.id).stripe_session_id === session.id) {
+    // In case it failed the first time; it never replaces a mark.
+    attributeDirectorOrder(request.orderId, request.homeId, now);
+    return "already";
+  }
+  const amountCents = session.amount_total ?? 0;
+  logError("partner_request_second_payment", { requestId: request.id, sessionId: session.id, amountCents });
+  const num = numberOf(await getOrder(request.orderId), request.orderId);
+  await tellOwner(`Segundo pago del pedido ${num}, que ya estaba pagado: ${money(amountCents)}. Devuelvalo en Stripe.`);
+  return "second_payment";
+}
+
+/** One failure must not stop the rest: the order is already saved, and a retry would skip them all. */
+async function effect(name: string, orderId: string, run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    logError("partner_request_effect_failed", { effect: name, orderId, error: errorCode(e) });
+  }
+}
+
+/**
+ * Money that arrives always makes an order, even for a canceled or expired
+ * request. Throws only when nothing was saved, so that Stripe tries again.
+ */
+export async function settleRequest(
+  requestId: string,
+  session: PaidSession,
+  now: Date = new Date(),
+): Promise<SettleResult> {
+  if (session.payment_status !== "paid") return "not_paid";
+  const request = getRequest(requestId, now);
+  if (!request) {
+    logError("partner_request_paid_not_found", { requestId, sessionId: session.id });
+    return "not_found";
+  }
+  if (request.state === "paid") return settledBefore(request, session, now);
+
+  const at = now.toISOString();
+  const collectedCents = session.amount_total ?? 0;
+  const order = toOrder(request, session, collectedCents, at);
+  let late = false;
+  try {
+    await saveOrder(order, {
+      payments: [{
+        kind: "payment", method: "stripe", amountCents: collectedCents, orderId: order.id,
+        source: "stripe_checkout", actor: "stripe", at,
+      }],
+      within: () => {
+        // Read here, so a cancellation from a moment ago counts.
+        late = readSaved(requestId).status === "canceled" || now >= payCutoff(request);
+        const { changes } = getDb()
+          .prepare(
+            `UPDATE partner_requests SET status = 'paid', paid_at = ?, stripe_session_id = ?, updated_at = ?
+              WHERE id = ? AND status != 'paid'`,
+          )
+          .run(at, session.id, at, requestId);
+        if (Number(changes) === 0) throw new AlreadyPaid();
+      },
+    });
+  } catch (e) {
+    if (e instanceof AlreadyPaid) return settledBefore(request, session, now);
+    throw e;
+  }
+
+  attributeDirectorOrder(order.id, request.homeId, now);
+  await effect("email", order.id, () => notifyOrderPaid(order));
+  await effect("print", order.id, () => enqueuePrintJob(order));
+  await effect("crm", order.id, () => onWebOrderPaid(order.id));
+
+  const num = numberOf(order, order.id);
+  if (late) {
+    await tellOwner(
+      `Pago recibido de un pedido cancelado o vencido: ${num} · ${money(collectedCents)}. Revise si se entrega o se devuelve.`,
+    );
+  }
+  if (collectedCents !== order.totals.totalCents) {
+    logError("partner_request_amount_mismatch", {
+      orderId: order.id, collectedCents, totalCents: order.totals.totalCents,
+    });
+    await tellOwner(
+      `Revise el cobro del pedido ${num}: Stripe cobro ${money(collectedCents)} y el pedido suma ${money(order.totals.totalCents)}.`,
+    );
+  }
+  return "created";
+}

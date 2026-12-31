@@ -184,6 +184,15 @@ export function getRequestByCode(code: string, now: Date = new Date()): PartnerR
   return row ? toRequest(row, now) : null;
 }
 
+/** The home whose director put this order together. */
+export function requestHomeName(orderId: string): string | null {
+  runMigrations();
+  const row = getDb()
+    .prepare("SELECT h.name FROM partner_requests r JOIN funeral_homes h ON h.id = r.home_id WHERE r.order_id = ?")
+    .get(orderId) as { name: string } | undefined;
+  return row?.name ?? null;
+}
+
 /**
  * Newest first, each one until 30 days after the later of its creation and its
  * delivery day. One still waiting is always due today or later, so it is in.

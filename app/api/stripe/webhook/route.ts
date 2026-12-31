@@ -15,6 +15,7 @@ import { sendPurchaseToGA4 } from "@/lib/analytics-server";
 import { resolveCartLines } from "@/lib/cart-helpers";
 import { resolvedLineToAnalyticsItem, centsToDollars } from "@/lib/analytics-types";
 import { getPricedProducts } from "@/lib/product-prices";
+import { settleRequest } from "@/lib/partner-request-paid";
 import { recordStripeStatementPayment, recordPayment } from "@/lib/house-account-ledger";
 import type { Order } from "@/types/order";
 
@@ -77,6 +78,10 @@ export async function POST(req: Request) {
         // A house-account statement paid through /s/<code>/pay. The money is
         // recorded on checkout.session.completed below; there is no order here.
         if (pi.metadata?.kind === "house_statement") return NextResponse.json({ received: true });
+
+        // What a funeral director put together. Its order is made on
+        // checkout.session.completed below.
+        if (pi.metadata?.kind === "partner_request") return NextResponse.json({ received: true });
 
         // A gift card the customer bought on the site. It has no order behind
         // it, so it is handled here and the order path below is skipped.
@@ -157,6 +162,11 @@ export async function POST(req: Request) {
             sessionId: session.id,
             amountCents: session.amount_total ?? 0,
           });
+          break;
+        }
+        if (session.metadata?.kind === "partner_request") {
+          // Throws only when nothing was saved: the 500 makes Stripe try again.
+          await settleRequest(session.metadata.requestId ?? "", session);
           break;
         }
         const orderId = (session.metadata?.orderId ?? session.client_reference_id) ?? null;

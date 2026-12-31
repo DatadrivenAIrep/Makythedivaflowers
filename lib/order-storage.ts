@@ -128,7 +128,11 @@ function upsertSqlite(order: Order): void {
   ).run(row);
 }
 
-export async function saveOrder(order: Order, opts?: { payments?: PaymentRowInput[] }): Promise<void> {
+/** `within` runs in the transaction that saves the order: if it throws, nothing is saved. */
+export async function saveOrder(
+  order: Order,
+  opts?: { payments?: PaymentRowInput[]; within?: () => void },
+): Promise<void> {
   ensureSchema();
   // Assign the short sequential number. Best-effort: if the counter fails,
   // the order (and payment) must still save — it just won't have a number.
@@ -141,6 +145,7 @@ export async function saveOrder(order: Order, opts?: { payments?: PaymentRowInpu
   }
   // The order and the money it took in land together or not at all.
   withTransaction(() => {
+    opts?.within?.();
     upsertSqlite(order);
     for (const p of opts?.payments ?? []) recordPaymentRow(p);
   });

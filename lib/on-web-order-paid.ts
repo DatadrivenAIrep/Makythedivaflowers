@@ -1,9 +1,11 @@
 import "server-only";
-import { upsertOnOrder, addTag } from "@/lib/customer-storage";
+import { upsertOnOrder, addTag, phoneOptedOut } from "@/lib/customer-storage";
 import { getOrder, updateOrder } from "@/lib/order-storage";
 import { dispatchPaymentConfirmed, windowLabel } from "@/lib/order-dispatch";
 import { scanOrderByIdSafe } from "@/lib/card-dates-scan";
 import { notifyOwner } from "@/lib/notify-owner";
+import { requestHomeName } from "@/lib/partner-requests";
+import { plainSms } from "@/lib/sms-plain";
 import { rewardsOnOrderPaid } from "@/lib/promo-rewards";
 import { enqueueOrderSync, runSync } from "@/lib/loyalty-sync";
 import type { Order } from "@/types/order";
@@ -19,7 +21,8 @@ function buyerName(order: Order): string {
 
 /**
  * Side effects owed to the customer once a web order is actually paid: put them
- * in the CRM, link the order to them, then confirm by SMS.
+ * in the CRM, link the order to them, then confirm by SMS. Also for what a
+ * funeral director put together, which earns no loyalty stamps or rewards.
  *
  * Takes an id rather than an Order on purpose. Callers hold order snapshots read
  * *before* the payment was recorded, and this function writes the order back —
@@ -32,16 +35,19 @@ export async function onWebOrderPaid(orderId: string): Promise<void> {
   try {
     const order = await getOrder(orderId);
     if (!order) return;
+    const fromFuneralHome = order.source === "funeral-home";
     // Queue the loyalty-card stamp and try it once. The Stripe webhook has already
     // queued this row, because a retried webhook never reaches this hook; the gift
     // card path has not, so this enqueue stays (INSERT OR IGNORE keeps one row).
     // Before the customerId guard below so an order already linked still gets its
     // attempt. Fire and forget; neither call may reach the webhook.
-    try {
-      enqueueOrderSync(order);
-      void runSync(order.id).catch(() => {});
-    } catch {
-      // The queue is best effort; the payment hook carries on.
+    if (!fromFuneralHome) {
+      try {
+        enqueueOrderSync(order);
+        void runSync(order.id).catch(() => {});
+      } catch {
+        // The queue is best effort; the payment hook carries on.
+      }
     }
     // Idempotency: Stripe retries webhooks, and upsertOnOrder increments
     // order_count on every call. The link is the guard.
@@ -56,8 +62,9 @@ export async function onWebOrderPaid(orderId: string): Promise<void> {
       locale: order.locale,
       // Transactional consent decides the channel: opted in → SMS (order &
       // delivery updates); not opted in → none, so dispatchPaymentConfirmed
-      // sends nothing.
-      messagingChannel: order.smsConsent ? "sms" : "none",
+      // sends nothing. A director's word that the family accepts texts does not
+      // undo a STOP.
+      messagingChannel: order.smsConsent && !(fromFuneralHome && phoneOptedOut(order.contact.phone)) ? "sms" : "none",
     });
 
     // Marketing consent is captured separately (a distinct checkbox). Tag the
@@ -73,11 +80,16 @@ export async function onWebOrderPaid(orderId: string): Promise<void> {
 
     // Referral credit and the loyalty reward. Deliberately after the link is
     // written, so the order counts include this one, and never able to throw.
-    await rewardsOnOrderPaid(linked);
+    if (!fromFuneralHome) await rewardsOnOrderPaid(linked);
 
     const total = `$${(order.totals.totalCents / 100).toFixed(2)}`;
     const num = order.orderNumber != null ? `#${order.orderNumber}` : order.id;
     const when = windowLabel(order, "es");
+    if (fromFuneralHome) {
+      const home = requestHomeName(order.id) ?? "una funeraria";
+      await notifyOwner(plainSms(`Nuevo pedido de ${home} ${num} · ${total} · entrega ${when}`));
+      return;
+    }
     await notifyOwner(`Nueva orden web ${num} · ${total} · entrega ${when}. — Diva Flowers`);
   } catch (e) {
     console.error(
