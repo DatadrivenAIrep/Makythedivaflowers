@@ -116,11 +116,17 @@ export function OrderReview({ locale, slug, items, draft, lines, onAttempt, onSe
     // State arrives a beat late: a second tap in the same instant would send twice.
     if (inFlight.current || !totals) return;
     if (hasTimePassed(deliveryProblems(draft, new Date()))) return fail("past_time");
+    let key: string;
+    try {
+      key = isSame ? attempt.key : crypto.randomUUID();
+    } catch {
+      // An old browser cannot make one. Said before the screen is held, and nothing was sent.
+      return fail("invalid_body");
+    }
     inFlight.current = true;
     onSending(true);
     setProblem(null);
     const wasUnsure = isSame && attempt.unsure;
-    const key = isSame ? attempt.key : crypto.randomUUID();
     const attempted = { key, body: signature, unsure: true };
     onAttempt(attempted);
     const settled = (unsure: boolean) => onAttempt({ key, body: signature, unsure });

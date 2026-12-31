@@ -337,6 +337,18 @@ describe("revisar y enviar", () => {
     },
   );
 
+  it("si el navegador no puede hacer la clave, lo dice y la pantalla no queda bloqueada", async () => {
+    await toReview();
+    const noKey = vi.spyOn(crypto, "randomUUID").mockImplementationOnce(() => { throw new TypeError("not a function"); });
+    await user.click(sendButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("nothing was sent");
+    expect(api.calls("create")).toHaveLength(0);
+    expect(sendButton()).toHaveTextContent("Send link to the family");
+    noKey.mockRestore();
+    await user.click(sendButton());
+    await screen.findByRole("heading", { name: /We sent the link/ });
+  });
+
   it("la misma clave también después de recargar la página", async () => {
     api.on("create", "offline", { status: 200, body: { request: portalRequest() } });
     await toReview();
