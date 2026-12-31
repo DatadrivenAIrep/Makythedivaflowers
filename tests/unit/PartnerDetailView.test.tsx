@@ -50,7 +50,9 @@ const detail = (over: Partial<PartnerDetail> = {}): PartnerDetail => ({
     snippetEn: '<a href="https://x.test/f/roslyn">Send flowers</a>', snippetEs: '<a href="https://x.test/f/roslyn">Enviar flores</a>',
   },
   months: [month("2027-03")], pending: [], statements: [], corrections: [],
-  termsApplyFrom: "2027-04", paidThisYearCents: 0, buyerIsHome: [], ...over,
+  termsApplyFrom: "2027-04", paidThisYearCents: 0, buyerIsHome: [], people: [],
+  portalUrl: "https://x.test/en/partners", portalOpen: true, notices: [], noticeTexts: {},
+  optedOut: [], smsOff: false, textsFrom: "+15165550188", ...over,
 });
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
@@ -444,7 +446,7 @@ describe("fecha del pago", () => {
 });
 
 describe("el comprador es la funeraria", () => {
-  const WARN = /El teléfono del comprador es el de la funeraria/;
+  const WARN = /El teléfono del comprador es el de la funeraria o de su personal/;
   it("lo avisa en la línea del mes, antes de cerrarlo, y en los pendientes", () => {
     wrap(detail({
       months: [month("2027-01", { lines: [line(), line({ orderId: "o2", orderNumber: 13 })] }), month("2027-03")],
@@ -717,5 +719,193 @@ describe("convenio, condiciones y link", () => {
   it("la vista previa del botón no se puede tocar", () => {
     wrap(detail());
     expect(screen.getByTestId("button-preview")).toHaveAttribute("inert");
+  });
+});
+
+describe("personas del portal y aviso", () => {
+  const ana = { id: "p1", name: "Ana", phone: "5165550101", locale: "en" as const, createdAt: "x" };
+  const bea = { ...ana, id: "p2", name: "Bea", phone: "5165550102", locale: "es" as const };
+  const people = () => within(screen.getByRole("region", { name: "Personas con acceso al portal" }));
+  const reports = () => within(screen.getByRole("region", { name: "Reportes" }));
+  const ready = (over: Partial<PartnerDetail> = {}) => detail({
+    people: [ana, bea], statements: [statement()],
+    noticeTexts: { st_1: { en: "English text $450.00", es: "Texto en español $450.00" } }, ...over,
+  });
+  const fill = () => {
+    fireEvent.change(people().getByLabelText("Nombre de la persona"), { target: { value: "Ana" } });
+    fireEvent.change(people().getByLabelText("Celular"), { target: { value: "5165550101" } });
+  };
+  const doubleClick = (name: string) => {
+    const button = people().getByRole("button", { name }) as HTMLButtonElement;
+    act(() => { button.click(); button.click(); });
+  };
+  const RESULT = { sent: 0, skipped: 0, failed: 0, unknown: 0, recent: 0, recentUnconfirmed: 0, gone: 0, dryRun: false };
+  const AT = "2027-03-10T15:00:00.000Z";
+  const told = (...people: [string, "sent" | "unconfirmed" | "failed" | "skipped"][]) =>
+    [{ statementId: "st_1", people: people.map(([name, outcome]) => ({ name, outcome, at: AT, hasAccess: true })) }];
+  async function notify(notified: object, fresh: Partial<PartnerDetail> = {}) {
+    const mock = stub(() => json({ ...ready(fresh), notified }));
+    wrap(ready());
+    click("Avisar FC-1001");
+    doubleTap("Enviar aviso");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    return mock;
+  }
+
+  it("agregar manda una sola petición y vacía el formulario", async () => {
+    const mock = stub(() => json(detail({ people: [ana] })));
+    wrap(detail());
+    fill();
+    doubleClick("Agregar persona");
+    expect(await people().findByText("Ana ya puede entrar al portal.")).toBeInTheDocument();
+    expect(writes(mock)).toHaveLength(1);
+    expect(writes(mock)[0]).toEqual(["/api/admin/funeral-homes/fh_1/people", expect.objectContaining({ method: "POST" })]);
+    expect(bodyOf(writes(mock)[0])).toEqual({ name: "Ana", phone: "5165550101", locale: "en" });
+    expect(people().getByLabelText("Celular")).toHaveValue("");
+  });
+
+  it.each([
+    ["person_exists", 409, "Ese celular ya tiene acceso a esta funeraria."],
+    ["phone_invalid", 409, "Escribe un celular de Estados Unidos de 10 dígitos."],
+    ["no_agreement", 409, "Primero activa el convenio."],
+  ])("%s se explica junto al formulario y deja lo escrito", async (error, status, text) => {
+    stub((_, init) => init?.method ? json({ error }, status) : json(detail()));
+    wrap(detail());
+    fill();
+    fireEvent.click(people().getByRole("button", { name: "Agregar persona" }));
+    expect(await people().findByRole("alert")).toHaveTextContent(text);
+    expect(people().getByLabelText("Celular")).toHaveValue("5165550101");
+  });
+
+  it("quitar confirma que sale de inmediato y manda una sola petición", async () => {
+    const mock = stub(() => json(ready({ people: [bea] })));
+    wrap(ready());
+    click("Quitar Ana");
+    expect(writes(mock)).toHaveLength(0);
+    expect(dialog()).toHaveTextContent("Ana sale de inmediato");
+    doubleTap("Quitar acceso");
+    expect(await people().findByText("Ana ya no tiene acceso.")).toBeInTheDocument();
+    expect(writes(mock)).toEqual([["/api/admin/funeral-homes/fh_1/people/p1", expect.objectContaining({ method: "DELETE" })]]);
+  });
+
+  it("si otra pestaña ya la quitó, recarga y lo explica", async () => {
+    stub((_, init) => init?.method ? json({ error: "person_not_found" }, 404) : json(ready({ people: [bea] })));
+    wrap(ready());
+    click("Quitar Ana");
+    press("Quitar acceso");
+    expect(await people().findByRole("alert")).toHaveTextContent("Esa persona ya no estaba en la lista. La pantalla se actualizó.");
+    expect(people().queryByText("Ana")).toBeNull();
+  });
+
+  it("avisar enseña nombres y el texto exacto, y manda a quién se vio, una vez", async () => {
+    const mock = stub(() => json({ ...ready({ notices: told(["Ana", "sent"], ["Bea", "sent"]) }), notified: { ...RESULT, sent: 2 } }));
+    wrap(ready());
+    click("Avisar FC-1001");
+    expect(writes(mock)).toHaveLength(0);
+    expect(dialog()).toHaveTextContent(/Ana.*English text \$450\.00.*Bea.*Texto en español \$450\.00/);
+    doubleTap("Enviar aviso");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reports().getByRole("status")).toHaveTextContent("Aviso de FC-1001: 2 enviados.");
+    expect(writes(mock)).toHaveLength(1);
+    expect(writes(mock)[0][0]).toBe("/api/admin/funeral-homes/statements/st_1/notify");
+    expect(bodyOf(writes(mock)[0])).toEqual({ personIds: ["p1", "p2"] });
+    expect(reports().getByText(/Avisado a 2 personas · 10 mar 2027, 10:00/)).toBeInTheDocument();
+  });
+
+  it("solo muestra el texto de los idiomas que hay", () => {
+    wrap(ready({ people: [bea] }));
+    click("Avisar FC-1001");
+    expect(dialog()).not.toHaveTextContent("English text");
+  });
+
+  it("un fallo no se esconde", async () => {
+    await notify({ ...RESULT, sent: 1, failed: 1 });
+    expect(reports().getByRole("alert")).toHaveTextContent("Aviso de FC-1001: 1 enviado, 1 falló. Puedes avisar otra vez: quien ya lo recibió no recibe otro si no han pasado 10 minutos.");
+  });
+
+  it("lo que no se pudo confirmar se dice, con cuánto esperar", async () => {
+    await notify({ ...RESULT, sent: 1, failed: 1, unknown: 1 });
+    expect(reports().getByRole("alert")).toHaveTextContent(
+      /Aviso de FC-1001: 1 enviado, 1 falló\. 1 sin confirmar: puede que haya salido\. Espera 10 minutos antes de repetir\.$/,
+    );
+  });
+
+  it("tocar otra vez algo sin confirmar no parece un éxito", async () => {
+    await notify({ ...RESULT, recent: 2, recentUnconfirmed: 1 });
+    expect(reports().queryByRole("status")).toBeNull();
+    expect(reports().getByRole("alert")).toHaveTextContent(
+      "Aviso de FC-1001: 1 ya tenía un aviso de los últimos 10 minutos. 1 sin confirmar: puede que haya salido.",
+    );
+  });
+
+  it("al recargar siguen a la vista, por nombre, quien quedó sin confirmar y quien falló", () => {
+    wrap(ready({ notices: told(["Ana", "sent"], ["Bea", "unconfirmed"], ["Luz", "failed"], ["Eva", "skipped"]) }));
+    expect(reports().getByText("Avisado: Ana · 10 mar 2027, 10:00")).toBeInTheDocument();
+    expect(reports().getByText("Sin confirmar: Bea · Falló el envío: Luz · Pidió no recibir mensajes: Eva")).toBeInTheDocument();
+  });
+
+  it("si nadie quedó avisado, no dice que sí", () => {
+    wrap(ready({ notices: told(["Bea", "unconfirmed"]) }));
+    expect(reports().getByText("Sin confirmar: Bea")).toBeInTheDocument();
+    expect(reports().queryByText(/^Avisado/)).toBeNull();
+  });
+
+  it("a quien se le quitó el acceso ya no se le marca en rojo lo que no le llegó", () => {
+    const [report] = told(["Ana", "sent"], ["Bea", "failed"], ["Luz", "failed"]);
+    report.people[1].hasAccess = false;
+    wrap(ready({ notices: [report] }));
+    expect(reports().getByText("Avisado: Ana · 10 mar 2027, 10:00")).toBeInTheDocument();
+    expect(reports().getByText("Falló el envío: Luz")).toHaveClass("text-admin-urgent-ink");
+    expect(reports().getByText("Ya no tiene acceso: Bea")).not.toHaveClass("text-admin-urgent-ink");
+  });
+
+  it("dice si alguien ya no tenía acceso al enviar", async () => {
+    await notify({ ...RESULT, sent: 1, gone: 1 });
+    expect(reports().getByRole("status")).toHaveTextContent("Aviso de FC-1001: 1 enviado, 1 ya no tiene acceso.");
+  });
+
+  it("si nada se confirmó, solo dice eso", async () => {
+    await notify({ ...RESULT, unknown: 2 });
+    expect(reports().getByRole("alert")).toHaveTextContent(/^2 sin confirmar: puede que haya salido\. Espera/);
+  });
+
+  it("dice quién se saltó y a quién ya se le había avisado", async () => {
+    await notify({ ...RESULT, skipped: 1, recent: 1 });
+    expect(reports().getByRole("status")).toHaveTextContent("Aviso de FC-1001: 1 pidió no recibir mensajes, 1 ya tenía un aviso de los últimos 10 minutos.");
+  });
+
+  it("si nadie lo recibió, no parece un éxito", async () => {
+    await notify({ ...RESULT, skipped: 2 });
+    expect(reports().getByRole("alert")).toHaveTextContent(
+      "Aviso de FC-1001: 2 pidieron no recibir mensajes. Quien respondió STOP tampoco recibe los códigos para entrar hasta que envíe START al (516) 555-0188.",
+    );
+  });
+
+  it("el modo prueba no se cuenta como enviado", async () => {
+    await notify({ ...RESULT, sent: 2, dryRun: true });
+    expect(reports().getByRole("alert")).toHaveTextContent("Modo prueba: no salió ningún mensaje. Lo habrían recibido 2 personas.");
+    expect(reports().queryByText(/enviado/)).toBeNull();
+  });
+
+  it.each([
+    ["sms_disabled", 503, "Los mensajes de texto están apagados en Ajustes. No se avisó a nadie."],
+    ["no_people", 409, "Ya no hay nadie con acceso a quien avisar."],
+    ["statement_void", 409, "Ese reporte está anulado. No se avisó a nadie."],
+    ["portal_closed", 409, "El portal ya cerró para esta funeraria. No se avisó a nadie."],
+  ])("%s se explica en los reportes", async (error, status, text) => {
+    stub((_, init) => init?.method ? json({ error }, status) : json(ready()));
+    wrap(ready());
+    click("Avisar FC-1001");
+    press("Enviar aviso");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reports().getByRole("alert")).toHaveTextContent(text);
+  });
+
+  it("sin personas, sin portal o en uno anulado no se ofrece avisar", () => {
+    const { unmount } = wrap(ready({ people: [] }));
+    expect(screen.queryByRole("button", { name: /Avisar/ })).toBeNull();
+    unmount();
+    wrap(ready({ noticeTexts: {}, portalOpen: false }));
+    expect(screen.queryByRole("button", { name: /Avisar/ })).toBeNull();
   });
 });

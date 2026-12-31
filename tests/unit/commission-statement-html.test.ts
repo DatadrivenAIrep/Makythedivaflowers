@@ -62,7 +62,7 @@ describe("reporte imprimible", () => {
 
   it("escapa todo lo que viene de los datos", async () => {
     await january(h, RECIPIENT);
-    const out = await html(close());
+    const out = (await html(close())).replace(/<span class="long">(.*?)<\/span>/g, "$1");
     expect(out).toContain("Rosa &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Pérez&quot;");
     expect(out).not.toContain("<script>alert(1)");
     expect(out).toContain("Roslyn &lt;Heights&gt; Funeral Home");

@@ -31,9 +31,12 @@ import { POST as adjustmentPost } from "@/app/api/admin/funeral-homes/[id]/adjus
 import { DELETE as adjustmentDelete } from "@/app/api/admin/funeral-homes/[id]/adjustments/[adjId]/route";
 import { POST as correctionPost } from "@/app/api/admin/funeral-homes/[id]/corrections/route";
 import { PATCH as statementPatch } from "@/app/api/admin/funeral-homes/statements/[sid]/route";
+import { POST as notifyPost } from "@/app/api/admin/funeral-homes/statements/[sid]/notify/route";
 import { GET as documentGet } from "@/app/api/admin/funeral-homes/statements/[sid]/document/route";
 import { PATCH as referralPatch } from "@/app/api/admin/orders/[id]/referral/route";
 import { GET as orderGet } from "@/app/api/admin/orders/[id]/route";
+import { POST as peoplePost } from "@/app/api/admin/funeral-homes/[id]/people/route";
+import { DELETE as personDelete } from "@/app/api/admin/funeral-homes/[id]/people/[personId]/route";
 import {
   BUYER, MINEOLA, SELF_ORDERS, TERMS, at, buyerNamed, january, order, partner, refer, sale, selfOrder, selfSales,
   type SelfOrder,
@@ -103,8 +106,11 @@ const ROUTES: [string, unknown, string][] = [
   ["DELETE [id]/adjustments/[adjId]", adjustmentDelete, "DELETE"],
   ["POST [id]/corrections", correctionPost, "POST"],
   ["PATCH statements/[sid]", statementPatch, "PATCH"],
+  ["POST statements/[sid]/notify", notifyPost, "POST"],
   ["GET statements/[sid]/document", documentGet, "GET"],
   ["PATCH orders/[id]/referral", referralPatch, "PATCH"],
+  ["POST [id]/people", peoplePost, "POST"],
+  ["DELETE [id]/people/[personId]", personDelete, "DELETE"],
 ];
 
 it.each(ROUTES)("%s: 401 sin sesión, sin tocar nada", async (_name, handler, method) => {
@@ -632,6 +638,49 @@ describe("documento", () => {
     await january(h);
     await expectError(get(closed().id, "?locale=fr"), 400, "invalid_body");
     await expectError(get("nada"), 404, "not_found");
+  });
+});
+
+describe("personas con acceso", () => {
+  const ANA = { name: "  Ana Director ", phone: "+1 (516) 555-0199", locale: "es" };
+  const add = (body: unknown, id = h) => call(peoplePost, "POST", { id }, { body });
+  const remove = (personId: string, id = h) => call(personDelete, "DELETE", { id, personId });
+
+  it("agrega y quita, y responde con la ficha", async () => {
+    const res = await add(ANA);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.partner.id).toBe(h);
+    expect(body.people).toEqual([
+      { id: expect.any(String), name: "Ana Director", phone: "5165550199", locale: "es", createdAt: expect.any(String) },
+    ]);
+    const gone = await remove(body.people[0].id);
+    expect(gone.status).toBe(200);
+    expect((await gone.json()).people).toEqual([]);
+  });
+
+  it("404 lo que no existe y 409 cada regla", async () => {
+    const person = (await (await add(ANA)).json()).people[0];
+    const plain = addFuneralHome({ name: "Sin Convenio", address: { ...MINEOLA, street1: "1 Other St" } });
+    await expectError(add(ANA, "nope"), 404, "partner_not_found");
+    await expectError(add(ANA), 409, "person_exists");
+    await expectError(add({ ...ANA, phone: "123" }), 409, "phone_invalid");
+    await expectError(add(ANA, plain.id), 409, "no_agreement");
+    await expectError(remove("nope"), 404, "person_not_found");
+    await expectError(remove(person.id, other), 404, "person_not_found");
+    await expectError(remove(person.id, "nope"), 404, "partner_not_found");
+    expect((await detail()).people).toHaveLength(1);
+  });
+
+  it.each([
+    ["sin nombre", { phone: "5165550199", locale: "en" }],
+    ["nombre corto", { ...ANA, name: " A " }],
+    ["nombre largo", { ...ANA, name: "a".repeat(81) }],
+    ["teléfono largo", { ...ANA, phone: "1".repeat(21) }],
+    ["sin teléfono", { name: "Ana", locale: "en" }],
+    ["idioma", { ...ANA, locale: "fr" }],
+  ])("400: %s", async (_case, body) => {
+    await expectError(add(body), 400, "invalid_body");
   });
 });
 

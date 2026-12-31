@@ -16,3 +16,4 @@ export type Partner = {
   w9Received: boolean;
   notes: string | null;
 };
+export type PartnerPerson = { id: string; name: string; phone: string; locale: "en" | "es"; createdAt: string };

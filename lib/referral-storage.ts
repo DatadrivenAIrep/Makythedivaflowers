@@ -9,6 +9,7 @@ import { getActivePartnerBySlug, getPartner, listPartners, readPartner } from "@
 import { recordOrderChange } from "@/lib/order-history";
 import { rowToOrder, type OrderRow } from "@/lib/order-row";
 import { activeOrderVisibilitySql } from "@/lib/order-visibility";
+import { listPeople } from "@/lib/partner-people";
 import { readReferral } from "@/lib/referral-cookie";
 import { shopDateStr } from "@/lib/tv-slots";
 import type { Address } from "@/types/address";
@@ -211,9 +212,15 @@ export function referralState(orderId: string): ReferralState {
   };
 }
 
+/** The home's own number and those of its people with access. */
+function homePhones(home: Partner): Set<string> {
+  const phones = [usPhone10(home.phone), ...listPeople(home.id).map((p) => p.phone)];
+  return new Set(phones.filter((p): p is string => p !== null));
+}
+
 export function buyerLooksLikeHome(order: Order, home: Partner): boolean {
   const buyer = usPhone10(order.contact.phone);
-  return buyer !== null && buyer === usPhone10(home.phone);
+  return buyer !== null && homePhones(home).has(buyer);
 }
 
 /**
@@ -221,16 +228,15 @@ export function buyerLooksLikeHome(order: Order, home: Partner): boolean {
  * Kept apart from the ledger's lines: those are frozen in the home's report.
  */
 export function ordersBoughtByHome(home: Partner): string[] {
-  const phone = usPhone10(home.phone);
-  if (!phone) return [];
-  runMigrations();
+  const phones = homePhones(home);
+  if (phones.size === 0) return [];
   const rows = getDb()
     .prepare(
       `SELECT o.id, o.contact_phone AS phone FROM order_referrals r JOIN orders o ON o.id = r.order_id
         WHERE r.home_id = ? AND r.actor = 'system'`,
     )
     .all(home.id) as { id: string; phone: string | null }[];
-  return rows.filter((r) => usPhone10(r.phone) === phone).map((r) => r.id);
+  return rows.filter((r) => phones.has(usPhone10(r.phone) ?? "")).map((r) => r.id);
 }
 
 export type ReferralView = { homeId: string; homeName: string; via: ReferralVia; buyerLooksLikeHome: boolean };

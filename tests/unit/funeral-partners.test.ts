@@ -86,6 +86,21 @@ describe("activación y slug", () => {
     expect(long).toBe("a".repeat(59));
   });
 
+  it("un nombre largo se corta en la última palabra entera; una sola palabra larguísima, donde toque", () => {
+    const name = "Roslyn Heights Funeral Home and Family Cremation Chapel";
+    expect(slugify(`${name} of Long Island`)).toBe("roslyn-heights-funeral-home-and-family-cremation-chapel-of");
+    expect(slugify(`${"a".repeat(55)} bcd`)).toBe(`${"a".repeat(55)}-bcd`);
+    expect(slugify(`${"a".repeat(56)} bcd`)).toBe(`${"a".repeat(56)}-bcd`);
+    expect(slugify(`${"a".repeat(56)} bcde`)).toBe("a".repeat(56));
+    expect(slugify("a".repeat(80))).toBe("a".repeat(60));
+  });
+
+  it("el número de un nombre repetido tampoco parte una palabra", () => {
+    const name = `${"a".repeat(50)} ${"b".repeat(9)}`;
+    expect(setPartnerStatus(add(name).id, "active", "2027-01-10").slug).toBe(`${"a".repeat(50)}-${"b".repeat(9)}`);
+    expect(setPartnerStatus(add(name).id, "active", "2027-01-10").slug).toBe(`${"a".repeat(50)}-2`);
+  });
+
   it("dos funerarias con el mismo nombre reciben slugs distintos", () => {
     const a = add();
     const b = add();

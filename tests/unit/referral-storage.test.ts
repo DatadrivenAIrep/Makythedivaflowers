@@ -9,8 +9,10 @@ import { addFuneralHome } from "@/lib/funeral-homes";
 import { getPartner, setPartnerStatus, updatePartner } from "@/lib/funeral-partners";
 import { encodeReferral } from "@/lib/referral-cookie";
 import {
-  ReferralError, buyerLooksLikeHome, claimReferralFromCookie, getReferral, possibleReferrals, setReferral,
+  ReferralError, buyerLooksLikeHome, claimReferralFromCookie, getReferral, ordersBoughtByHome, possibleReferrals,
+  setReferral,
 } from "@/lib/referral-storage";
+import { addPerson, removePerson } from "@/lib/partner-people";
 import type { Order } from "@/types/order";
 import type { Address } from "@/types/address";
 
@@ -229,5 +231,24 @@ describe("comprador que parece la funeraria", () => {
     expect(buyerLooksLikeHome(other, a)).toBe(false);
     updatePartner(a.id, { phone: "" });
     expect(buyerLooksLikeHome({ ...same, contact: { phone: "" } }, getPartner(a.id)!)).toBe(false);
+  });
+
+  it("el celular de una persona activa cuenta igual que el teléfono de la funeraria", async () => {
+    const a = partner();
+    const director = addPerson(a.id, { name: "Ana Director", phone: "5165550199", locale: "en" });
+    const linked = await order("o1", { source: "web", contact: { phone: "+1 (516) 555-0199" } });
+    await order("o2", { source: "web" });
+    claimReferralFromCookie("o1", cookie(a.slug!), NOW);
+    claimReferralFromCookie("o2", cookie(a.slug!), NOW);
+    expect(buyerLooksLikeHome(linked, a)).toBe(true);
+    expect(ordersBoughtByHome(a)).toEqual(["o1"]);
+    // Without a phone of its own, its people still count.
+    updatePartner(a.id, { phone: "" });
+    expect(buyerLooksLikeHome(linked, getPartner(a.id)!)).toBe(true);
+    expect(ordersBoughtByHome(getPartner(a.id)!)).toEqual(["o1"]);
+
+    removePerson(a.id, director.id);
+    expect(buyerLooksLikeHome(linked, getPartner(a.id)!)).toBe(false);
+    expect(ordersBoughtByHome(getPartner(a.id)!)).toEqual([]);
   });
 });

@@ -327,6 +327,33 @@ Al publicar un reporte, Maky puede avisar por SMS con un toque. No se envía sol
 Una funeraria pausada entra y ve todo. Una terminada entra durante 12 meses en modo
 lectura.
 
+### Decisiones al construirla (2026-12-29)
+
+Precisan lo anterior; donde no coincidan, vale esto.
+
+1. **En revisión.** Un mes terminado que Maky aún no cierra se muestra aparte de las tres
+   cifras, solo si existe.
+2. **Un pedido en un reporte se ve como quedó en el reporte**, aunque después cambie. La
+   diferencia llega como ajuste, y la lista suma siempre lo mismo que los reportes.
+3. **La fecha visible es el día acordado de entrega**, con su estado: programado, entregado
+   o «Sin comisión». Este último cubre los cancelados, los reembolsados y los que pasaron a
+   una cuenta por cobrar. No se dice que falta el pago.
+4. **PDF:** el portal abre el mismo reporte imprimible del panel, con su botón para guardarlo.
+   No se genera un archivo en el servidor.
+5. **Sacar a una persona cierra las sesiones de ese número**, aunque luego se vuelva a
+   agregar. Si sigue en otra funeraria, entra otra vez con un código.
+6. **Un código rechazado responde siempre igual**, sin decir si venció, se agotó o el número
+   no existe.
+7. **El link que da Maky es `/en/partners`**, con botón para cambiar a español.
+8. **La foto aparece cuando el pedido está entregado**, no al subirla: el panel todavía
+   puede descartarla.
+9. **Sin analítica ni aviso de cookies en el portal**: Clarity graba la pantalla, y ahí hay
+   nombres de difuntos.
+10. **Los ajustes se dicen aparte.** Si «Este mes» o un mes en revisión incluye saldos o
+    ajustes, se muestra cuánto suman, nunca el motivo. El motivo sale en el reporte.
+11. **Aviso de reporte por SMS:** si no se sabe si salió, queda «sin confirmar» y no se
+    repite a esa persona en 10 minutos. «Falló» es solo un rechazo seguro.
+
 ---
 
 ## Etapa 3: pedidos del director y soporte

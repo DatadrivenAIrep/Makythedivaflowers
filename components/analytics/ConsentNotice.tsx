@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, usePathname } from "next/navigation";
 import Link from "next/link";
 import { setConsent, COOKIE_NAME } from "@/lib/consent";
-import { isShopTvPath } from "@/lib/bare-paths";
+import { isUntrackedPath } from "@/lib/bare-paths";
 
 // Written here: this sits in the root layout, outside the next-intl provider.
 // Short on purpose: on one line of a phone it covers as little as it can.
@@ -22,8 +22,8 @@ export function ConsentNotice() {
     if (!hasCookie) setVisible(true);
   }, []);
 
-  // The shop TV has no one to click "Got it", so the banner never shows there.
-  if (!visible || isShopTvPath(pathname)) return null;
+  // No analytics runs there; the shop TV has no one to click "Got it" either.
+  if (!visible || isUntrackedPath(pathname)) return null;
 
   function dismiss() {
     setConsent(true);
