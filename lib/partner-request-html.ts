@@ -4,7 +4,7 @@ import "server-only";
 import { createTranslator } from "next-intl";
 import { PRODUCTS } from "@/data/products";
 import { SITE } from "@/data/site";
-import { formatClock, formatMoneyCents } from "@/lib/format";
+import { formatClock } from "@/lib/format";
 import { readPartner } from "@/lib/funeral-partners";
 import { getOrder } from "@/lib/order-storage";
 import type { PartnerRequest } from "@/lib/partner-requests";
@@ -138,8 +138,12 @@ function photosOf(request: PartnerRequest): (string | undefined)[] {
     line.kind === "custom" ? undefined : products.find((p) => p.id === line.productId)?.images[0]?.src);
 }
 
+/** Always with cents, as on a receipt. */
+function money(cents: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale === "es" ? "es-US" : "en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+}
+
 function details(request: PartnerRequest, locale: Locale, t: T): Html {
-  const money = (cents: number) => formatMoneyCents(cents, locale);
   const photos = photosOf(request);
   const { recipient, address, window, cardMessage } = request.fulfillment;
   const day = new Intl.DateTimeFormat(locale === "es" ? "es-US" : "en-US", {
@@ -150,7 +154,7 @@ function details(request: PartnerRequest, locale: Locale, t: T): Html {
 <ul class="items">${request.titles.map((title, i) => html`<li>
 ${photos[i] && html`<img src="${photos[i]}" alt="" width="104" height="130">`}
 <div class="name"><strong>${title[locale]}</strong>${title.qty > 1 && html`<span class="qty">${t("quantity", { n: title.qty })}</span>`}</div>
-<span>${money(title.cents)}</span></li>`)}</ul>
+<span>${money(title.cents, locale)}</span></li>`)}</ul>
 <div class="facts">
 <section><h2>${t("in_memory")}</h2><p><strong>${recipient.name}</strong></p></section>
 <section><h2>${t("where")}</h2>${address.placeName && html`<p><strong>${address.placeName}</strong></p>`}
@@ -159,10 +163,10 @@ ${photos[i] && html`<img src="${photos[i]}" alt="" width="104" height="130">`}
 ${cardMessage && html`<section><h2>${t("card")}</h2><p class="card">${cardMessage}</p></section>`}
 </div>
 <table class="sums"><tbody>
-<tr><th scope="row">${t("flowers")}</th><td>${money(subtotalCents)}</td></tr>
-<tr><th scope="row">${t("delivery")}</th><td>${money(deliveryCents)}</td></tr>
-<tr><th scope="row">${t("tax")}</th><td>${money(taxCents)}</td></tr>
-<tr class="total"><th scope="row">${t("total")}</th><td>${money(totalCents)}</td></tr>
+<tr><th scope="row">${t("flowers")}</th><td>${money(subtotalCents, locale)}</td></tr>
+<tr><th scope="row">${t("delivery")}</th><td>${money(deliveryCents, locale)}</td></tr>
+<tr><th scope="row">${t("tax")}</th><td>${money(taxCents, locale)}</td></tr>
+<tr class="total"><th scope="row">${t("total")}</th><td>${money(totalCents, locale)}</td></tr>
 </tbody></table>`;
 }
 
@@ -209,7 +213,7 @@ ${details(request, locale, t)}`);
 <p class="lead">${t("review")}</p>
 ${details(request, locale, t)}
 <form method="post" action="/p/${request.code}/pay${keep && `?lang=${keep}`}">
-<button class="button" type="submit">${t("pay", { amount: formatMoneyCents(request.totals.totalCents, locale) })}</button>
+<button class="button" type="submit">${t("pay", { amount: money(request.totals.totalCents, locale) })}</button>
 </form>
 <p class="secure">${t("secure")}</p>`);
 }

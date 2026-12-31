@@ -23,7 +23,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ code: string }
     const current = findRequest(request.code) ?? request;
     const unconfirmed = e instanceof UnconfirmedPayment;
     const page = await buildRequestPage(current, { locale: lang ?? request.payer.locale, payFailed: true, unconfirmed });
-    return htmlResponse(page, current.state === "waiting" || (unconfirmed && current.state !== "paid") ? 502 : 200);
+    // Never a 5xx: a proxy may put its own page in place of «do not pay again».
+    return htmlResponse(page, current.state === "waiting" || (unconfirmed && current.state !== "paid") ? 409 : 200);
   }
   return seeOther(step.kind === "pay" ? step.url : `/p/${request.code}${lang ? `?lang=${lang}` : ""}`);
 }

@@ -235,6 +235,19 @@ describe("POST /p/[code]/pay", () => {
     expect(stripe.create).not.toHaveBeenCalled();
   });
 
+  it("todas las cantidades llevan centavos, también las redondas", async () => {
+    const totals = { ...request.totals, deliveryCents: 2_500, totalCents: 120_000 };
+    getDb().prepare("UPDATE partner_requests SET totals_json = ? WHERE id = ?").run(JSON.stringify(totals), request.id);
+    for (const lang of ["es", "en"]) {
+      const page = await html(`?lang=${lang}`);
+      expect(page).toContain("$25.00");
+      expect(page).toContain("$1,200.00");
+      const amounts = page.match(/\$\d[\d,.]*/g)!;
+      expect(amounts.length).toBeGreaterThanOrEqual(6);
+      for (const amount of amounts) expect(amount).toMatch(/\.\d{2}$/);
+    }
+  });
+
   it("la funeraria en pausa: la página y el cobro siguen", async () => {
     setPartnerStatus(request.homeId, "paused", "2027-01-05");
     expect(await html()).toContain("<form");
@@ -244,7 +257,7 @@ describe("POST /p/[code]/pay", () => {
   it("si Stripe falla, lo dice y deja intentar otra vez", async () => {
     stripe.create.mockRejectedValueOnce(new Error("down"));
     const res = await pay("?lang=en");
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expectPrivate(res);
     const page = await res.text();
     expect(page).toContain('role="alert"');
@@ -274,7 +287,7 @@ describe("POST /p/[code]/pay", () => {
     stripe.pay("cs_1");
     getDb().exec("CREATE TRIGGER broken BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT, 'broken'); END");
     const res = await pay();
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(409);
     expectPrivate(res);
     const page = await res.text();
     expect(page).toContain("no pague otra vez");
