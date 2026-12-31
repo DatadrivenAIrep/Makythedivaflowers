@@ -2,7 +2,9 @@ import "server-only";
 import { getPendingQueue } from "@/lib/order-queue";
 import { listUnacknowledged, type Inquiry } from "@/lib/inquiry-storage-db";
 import { listUnreadConversations } from "@/lib/conversation-storage";
+import { formatClock } from "@/lib/format";
 import { dueSoon, waitingRequests } from "@/lib/partner-requests";
+import { errorCode } from "@/lib/partner-sms";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import type { Order } from "@/types/order";
 
@@ -57,10 +59,20 @@ function unpaidRequestItems(): AttentionItem[] {
       kind: "partner_request",
       id: `partner_request:${r.id}`,
       createdAt: r.createdAt,
-      label: `Sin pagar · ${r.homeName} · ${SOON_ES[soon]} ${r.fulfillment.window.time}`,
+      label: `Sin pagar · ${r.homeName} · ${SOON_ES[soon]} ${formatClock(r.fulfillment.window.time, "es")}`,
       href: `/admin/funeral-homes/${r.homeId}`,
     }] : [];
   });
+}
+
+/** One that cannot be read must not hide the shop's own orders and messages. */
+function safeUnpaidRequestItems(): AttentionItem[] {
+  try {
+    return unpaidRequestItems();
+  } catch (e) {
+    console.error(JSON.stringify({ event: "attention_partner_requests_failed", error: errorCode(e) }));
+    return [];
+  }
 }
 
 /** The workshop's TV asks without `partnerRequests`: unpaid, they are not work yet. */
@@ -101,7 +113,7 @@ export async function getAttention({ partnerRequests = true } = {}): Promise<Att
     conversationKey: c.key,
   }));
 
-  const requestItems = partnerRequests ? unpaidRequestItems() : [];
+  const requestItems = partnerRequests ? safeUnpaidRequestItems() : [];
 
   const items = [...orderItems, ...inquiryItems, ...contactItems, ...smsItems].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),

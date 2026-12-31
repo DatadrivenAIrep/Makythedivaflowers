@@ -65,8 +65,8 @@ describe("a funeral home's order that nobody has paid", () => {
     expect(counts.partnerRequests).toBe(items.filter((i) => i.kind === "partner_request").length);
     return items.filter((i) => i.kind === "partner_request").map((i) => i.label);
   };
-  const TODAY = ["Sin pagar · Funeraria Peñaranda · hoy 14:00"];
-  const TOMORROW = ["Sin pagar · Funeraria Peñaranda · mañana 14:00"];
+  const TODAY = ["Sin pagar · Funeraria Peñaranda · hoy 2:00 p.m."];
+  const TOMORROW = ["Sin pagar · Funeraria Peñaranda · mañana 2:00 p.m."];
   let request: PartnerRequest;
   beforeEach(() => {
     vi.stubEnv("ORDER_STORAGE_FILE", FILES[0]);
@@ -91,7 +91,7 @@ describe("a funeral home's order that nobody has paid", () => {
       time: "23:45", payerName: "Ana Ejemplo", payerPhone: PAYER, payerLocale: "en", consent: true,
     };
     createRequest(getPartner(request.homeId)!, request.personId, requestInputSchema.parse({ ...seenTotal(body), ...body }), NOW);
-    expect(await see("2027-01-07T04:30:00Z")).toEqual(["Sin pagar · Funeraria Peñaranda · hoy 23:45"]);
+    expect(await see("2027-01-07T04:30:00Z")).toEqual(["Sin pagar · Funeraria Peñaranda · hoy 11:45 p.m."]);
   });
 
   it("opens the home's page and counts in the panel's total", async () => {
@@ -109,8 +109,20 @@ describe("a funeral home's order that nobody has paid", () => {
     createInquiry({ id: "c1", type: "contact", contactName: "Luis", contactEmail: "l@x.com", contactPhone: "", sourceChannel: "web" });
     vi.setSystemTime(new Date("2027-01-07T15:00:00Z"));
     expect((await getAttention()).items.map((i) => i.label)).toEqual([
-      "Sin pagar · Funeraria Peñaranda · hoy 23:00", TOMORROW[0], "Contacto · Luis",
+      "Sin pagar · Funeraria Peñaranda · hoy 11:00 p.m.", TOMORROW[0], "Contacto · Luis",
     ]);
+  });
+
+  it("a request that cannot be read does not take the rest of the notices with it", async () => {
+    createInquiry({ id: "c1", type: "contact", contactName: "Luis", contactEmail: "l@x.com", contactPhone: "", sourceChannel: "web" });
+    getDb().prepare("UPDATE partner_requests SET fulfillment_json = '{Rosa' WHERE id = ?").run(request.id);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.setSystemTime(new Date("2027-01-08T15:00:00Z"));
+    const { items, counts } = await getAttention();
+    expect(items.map((i) => i.id)).toEqual(["c1"]);
+    expect(counts).toMatchObject({ contacts: 1, partnerRequests: 0, total: 1 });
+    expect(log.mock.calls).toEqual([[JSON.stringify({ event: "attention_partner_requests_failed", error: "SyntaxError" })]]);
+    log.mockRestore();
   });
 
   it("goes away once it is paid or canceled", async () => {
