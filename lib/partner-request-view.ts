@@ -6,6 +6,7 @@ import { SMALLER_SYMPATHY_SLUGS, SYMPATHY_PRODUCT_SLUGS } from "@/data/sympathy-
 import { personName } from "@/lib/partner-people";
 import { requestUrl, sendState, type SendState } from "@/lib/partner-request-sms";
 import { listRequests, type PartnerRequest, type RequestState } from "@/lib/partner-requests";
+import { applyImageOverrides, getAllImageOverrides } from "@/lib/product-images";
 import { applyPriceOverrides, getAllPriceOverrides } from "@/lib/product-prices";
 import type { RequestLine } from "@/schemas/partner-request";
 import type { Address } from "@/types/address";
@@ -57,9 +58,10 @@ export function portalRequests(homeId: string): PortalRequest[] {
   return listRequests(homeId).filter((r) => r.state !== "paid").map((r) => portalRequest(r));
 }
 
-/** The pieces a director can choose, at today's prices: the ones priceRequest accepts. */
+/** The pieces a director can choose, at today's prices and photos: the ones priceRequest accepts. */
 export function portalCatalog(): CatalogItem[] {
-  const bySlug = new Map(applyPriceOverrides(PRODUCTS, getAllPriceOverrides()).map((p) => [p.slug, p]));
+  const products = applyImageOverrides(applyPriceOverrides(PRODUCTS, getAllPriceOverrides()), getAllImageOverrides());
+  const bySlug = new Map(products.map((p) => [p.slug, p]));
   const slugs = new Set<string>([...SYMPATHY_PRODUCT_SLUGS, ...SMALLER_SYMPATHY_SLUGS]);
   return [...slugs].flatMap((slug): CatalogItem[] => {
     const p = bySlug.get(slug);

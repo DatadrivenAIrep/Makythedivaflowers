@@ -23,6 +23,7 @@ type Props = {
 
 export function PortalHome({ locale, slug, initial, loadedAt, canShare, unpaid }: Props) {
   const t = useTranslations("partner_portal.home");
+  const tFrame = useTranslations("partner_portal.frame");
   const tOrders = useTranslations("partner_portal.orders");
   const { data, stale, updatedAt } = usePortalData(`/api/partners/${slug}/summary`, initial, loadedAt);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -49,9 +50,10 @@ export function PortalHome({ locale, slug, initial, loadedAt, canShare, unpaid }
   return (
     <>
       <PortalStale locale={locale} stale={stale} updatedAt={updatedAt} />
-      {unpaid}
-      <h1 className={PORTAL_H1}>{t("title")}</h1>
-      <dl className="mt-6 border-y border-ink/10 md:mt-8 md:grid md:grid-cols-3 md:gap-x-8">
+      <h1 className={PORTAL_H1}>{tFrame("home")}</h1>
+      {unpaid && <div className="mt-6">{unpaid}</div>}
+      <h2 className={`${PORTAL_H2} mt-8`}>{t("title")}</h2>
+      <dl className="mt-4 border-y border-ink/10 md:grid md:grid-cols-3 md:gap-x-8">
         {figures.map(({ label, amount, about, also }) => (
           <div
             key={label}

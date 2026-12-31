@@ -6,7 +6,8 @@ import { OrderField } from "@/components/partners/order/OrderField";
 import { OrderForm, useProblems } from "@/components/partners/order/OrderForm";
 import { PORTAL_INPUT, PORTAL_LINK } from "@/components/partners/styles";
 import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
-import { MAX_DAYS_AHEAD, deliveryProblems, type DraftAddress, type OrderDraft, type OrderProblems } from "@/lib/partner-order-draft";
+import { deliveryProblems, type DraftAddress, type OrderDraft, type OrderProblems } from "@/lib/partner-order-draft";
+import { MAX_DAYS_AHEAD } from "@/lib/partner-request-limits";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import { PLACE_NAME_MAX } from "@/schemas/place-name";
 

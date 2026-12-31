@@ -59,6 +59,12 @@ const reports = (statements: PortalStatement[], locale: Locale = "en") =>
 const rows = () => screen.getAllByRole("listitem");
 
 describe("Inicio", () => {
+  it("el título de la página va primero, antes de pedir y de lo que espera pago", () => {
+    show(<PortalHome locale="es" slug="a" initial={summary()} loadedAt={now()} canShare unpaid={<h2>Esperando pago</h2>} />, "es");
+    expect(screen.getAllByRole("heading").slice(0, 3).map((h) => [h.tagName, h.textContent]))
+      .toEqual([["H1", "Inicio"], ["H2", "Esperando pago"], ["H2", "Tu comisión"]]);
+  });
+
   it("las tres cifras, con centavos, y qué es cada una", () => {
     home();
     const figure = (label: string) => screen.getByText(label, { selector: "dt" }).parentElement!;

@@ -6,9 +6,10 @@ import { useTranslations } from "next-intl";
 import { CopyLink } from "@/components/partners/order/CopyLink";
 import { PORTAL_BUTTON, PORTAL_H2, PORTAL_LINK, PORTAL_PRIMARY } from "@/components/partners/styles";
 import { usePortalData } from "@/components/partners/usePortalData";
+import { useAsk } from "@/components/partners/useAsk";
 import { usePortalExit } from "@/components/partners/usePortalExit";
 import { formatMoneyCents, formatPhoneUS } from "@/lib/format";
-import { draftFromRepeat, saveDraft } from "@/lib/partner-order-draft";
+import { draftFromRepeat, isStarted, readDraft, saveDraft } from "@/lib/partner-order-draft";
 import { dayAndTime } from "@/lib/partner-order-format";
 import type { PortalRequest } from "@/lib/partner-request-view";
 import type { Locale } from "@/types/locale";
@@ -25,8 +26,11 @@ type Props = {
 type Action = "resend" | "cancel";
 const REFUSALS = ["already_paid", "stripe_unavailable", "not_active", "not_waiting", "rate_limited"] as const;
 type Said =
-  | "working" | "again_sent" | "again_unconfirmed" | "again_no" | "canceled_now"
+  | "again_sent" | "again_unconfirmed" | "again_no" | "canceled_now"
   | `error_${(typeof REFUSALS)[number]}` | `error_unknown_${Action}`;
+
+/** How the last thing they did to a request went, or what is being done to it now. */
+type Doing = { what: Said } | { now: Action };
 
 const GIVE_UP_MS = 45_000;
 
@@ -37,19 +41,23 @@ export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props
   const exit = usePortalExit();
   const { data: { requests }, refresh } = usePortalData(`/api/partners/${slug}/requests`, initial, loadedAt);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const inFlight = useRef(false);
-  /** One at a time: what happened with the last thing they did. */
-  const [said, setSaid] = useState<{ code: string; what: Said } | null>(null);
+  /** The codes with something under way: one at a time each. State arrives a beat late for a double tap. */
+  const inFlight = useRef(new Set<string>());
+  const [doings, setDoings] = useState<Record<string, Doing>>({});
 
   const waiting = requests.filter((r) => r.state === "waiting");
   const closed = requests.filter((r) => r.state === "canceled" || r.state === "expired");
   const newPage = `/${locale}/partners/${slug}/new`;
-  const isListed = said && waiting.some((r) => r.code === said.code);
+  /** Of the rows that are no longer there. */
+  const gone = Object.entries(doings).flatMap(([code, doing]) =>
+    "what" in doing && !waiting.some((r) => r.code === code) ? [{ code, what: doing.what }] : []);
 
   async function act(action: Action, { code }: PortalRequest) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setSaid({ code, what: "working" });
+    if (inFlight.current.has(code)) return;
+    inFlight.current.add(code);
+    // What was said of rows that left has been read by now.
+    const old = new Set(gone.map((g) => g.code));
+    setDoings((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([c]) => !old.has(c))), [code]: { now: action } }));
     const mine = new AbortController();
     const giveUp = setTimeout(() => mine.abort(), GIVE_UP_MS);
     let what: Said = `error_unknown_${action}`;
@@ -66,13 +74,19 @@ export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props
       // No answer: it may have been done, and the list read again says how it stands.
     } finally {
       clearTimeout(giveUp);
-      inFlight.current = false;
+      inFlight.current.delete(code);
     }
-    setSaid({ code, what });
-    // The row goes away with its buttons.
-    if (what === "canceled_now" || what === "error_already_paid") headingRef.current?.focus();
+    setDoings((all) => ({ ...all, [code]: { what } }));
+    // The row goes away with its buttons. They may be busy in another one: then the focus stays there.
+    const focused = document.activeElement?.closest("[data-code]")?.getAttribute("data-code") ?? code;
+    if ((what === "canceled_now" || what === "error_already_paid") && focused === code) headingRef.current?.focus();
     refresh();
   }
+
+  const hasDraft = () => {
+    const draft = readDraft(slug);
+    return draft !== null && isStarted(draft);
+  };
 
   function repeat(request: PortalRequest) {
     saveDraft(slug, draftFromRepeat(request.repeat));
@@ -82,10 +96,20 @@ export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props
   return (
     <div className="mb-10 empty:hidden">
       {active && <Link href={newPage} className={`${PORTAL_PRIMARY} max-sm:w-full`}>{tFrame("new")}</Link>}
-      {(requests.length > 0 || said) && (
+      {(requests.length > 0 || gone.length > 0) && (
         <section aria-labelledby="waiting-title" className={active ? "mt-8" : undefined}>
           <h2 id="waiting-title" ref={headingRef} tabIndex={-1} className={`${PORTAL_H2} outline-none`}>{t("title")}</h2>
-          <div role="status">{said && !isListed && <p className="mt-3 text-lg leading-relaxed">{t(said.what)}</p>}</div>
+          <div role="status">
+            {gone.map(({ code, what }) => {
+              const name = gone.length > 1 && requests.find((r) => r.code === code)?.recipientName;
+              return (
+                <div key={code} className="mt-3 text-lg leading-relaxed">
+                  {name && <p className="font-medium">{t("for", { name })}</p>}
+                  <p>{t(what)}</p>
+                </div>
+              );
+            })}
+          </div>
           {waiting.length > 0 ? (
             <ul className="mt-4 border-t border-ink/10">
               {waiting.map((r) => (
@@ -95,7 +119,7 @@ export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props
                   request={r}
                   active={active}
                   loadedAt={loadedAt}
-                  said={said?.code === r.code ? said.what : null}
+                  doing={doings[r.code]}
                   onAct={(action) => void act(action, r)}
                 />
               ))}
@@ -108,21 +132,69 @@ export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props
               <summary className="min-h-11 w-fit cursor-pointer py-2.5 text-base underline underline-offset-4">{t("closed", { count: closed.length })}</summary>
               <ul className="mt-2 border-t border-ink/10">
                 {closed.map((r) => (
-                  <li key={r.code} className="border-b border-ink/10 py-5">
-                    <Facts locale={locale} request={r} />
-                    <p className="mt-2 text-base">{t(r.state === "canceled" ? "state_canceled" : "state_expired")}</p>
-                    {active && (
-                      <button type="button" aria-label={t("repeat_order", { name: r.recipientName })} onClick={() => repeat(r)} className={`${PORTAL_BUTTON} mt-3`}>
-                        {t("repeat")}
-                      </button>
-                    )}
-                  </li>
+                  <ClosedRow key={r.code} locale={locale} request={r} active={active} hasDraft={hasDraft} onRepeat={() => repeat(r)} />
                 ))}
               </ul>
             </details>
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+type ClosedRowProps = {
+  locale: Locale;
+  request: PortalRequest;
+  active: boolean;
+  hasDraft: () => boolean;
+  onRepeat: () => void;
+};
+
+function ClosedRow({ locale, request: r, active, hasDraft, onRepeat }: ClosedRowProps) {
+  const t = useTranslations("partner_portal.waiting");
+  const { asking, ask, buttonRef, questionRef } = useAsk();
+  return (
+    <li data-code={r.code} className="border-b border-ink/10 py-5">
+      <Facts locale={locale} request={r} />
+      <p className="mt-2 text-base">{t(r.state === "canceled" ? "state_canceled" : "state_expired")}</p>
+      {active && !asking && (
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-label={t("repeat_order", { name: r.recipientName })}
+          onClick={() => (hasDraft() ? ask(true) : onRepeat())}
+          className={`${PORTAL_BUTTON} mt-3`}
+        >
+          {t("repeat")}
+        </button>
+      )}
+      {active && asking && (
+        <Question questionRef={questionRef} text={t("repeat_ask")} yes={t("repeat_yes")} no={t("repeat_no")} onYes={onRepeat} onNo={() => ask(false)} />
+      )}
+    </li>
+  );
+}
+
+type QuestionProps = {
+  questionRef: React.Ref<HTMLParagraphElement>;
+  text: string;
+  yes: string;
+  no: string;
+  /** Why it cannot be done yet: the id of the text that says it. */
+  waitId?: string;
+  onYes: () => void;
+  onNo: () => void;
+};
+
+function Question({ questionRef, text, yes, no, waitId, onYes, onNo }: QuestionProps) {
+  return (
+    <div className="mt-3 rounded-2xl border border-ink/25 px-5 py-4">
+      <p ref={questionRef} tabIndex={-1} className="text-lg leading-relaxed outline-none [overflow-wrap:anywhere]">{text}</p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button type="button" aria-disabled={waitId !== undefined} aria-describedby={waitId} onClick={() => !waitId && onYes()} className={PORTAL_BUTTON}>{yes}</button>
+        <button type="button" onClick={onNo} className={PORTAL_LINK}>{no}</button>
+      </div>
     </div>
   );
 }
@@ -164,43 +236,35 @@ type RowProps = {
   request: PortalRequest;
   active: boolean;
   loadedAt: string;
-  said: Said | null;
+  doing: Doing | undefined;
   onAct: (action: Action) => void;
 };
 
-function WaitingRow({ locale, request: r, active, loadedAt, said, onAct }: RowProps) {
+function WaitingRow({ locale, request: r, active, loadedAt, doing, onAct }: RowProps) {
   const t = useTranslations("partner_portal.waiting");
-  const [asking, setAsking] = useState(false);
-  const askRef = useRef<HTMLParagraphElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const moved = useRef(false);
+  const { asking, ask, buttonRef, questionRef } = useAsk();
   const { outcome, resendsLeft, canResendAt } = r.send;
   const hasCome = useHasCome(canResendAt, loadedAt);
   const reasonId = `resend-${r.code}`;
 
-  useEffect(() => {
-    if (moved.current) (asking ? askRef : cancelRef).current?.focus();
-  }, [asking]);
-  const ask = (next: boolean) => {
-    moved.current = true;
-    setAsking(next);
-  };
-
+  const wait = doing && "now" in doing ? t(`wait_${doing.now}`) : "";
   let reason = "";
-  if (!active) reason = t("resend_inactive");
+  if (wait) reason = wait;
+  else if (!active) reason = t("resend_inactive");
   // Before the time: without resends left there is no time to wait for.
   else if (resendsLeft === 0) reason = t("resend_none");
   else if (canResendAt && !hasCome) {
     const time = new Date(canResendAt).toLocaleTimeString(locale === "es" ? "es-US" : "en-US", {
       hour: "numeric", minute: "2-digit", timeZone: "America/New_York",
     });
-    reason = t("resend_at", { time });
+    // «A la 1:05», «a las 2:05».
+    reason = t("resend_at", { time, isOne: String(/^1:/.test(time)) });
   }
 
   const shareFirst = outcome === "blocked" || outcome === "failed" || outcome === "not_sent";
   const copy = r.payUrl && <CopyLink url={r.payUrl} primary={shareFirst} />;
   return (
-    <li className="border-b border-ink/10 py-5">
+    <li data-code={r.code} className="border-b border-ink/10 py-5">
       <Facts locale={locale} request={r} />
       <p className="mt-2 text-base font-medium leading-relaxed">{t(`send_${outcome}`)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -210,36 +274,40 @@ function WaitingRow({ locale, request: r, active, loadedAt, said, onAct }: RowPr
           aria-disabled={reason !== ""}
           aria-describedby={reason ? reasonId : undefined}
           onClick={() => reason === "" && onAct("resend")}
-          className={`${PORTAL_BUTTON} aria-disabled:opacity-60`}
+          className={PORTAL_BUTTON}
         >
           {t("resend", { left: resendsLeft })}
         </button>
         {!shareFirst && copy}
         {!asking && (
-          <button ref={cancelRef} type="button" aria-label={t("cancel_order", { name: r.recipientName })} onClick={() => ask(true)} className={PORTAL_LINK}>
+          <button
+            ref={buttonRef}
+            type="button"
+            aria-label={t("cancel_order", { name: r.recipientName })}
+            aria-disabled={wait !== ""}
+            aria-describedby={wait ? reasonId : undefined}
+            onClick={() => wait === "" && ask(true)}
+            className={PORTAL_LINK}
+          >
             {t("cancel")}
           </button>
         )}
       </div>
       {reason && <p id={reasonId} className="mt-2 text-base leading-relaxed text-ink/75">{reason}</p>}
-      <div role="status">{said && <p className="mt-2 text-base font-medium leading-relaxed">{t(said)}</p>}</div>
+      <div role="status">{doing && <p className="mt-2 text-base font-medium leading-relaxed">{t("what" in doing ? doing.what : "working")}</p>}</div>
       {asking && (
-        <div className="mt-3 rounded-2xl border border-ink/25 px-5 py-4">
-          <p ref={askRef} tabIndex={-1} className="text-lg leading-relaxed outline-none [overflow-wrap:anywhere]">{t("cancel_ask", { name: r.payerName })}</p>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                ask(false);
-                onAct("cancel");
-              }}
-              className={PORTAL_BUTTON}
-            >
-              {t("cancel_yes")}
-            </button>
-            <button type="button" onClick={() => ask(false)} className={PORTAL_LINK}>{t("cancel_no")}</button>
-          </div>
-        </div>
+        <Question
+          questionRef={questionRef}
+          text={t("cancel_ask", { name: r.payerName })}
+          yes={t("cancel_yes")}
+          no={t("cancel_no")}
+          waitId={wait ? reasonId : undefined}
+          onYes={() => {
+            ask(false);
+            onAct("cancel");
+          }}
+          onNo={() => ask(false)}
+        />
       )}
     </li>
   );

@@ -7,7 +7,7 @@ import { PORTAL_BUTTON, PORTAL_PRIMARY } from "@/components/partners/styles";
 import { SITE } from "@/data/site";
 import { cn } from "@/lib/cn";
 import { formatMoneyCents } from "@/lib/format";
-import { MAX_LINES, MAX_QTY } from "@/lib/partner-order-draft";
+import { MAX_LINES, MAX_QTY } from "@/lib/partner-request-limits";
 import type { CatalogItem } from "@/lib/partner-request-view";
 import type { RequestLine } from "@/schemas/partner-request";
 import type { Locale } from "@/types/locale";

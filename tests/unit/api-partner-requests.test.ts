@@ -27,6 +27,7 @@ import { openCheckout } from "@/lib/partner-request-checkout";
 import { settleRequest } from "@/lib/partner-request-paid";
 import type { CatalogItem, PortalRequest } from "@/lib/partner-request-view";
 import { getRequestByCode, priceRequest } from "@/lib/partner-requests";
+import { setImageOverride } from "@/lib/product-images";
 import { setPriceOverride } from "@/lib/product-prices";
 import { __resetRateLimitForTests } from "@/lib/rate-limit";
 import { fakeStripe } from "../helpers/fake-stripe";
@@ -477,6 +478,14 @@ describe("cancelar", () => {
 });
 
 describe("catálogo", () => {
+  it("la foto es la que se cambió en el panel, como en la tienda y en la página de la familia", async () => {
+    const [first, second] = (await catalog()).json.items as CatalogItem[];
+    setImageOverride(first.productId, "/uploads/otra.webp");
+    const after = (await catalog()).json.items as CatalogItem[];
+    expect(after[0].image).toBe("/uploads/otra.webp");
+    expect(after[1].image).toBe(second.image);
+  });
+
   it("las piezas de condolencias en su orden, sin repetir, con el precio de hoy", async () => {
     setPriceOverride(HEART.productId, HEART.variantId, 77_700);
     const res = await catalog();

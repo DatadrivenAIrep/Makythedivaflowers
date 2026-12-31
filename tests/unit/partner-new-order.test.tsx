@@ -78,7 +78,7 @@ async function toReview() {
   await flowers();
   await delivery();
   await payer();
-  await screen.findByText("$365");
+  await screen.findByText("$365.00");
 }
 
 describe("elegir las flores", () => {
@@ -175,7 +175,7 @@ describe("la entrega y quien paga", () => {
     await click("Seguir");
     expect(document.body).not.toHaveTextContent("Para hoy");
     await user.type(field(/^Día/), "2027-01-05");
-    expect(screen.getByText("Para hoy, llámenos también: 516 484 3456")).toBeInTheDocument();
+    expect(screen.getByText("Para hoy, llámanos también: 516 484 3456")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Llamar ahora" })).toHaveAttribute("href", "tel:+15164843456");
   });
 
@@ -305,7 +305,7 @@ describe("revisar y enviar", () => {
     await user.click(sendButton());
     expect(api.calls("create")).toHaveLength(0);
     await click("Try again");
-    expect(await screen.findByText("$365")).toBeInTheDocument();
+    expect(await screen.findByText("$365.00")).toBeInTheDocument();
   });
 
   it("un doble toque hace una sola llamada, y al enviar se borra el borrador", async () => {
@@ -345,7 +345,7 @@ describe("revisar y enviar", () => {
     cleanup();
     await open();
     expect(await screen.findByText(/We do not know if this order went out/)).toBeInTheDocument();
-    await screen.findByText("$365");
+    await screen.findByText("$365.00");
     await user.click(sendButton());
     await screen.findByRole("heading", { name: /We sent the link/ });
     const [first, second] = api.calls("create").map((c) => c.body!.clientKey);
@@ -362,7 +362,7 @@ describe("revisar y enviar", () => {
     await click("Continue");
     expect(title()).toHaveTextContent("Review the order");
     expect(screen.getByText(/earlier version of this order may have gone out/)).toBeInTheDocument();
-    await screen.findByText("$365");
+    await screen.findByText("$365.00");
     await user.click(sendButton());
     await screen.findByRole("heading", { name: /We sent the link/ });
     const [first, second] = api.calls("create").map((c) => c.body!.clientKey);
@@ -374,7 +374,7 @@ describe("revisar y enviar", () => {
     api.on("create", { status: 409, body: { error: "price_changed" } }, { status: 201, body: { request: portalRequest() } });
     await toReview();
     await user.click(sendButton());
-    expect(await screen.findByText("The price changed and nothing was sent. The total was $365 and is now $400. If that is all right, send the link.")).toBeInTheDocument();
+    expect(await screen.findByText("The price changed and nothing was sent. The total was $365.00 and is now $400.00. If that is all right, send the link.")).toBeInTheDocument();
     expect(api.calls("create")).toHaveLength(1);
     await user.click(sendButton());
     await screen.findByRole("heading", { name: /We sent the link/ });
@@ -412,6 +412,127 @@ describe("revisar y enviar", () => {
     await user.click(sendButton());
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en/partners"));
     expect(readDraft("alfa")).toBeNull();
+  });
+});
+
+describe("mientras se envía, y después de una duda", () => {
+  type Reply = { status: number; body: unknown };
+  /** A create that answers when the test says. */
+  const pending = () => {
+    let arrive = (_: Reply) => {};
+    api.on("create", new Promise<Reply>((r) => { arrive = r; }));
+    return (reply: Reply) => act(async () => arrive(reply));
+  };
+  const made = { status: 201, body: { request: portalRequest() } };
+
+  it("no se puede editar, ni volver, ni empezar de nuevo; tampoco con Atrás del navegador", async () => {
+    const arrive = pending();
+    await toReview();
+    cleanup();
+    await open();
+    await screen.findByText("$365.00");
+    await user.click(sendButton());
+    expect(screen.getByText("One moment: we are sending the order. You can change it when this finishes.")).toBeInTheDocument();
+    for (const name of ["Change: Card message", "Change: Flowers", "Back", "Start over"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+      await click(name);
+      expect(title()).toHaveTextContent("Review the order");
+    }
+    await back();
+    expect(title()).toHaveTextContent("Review the order");
+    expect(window.location.search).toBe("?step=review");
+    expect(readDraft("alfa")!.recipientName).toBe("Rosa Ejemplo");
+    await arrive(made);
+    expect(await screen.findByRole("heading", { name: /We sent the link/ })).toBeInTheDocument();
+  });
+
+  it("si el envío es rechazado se puede volver a editar", async () => {
+    const arrive = pending();
+    await toReview();
+    await user.click(sendButton());
+    await arrive({ status: 409, body: { error: "phone_invalid" } });
+    await click("Change: Card message");
+    expect(title()).toHaveTextContent("Delivery and card");
+  });
+
+  it("editado en otra pantalla mientras salía: el cambio queda, y dice que la versión anterior salió", async () => {
+    const arrive = pending();
+    await toReview();
+    await user.click(sendButton());
+    cleanup();
+    await open();
+    await click("Change: Card message");
+    await user.type(field(/^Card message/), "!");
+    await arrive(made);
+    expect(readDraft("alfa")).toMatchObject({ cardMessage: "With love!", earlier: "sent", attempt: null });
+    await user.type(field(/^Card message/), "!");
+    await click("Continue");
+    expect(await screen.findByText(/earlier version of this order was made and is waiting for payment/)).toBeInTheDocument();
+    expect(readDraft("alfa")!.cardMessage).toBe("With love!!");
+  });
+
+  it("la duda sobre una versión anterior sigue aunque rechacen la nueva", async () => {
+    api.on("create", "offline", { status: 409, body: { error: "phone_invalid" } });
+    await toReview();
+    await user.click(sendButton());
+    await screen.findByRole("alert");
+    await click("Change: Card message");
+    await user.type(field(/^Card message/), "!");
+    await click("Continue");
+    await screen.findByText("$365.00");
+    await user.click(sendButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/cannot text that mobile/);
+    expect(screen.getByText(/earlier version of this order may have gone out/)).toBeInTheDocument();
+    cleanup();
+    await open();
+    expect(screen.getByText(/earlier version of this order may have gone out/)).toBeInTheDocument();
+  });
+
+  it("«no se enviará dos veces» solo se promete si el pedido sigue igual", async () => {
+    api.on("create", "offline");
+    api.on("catalog", { status: 200, body: { items: [HEART] } });
+    saveDraft("alfa", {
+      ...emptyDraft(ADDRESS, "en"), step: "review", recipientName: "Rosa Ejemplo", date: "2027-01-08", time: "14:00",
+      payerName: "Pablo Ejemplo", payerPhone: "5165550120", consent: true,
+      lines: [{ productId: "heart", variantId: "one", qty: 1 }, { productId: "peace", variantId: "small", qty: 1 }],
+    });
+    await open();
+    await screen.findByText("$365.00");
+    await user.click(sendButton());
+    await screen.findByText(/it will not be sent twice/);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await screen.findByText(/no longer for sale, so we left it out/);
+    expect(screen.queryByText(/it will not be sent twice/)).toBeNull();
+    expect(screen.getByText(/earlier version of this order may have gone out/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["rechazada", { status: 409, body: { error: "product_unavailable" } }, /no longer for sale/],
+    ["sin señal", "offline", /The price changed and nothing was sent\.$/],
+  ] as const)("precio cambiado y nueva cotización %s: se dice, y ya no dice que calcula", async (_name, answer, text) => {
+    api.on("quote", { status: 200, body: totalsOf(36_500) }, answer);
+    api.on("create", { status: 409, body: { error: "price_changed" } });
+    await toReview();
+    await user.click(sendButton());
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(text));
+    expect(screen.queryByText(/We are getting the new total/)).toBeNull();
+  });
+
+  it("en el resumen todo va con centavos", async () => {
+    await toReview();
+    for (const amount of ["$325.00", "$15.00", "$25.00", "$365.00"]) expect(screen.getByText(amount)).toBeInTheDocument();
+  });
+
+  it("la dirección y la pantalla dicen el mismo paso", async () => {
+    saveDraft("alfa", { ...emptyDraft(ADDRESS, "en"), step: "delivery", lines: [{ productId: "heart", variantId: "one", qty: 1 }] });
+    await open();
+    expect(title()).toHaveTextContent("Delivery and card");
+    expect(window.location.search).toBe("?step=delivery");
+    cleanup();
+    window.history.replaceState(null, "", "/en/partners/alfa/new?step=review");
+    await open();
+    expect(title()).toHaveTextContent("Delivery and card");
+    expect(window.location.search).toBe("?step=delivery");
   });
 });
 
@@ -472,7 +593,7 @@ describe("repetir", () => {
     expect(consent()).not.toBeChecked();
     await user.click(consent());
     await click("Review the order");
-    await screen.findByText("$365");
+    await screen.findByText("$365.00");
     await user.click(sendButton());
     await screen.findByRole("heading", { name: /We sent the link/ });
     expect(api.calls("create")[0].body!.lines).toEqual([{ productId: "heart", variantId: "one", qty: 2 }]);

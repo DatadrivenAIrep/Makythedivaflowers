@@ -10,8 +10,8 @@ import { OrderSent } from "@/components/partners/order/OrderSent";
 import { PORTAL_H1, PORTAL_LINK, PORTAL_NOTE } from "@/components/partners/styles";
 import { usePortalData } from "@/components/partners/usePortalData";
 import {
-  ORDER_STEPS, clearDrafts, emptyDraft, furthestStep, readDraft, saveDraft,
-  type DraftAddress, type OrderDraft, type OrderStep,
+  ORDER_STEPS, clearDrafts, emptyDraft, furthestStep, isStarted, readDraft, saveDraft, signatureOf,
+  type DraftAddress, type OrderAttempt, type OrderDraft, type OrderStep,
 } from "@/lib/partner-order-draft";
 import type { CatalogItem, PortalRequest } from "@/lib/partner-request-view";
 import type { Locale } from "@/types/locale";
@@ -37,7 +37,11 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
   const [note, setNote] = useState<"kept" | "repeated" | null>(null);
   const [missing, setMissing] = useState(false);
   const [sent, setSent] = useState<PortalRequest | null>(null);
+  const [sending, setSending] = useState(false);
+  /** Where the saved draft was, until the address says it too. */
+  const [resume, setResume] = useState<OrderStep | null>(null);
   const latest = useRef(draft);
+  const mounted = useRef(true);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const hold = useCallback((next: OrderDraft) => {
@@ -49,15 +53,24 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
     const before = readDraft(slug);
     hold(before ?? emptyDraft(address, locale));
     if (!before) return;
-    setNote(before.repeated ? "repeated" : "kept");
-    if (before.step !== "flowers" && !window.location.search) window.history.replaceState(null, "", `?step=${before.step}`);
+    if (isStarted(before)) setNote(before.repeated ? "repeated" : "kept");
+    if (!window.location.search) setResume(before.step);
     // Once per visit: later the screen knows more than what was saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   function update(change: Partial<OrderDraft>) {
     if (!latest.current) return;
-    const next = { ...latest.current, ...change };
+    // A send that this page did not see end, such as before changing language, may have said so meanwhile.
+    const isOut = readDraft(slug)?.earlier === "sent" && latest.current.earlier !== "sent";
+    const next: OrderDraft = { ...latest.current, ...(isOut && { attempt: null, earlier: "sent" }), ...change };
     saveDraft(slug, next);
     hold(next);
   }
@@ -68,8 +81,21 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
   const leftOut = (draft?.lines.length ?? 0) - lines.length;
 
   const furthest = draft ? furthestStep(draft, lines, new Date()) : "flowers";
-  const asked = Math.max(0, ORDER_STEPS.indexOf(inAddress as OrderStep));
-  const step = ORDER_STEPS[Math.min(asked, ORDER_STEPS.indexOf(furthest))];
+  const asked = Math.max(0, ORDER_STEPS.indexOf((resume ?? inAddress) as OrderStep));
+  const step = sending ? "review" : ORDER_STEPS[Math.min(asked, ORDER_STEPS.indexOf(furthest))];
+  const shownStep = sent ? "flowers" : step;
+  const urlOf = (s: OrderStep) => (s === "flowers" ? pathname : `${pathname}?step=${s}`);
+
+  // The address always says the step on screen, also when it asked for one that cannot be opened yet.
+  const isReady = draft !== null;
+  const right = shownStep === "flowers" ? null : shownStep;
+  useEffect(() => {
+    if (!isReady) return;
+    // The browser's Back during a send took one step off the history: it is put back.
+    if (inAddress !== right) window.history[sending ? "pushState" : "replaceState"](null, "", urlOf(shownStep));
+    else setResume(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, inAddress, right, sending]);
 
   const view = sent ? "sent" : draft && step;
   const shown = useRef<typeof view>(null);
@@ -83,30 +109,51 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
   }, [view]);
 
   function goTo(next: OrderStep) {
+    if (sending) return;
     update({ step: next });
-    window.history.pushState(null, "", next === "flowers" ? pathname : `${pathname}?step=${next}`);
+    setResume(null);
+    window.history.pushState(null, "", urlOf(next));
   }
 
   /** After changing one thing in a finished order, straight back to the review. */
   const goOn = (next: OrderStep) => goTo(furthest === "review" ? "review" : next);
 
   function startOver() {
+    if (sending) return;
     clearDrafts(slug);
     hold(emptyDraft(address, locale));
     setNote(null);
     setMissing(false);
     setSent(null);
+    setResume(null);
     window.history.pushState(null, "", pathname);
   }
 
   /** Answers can arrive after they left or signed out: then nothing is written back. */
-  function keepAttempt(attempt: NonNullable<OrderDraft["attempt"]>) {
-    if (latest.current?.attempt?.key === attempt.key && readDraft(slug)?.attempt?.key !== attempt.key) return;
-    update({ attempt });
+  function keepAttempt(attempt: OrderAttempt) {
+    const now = mounted.current ? latest.current : readDraft(slug);
+    if (!now) return;
+    const before = now.attempt;
+    const isNew = before?.key !== attempt.key;
+    const earlier = now.earlier ?? (isNew && before?.unsure ? "unsure" : null);
+    const next = { ...now, attempt, earlier };
+    if (isNew ? mounted.current : readDraft(slug)?.attempt?.key === attempt.key) saveDraft(slug, next);
+    if (mounted.current) hold(next);
   }
 
-  function finish(key: string, request: PortalRequest) {
-    if (readDraft(slug)?.attempt?.key === key) clearDrafts(slug);
+  function finish(attempt: OrderAttempt, request: PortalRequest) {
+    const now = mounted.current ? latest.current : readDraft(slug);
+    if (now?.attempt?.key === attempt.key) {
+      if (signatureOf(now, now.lines.filter(forSale)) !== attempt.body) {
+        // Changed while it went out: what they wrote is not in the order that was made.
+        const kept: OrderDraft = { ...now, attempt: null, earlier: "sent" };
+        saveDraft(slug, kept);
+        if (mounted.current) hold(kept);
+        return;
+      }
+      if (readDraft(slug)?.attempt?.key === attempt.key) clearDrafts(slug);
+    }
+    if (!mounted.current) return;
     hold(emptyDraft(address, locale));
     setNote(null);
     setSent(request);
@@ -126,7 +173,7 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
       {note && (
         <div className={`${PORTAL_NOTE} mt-5 max-w-xl`}>
           <p>{t(note)}</p>
-          <button type="button" onClick={startOver} className={PORTAL_LINK}>{t("start_over")}</button>
+          <button type="button" aria-disabled={sending} aria-describedby={sending ? "order-busy" : undefined} onClick={startOver} className={PORTAL_LINK}>{t("start_over")}</button>
         </div>
       )}
       <div role="status">{leftOut > 0 && <p className={`${PORTAL_NOTE} mt-5 max-w-xl`}>{t("left_out", { count: leftOut })}</p>}</div>
@@ -159,6 +206,8 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
           lines={lines}
           onAttempt={keepAttempt}
           onSent={finish}
+          sending={sending}
+          onSending={setSending}
           onStale={refresh}
           goTo={goTo}
         />

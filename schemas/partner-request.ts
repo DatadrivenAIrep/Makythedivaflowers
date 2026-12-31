@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
+import { MAX_DAYS_AHEAD, MAX_LINES, MAX_QTY } from "@/lib/partner-request-limits";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import { deliveryAddressSchema, zip } from "@/schemas/checkout";
-
-/** Against a mistyped year. */
-const MAX_DAYS_AHEAD = 180;
 
 const personName = z.string().trim().min(2, "name_too_short").max(80);
 
@@ -13,10 +11,10 @@ export const requestLinesSchema = z
   .array(z.object({
     productId: z.string().min(1).max(100),
     variantId: z.string().min(1).max(100),
-    qty: z.number().int().min(1).max(20),
+    qty: z.number().int().min(1).max(MAX_QTY),
   }))
   .min(1)
-  .max(10);
+  .max(MAX_LINES);
 
 const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date_invalid").refine((s) => {
   const d = new Date(`${s}T00:00:00Z`);

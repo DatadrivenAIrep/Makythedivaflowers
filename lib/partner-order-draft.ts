@@ -4,6 +4,7 @@
 import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
 import { findDeliveryZoneByZip } from "@/lib/delivery-zones";
 import { partnerPhone10 } from "@/lib/partner-phone";
+import { MAX_DAYS_AHEAD } from "@/lib/partner-request-limits";
 import type { PortalRequest } from "@/lib/partner-request-view";
 import { addDaysStr, parseHhmm, shopDateStr, shopMinutesOfDay } from "@/lib/tv-slots";
 import { PLACE_NAME_MAX } from "@/schemas/place-name";
@@ -13,11 +14,6 @@ import type { Locale } from "@/types/locale";
 
 export const ORDER_STEPS = ["flowers", "delivery", "payer", "review"] as const;
 export type OrderStep = (typeof ORDER_STEPS)[number];
-
-/** The same limits as the server's schema. */
-export const MAX_LINES = 10;
-export const MAX_QTY = 20;
-export const MAX_DAYS_AHEAD = 180;
 
 /** Without the state: every ZIP we deliver to is in New York. */
 export type DraftAddress = { placeName: string; street1: string; street2: string; city: string; zip: string };
@@ -39,8 +35,11 @@ export type OrderDraft = {
    * The last send. A known key gives back the order it first made, so the key is
    * used again only for the very same `body`. `unsure`: nobody knows if it arrived.
    */
-  attempt: { key: string; body: string; unsure: boolean } | null;
+  attempt: OrderAttempt | null;
+  /** An earlier version, different from this one, that went out or may have. */
+  earlier: "unsure" | "sent" | null;
 };
+export type OrderAttempt = { key: string; body: string; unsure: boolean };
 
 export function draftAddress(address: Address, placeName = address.placeName ?? ""): DraftAddress {
   return {
@@ -52,7 +51,7 @@ export function draftAddress(address: Address, placeName = address.placeName ?? 
 export function emptyDraft(address: DraftAddress, payerLocale: Locale): OrderDraft {
   return {
     step: "flowers", lines: [], recipientName: "", address, date: "", time: "", cardMessage: "",
-    payerName: "", payerPhone: "", payerLocale, consent: false, repeated: false, attempt: null,
+    payerName: "", payerPhone: "", payerLocale, consent: false, repeated: false, attempt: null, earlier: null,
   };
 }
 
@@ -60,6 +59,11 @@ export function emptyDraft(address: DraftAddress, payerLocale: Locale): OrderDra
 export function draftFromRepeat({ address, ...repeat }: PortalRequest["repeat"]): OrderDraft {
   const from = draftAddress(address);
   return { ...emptyDraft(from, repeat.payerLocale), ...repeat, repeated: true };
+}
+
+/** Whether they have filled in anything. */
+export function isStarted(d: OrderDraft): boolean {
+  return d.lines.length > 0 || [d.recipientName, d.date, d.time, d.cardMessage, d.payerName, d.payerPhone].some((s) => s !== "");
 }
 
 const PREFIX = "maky-portal-order-1:";
@@ -152,3 +156,6 @@ export function requestBody(d: OrderDraft, lines: RequestLine[]): Omit<RequestIn
     payerName: d.payerName.trim(), payerPhone: d.payerPhone.trim(), payerLocale: d.payerLocale, consent: true,
   };
 }
+
+/** Two drafts with the same signature are the same order. */
+export const signatureOf = (d: OrderDraft, lines: RequestLine[]) => JSON.stringify(requestBody(d, lines));
