@@ -31,7 +31,7 @@ import { setPriceOverride } from "@/lib/product-prices";
 import { __resetRateLimitForTests } from "@/lib/rate-limit";
 import { fakeStripe } from "../helpers/fake-stripe";
 import { MINEOLA, ROSLYN, at, partner } from "../helpers/funeral-sales";
-import { HEART, NOW, PAYER, paidSession } from "../helpers/partner-request";
+import { HEART, NOW, PAYER, paidSession, seenTotal } from "../helpers/partner-request";
 
 const FILES = ["orders", "print"].map((f) => path.join(os.tmpdir(), `diva-test-api-requests-${f}-${process.pid}.json`));
 const A = "roslyn-heights-funeral-home";
@@ -77,11 +77,14 @@ afterEach(() => {
   for (const f of FILES) fs.rmSync(f, { force: true });
 });
 
-const input = (over: Record<string, unknown> = {}) => ({
-  clientKey: crypto.randomUUID(), lines: [HEART], recipientName: "Rosa Ejemplo", address: ROSLYN,
-  date: "2027-01-08", time: "14:00", cardMessage: "Con cariño", payerName: "Pablo Ejemplo", payerPhone: PAYER,
-  payerLocale: "es", consent: true, ...over,
-});
+const input = (over: Record<string, unknown> = {}) => {
+  const body = {
+    clientKey: crypto.randomUUID(), lines: [HEART], recipientName: "Rosa Ejemplo", address: ROSLYN,
+    date: "2027-01-08", time: "14:00", cardMessage: "Con cariño", payerName: "Pablo Ejemplo", payerPhone: PAYER,
+    payerLocale: "es", consent: true, ...over,
+  };
+  return { ...seenTotal(body), ...body };
+};
 
 type Handler = (req: Request, ctx: { params: Promise<never> }) => Promise<Response>;
 type Options = { phone?: string | null; slug?: string; body?: string; type?: string };
@@ -236,15 +239,63 @@ describe("alta", () => {
     expect((await post(0, { body: good, type: "application/json; charset=utf-8" })).status).toBe(201);
   });
 
-  it("10 altas por persona cada 15 minutos; cotizar y lo mal hecho no cuentan", async () => {
-    await post({});
-    await post({ quote: true, lines: [HEART], zip: "11577" });
-    for (let i = 0; i < 10; i++) await create();
+  it("10 altas por persona cada 15 minutos; solo cuenta lo que crea algo", async () => {
+    const first = input();
+    await create(first);
+    for (let i = 0; i < 12; i++) {
+      await post({});
+      await post({ quote: true, lines: [HEART], zip: "11577" });
+      await post(input({ payerPhone: "555" }));
+      expect((await post(first)).status).toBe(200);
+    }
+    for (let i = 0; i < 9; i++) await create();
     expect(await post(input())).toMatchObject(refused(429, "rate_limited"));
+    expect((await post(first)).status).toBe(200);
     expect(count("partner_requests")).toBe(10);
+    expect(mocks.sendSms).toHaveBeenCalledTimes(10);
     await create({}, { phone: PHONE_A2 });
     minutes(15);
     await create();
+  });
+});
+
+describe("el total que vio el director", () => {
+  it("si ya no es el de hoy, 409: no crea nada ni escribe a la familia; con el nuevo, sí", async () => {
+    const body = input();
+    setPriceOverride(HEART.productId, HEART.variantId, 77_700);
+    expect(await post(body)).toMatchObject(refused(409, "price_changed"));
+    expect(count("partner_requests")).toBe(0);
+    expect(mocks.sendSms).not.toHaveBeenCalled();
+    const { totalCents } = (await post({ quote: true, lines: [HEART], zip: "11577" })).json;
+    const res = await post({ ...body, expectedTotalCents: totalCents });
+    expect(res.status).toBe(201);
+    expect(res.json.request.totalCents).toBe(totalCents);
+  });
+
+  it("una clientKey conocida da la original aunque el precio haya cambiado", async () => {
+    const body = input();
+    const first = await post(body);
+    setPriceOverride(HEART.productId, HEART.variantId, 77_700);
+    const again = await post(body);
+    expect(again.status).toBe(200);
+    expect(again.json).toEqual(first.json);
+    expect(mocks.sendSms).toHaveBeenCalledTimes(1);
+  });
+
+  it("es obligatorio", async () => {
+    for (const expectedTotalCents of [undefined, null, "100", 1.5]) {
+      expect(await post({ ...input(), expectedTotalCents })).toMatchObject(refused(400, "invalid_body"));
+    }
+  });
+});
+
+describe("un cuerpo con `quote`", () => {
+  it("nunca crea: lo que no sea `true` es un 400", async () => {
+    for (const quote of [false, null, "true", 1, {}]) {
+      expect(await post({ ...input(), quote })).toMatchObject(refused(400, "invalid_body"));
+    }
+    expect(count("partner_requests")).toBe(0);
+    expect(mocks.sendSms).not.toHaveBeenCalled();
   });
 });
 

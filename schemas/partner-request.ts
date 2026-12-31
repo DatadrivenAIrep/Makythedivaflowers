@@ -35,6 +35,8 @@ export const requestInputSchema = z.object({
   payerPhone: z.string().max(40),
   payerLocale: z.enum(["en", "es"]),
   consent: z.literal(true),
+  /** The total they confirmed on the screen. */
+  expectedTotalCents: z.number().int().positive(),
 });
 
 /** The total shown before sending. */

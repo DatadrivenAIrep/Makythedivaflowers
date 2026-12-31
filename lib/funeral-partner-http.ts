@@ -28,6 +28,7 @@ export function domainError(e: unknown): Response {
   if (e instanceof NoticeError && e.code === "sms_disabled") return errorResponse(e.code, 503);
   // Nobody knows yet whether the family paid.
   if (e instanceof RequestError && e.code === "stripe_unavailable") return errorResponse(e.code, 503);
+  if (e instanceof RequestError && e.code === "rate_limited") return errorResponse(e.code, 429);
   if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError || e instanceof NoticeError || e instanceof RequestError)) {
     throw e;
   }

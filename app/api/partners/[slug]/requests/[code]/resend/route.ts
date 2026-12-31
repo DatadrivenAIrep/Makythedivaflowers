@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { notFound } from "@/lib/funeral-partner-http";
-import { homeRequest, personLimit, withPortalPerson } from "@/lib/partner-portal-http";
+import { homeRequest, resendLimit, withPortalPerson } from "@/lib/partner-portal-http";
 import { attemptRequestLink } from "@/lib/partner-request-sms";
 import { portalRequest } from "@/lib/partner-request-view";
 
@@ -11,7 +11,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string; 
   const { slug, code } = await ctx.params;
   return withPortalPerson(req, slug, async (home, person) => {
     // Failed sends use up no resend, so only this stops endless taps.
-    const limited = personLimit("resend", person);
+    const limited = resendLimit(person);
     if (limited) return limited;
     const request = homeRequest(home, code);
     if (!request) return notFound();

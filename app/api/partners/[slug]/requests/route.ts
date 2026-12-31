@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { errorResponse, invalidBody } from "@/lib/funeral-partner-http";
-import { personLimit, withPortal, withPortalPerson } from "@/lib/partner-portal-http";
+import { withPortal, withPortalPerson } from "@/lib/partner-portal-http";
 import { sendRequestLink } from "@/lib/partner-request-sms";
 import { portalRequest, portalRequests } from "@/lib/partner-request-view";
 import { createRequest, priceRequest, type PartnerRequest } from "@/lib/partner-requests";
@@ -16,11 +16,12 @@ export async function GET(req: Request, ctx: Context): Promise<Response> {
   return withPortal(req, (await ctx.params).slug, (home) => NextResponse.json({ requests: portalRequests(home.id) }));
 }
 
-/** With `quote: true`, only what it would cost. Otherwise it creates the request and texts the family. */
+/** With `quote`, only what it would cost. Otherwise it creates the request and texts the family. */
 export async function POST(req: Request, ctx: Context): Promise<Response> {
   return withPortalPerson(req, (await ctx.params).slug, async (home, person) => {
     const body: unknown = isJson(req) ? await req.json().catch(() => null) : null;
-    if ((body as { quote?: unknown } | null)?.quote === true) {
+    // Any `quote` at all: a malformed one must never create a request and text the family.
+    if (typeof body === "object" && body !== null && "quote" in body) {
       const quote = requestQuoteSchema.safeParse(body);
       if (!quote.success) return invalidBody();
       if (home.status !== "active") return errorResponse("not_active", 409);
@@ -28,8 +29,6 @@ export async function POST(req: Request, ctx: Context): Promise<Response> {
     }
     const input = requestInputSchema.safeParse(body);
     if (!input.success) return invalidBody();
-    const limited = personLimit("create", person);
-    if (limited) return limited;
     const { request, created } = createRequest(home, person.id, input.data);
     if (!created) return NextResponse.json({ request: portalRequest(request) });
     return NextResponse.json({ request: portalRequest(request, await firstSend(request, person.id)) }, { status: 201 });

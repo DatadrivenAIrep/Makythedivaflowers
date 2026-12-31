@@ -58,8 +58,8 @@ export function homeRequest(home: Partner, code: string): PartnerRequest | null 
   return request?.homeId === home.id ? request : null;
 }
 
-/** 10 every 15 minutes for each person, counted apart for each action. Null while there is room. */
-export function personLimit(action: "create" | "resend", person: PartnerPerson): Response | null {
-  const { ok } = rateLimit(`partner-request-${action}:${person.id}`, { max: 10, windowMs: 15 * 60_000 });
+/** 10 every 15 minutes for each person. Null while there is room. */
+export function resendLimit(person: PartnerPerson): Response | null {
+  const { ok } = rateLimit(`partner-request-resend:${person.id}`, { max: 10, windowMs: 15 * 60_000 });
   return ok ? null : errorResponse("rate_limited", 429);
 }

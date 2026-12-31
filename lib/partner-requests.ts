@@ -20,6 +20,8 @@ import type { CartLine, CatalogCartLine, OrderFulfillment, OrderTotals } from "@
 
 const DAY_MS = 86_400_000;
 const MAX_PER_DAY = 30;
+const PERSON_WINDOW_MS = 15 * 60_000;
+const MAX_PER_PERSON = 10;
 const LIST_DAYS = 30;
 const SYMPATHY_SLUGS: ReadonlySet<string> = new Set([...SYMPATHY_PRODUCT_SLUGS, ...SMALLER_SYMPATHY_SLUGS]);
 
@@ -37,7 +39,7 @@ export type PartnerRequest = {
 
 type RequestErrorCode =
   | "not_active" | "zip_not_in_zone" | "product_unavailable" | "past_time" | "phone_invalid"
-  | "too_many" | "not_found" | "not_waiting" | "already_paid" | "stripe_unavailable";
+  | "price_changed" | "too_many" | "rate_limited" | "not_found" | "not_waiting" | "already_paid" | "stripe_unavailable";
 
 export class RequestError extends Error {
   code: RequestErrorCode;
@@ -142,10 +144,12 @@ export function createRequest(
     if (!phone) throw new RequestError("phone_invalid");
     if (now >= shopInstant(input.date, input.time)) throw new RequestError("past_time");
     const priced = priceRequest(input.lines, input.address.zip);
-    const { n } = db
-      .prepare("SELECT COUNT(*) AS n FROM partner_requests WHERE home_id = ? AND created_at > ?")
-      .get(home.id, new Date(now.getTime() - DAY_MS).toISOString()) as { n: number };
-    if (n >= MAX_PER_DAY) throw new RequestError("too_many");
+    if (priced.totals.totalCents !== input.expectedTotalCents) throw new RequestError("price_changed");
+    const created = (column: "home_id" | "person_id", value: string, withinMs: number) =>
+      (db.prepare(`SELECT COUNT(*) AS n FROM partner_requests WHERE ${column} = ? AND created_at > ?`)
+        .get(value, new Date(now.getTime() - withinMs).toISOString()) as { n: number }).n;
+    if (created("home_id", home.id, DAY_MS) >= MAX_PER_DAY) throw new RequestError("too_many");
+    if (created("person_id", personId, PERSON_WINDOW_MS) >= MAX_PER_PERSON) throw new RequestError("rate_limited");
 
     const cardMessage = input.cardMessage?.trim();
     const fulfillment: PartnerRequest["fulfillment"] = {

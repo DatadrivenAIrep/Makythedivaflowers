@@ -26,6 +26,7 @@ import { requestInputSchema, type RequestInput } from "@/schemas/partner-request
 import type { CartLine } from "@/types/order";
 import type { Partner } from "@/types/funeral-partner";
 import { MINEOLA, ROSLYN, at } from "../helpers/funeral-sales";
+import { seenTotal } from "../helpers/partner-request";
 
 /** January 5, 10:00 in New York. */
 const NOW = new Date("2027-01-05T15:00:00.000Z");
@@ -65,12 +66,13 @@ function activeHome(name: string, address: Partner["address"]): Partner {
 }
 
 function raw(over: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
+  const body = {
     clientKey: KEY, lines: [PEACE, HEART], recipientName: "Rosa Ejemplo",
     address: { ...ROSLYN, placeName: "Funeraria Uno" }, date: "2027-01-08", time: "14:00",
     cardMessage: "Con cariño", payerName: "Pablo Ejemplo", payerPhone: "(516) 555-0120",
     payerLocale: "es", consent: true, ...over,
   };
+  return { ...seenTotal(body), ...body };
 }
 const input = (over: Record<string, unknown> = {}): RequestInput => requestInputSchema.parse(raw(over));
 const create = (over: Record<string, unknown> = {}, now = NOW, h = home) => createRequest(h, sender[h.id], input(over), now);
@@ -244,12 +246,22 @@ describe("createRequest", () => {
   });
 
   it("treinta en 24 horas por funeraria", () => {
-    for (let i = 0; i < 30; i++) create({ clientKey: newKey() });
+    const three = ["41", "42", "43"].map((n) => addPerson(home.id, { name: "Otra Persona", phone: `51655501${n}`, locale: "es" }).id);
+    for (let i = 0; i < 30; i++) createRequest(home, three[i % 3], input({ clientKey: newKey() }), NOW);
     expect(codeOf(() => create())).toBe("too_many");
     expect(create({ clientKey: newKey() }, NOW, other).created).toBe(true);
     const nextDay = new Date(NOW.getTime() + 24 * 3_600_000);
     expect(codeOf(() => create({}, new Date(nextDay.getTime() - 1)))).toBe("too_many");
     expect(create({}, nextDay).created).toBe(true);
+  });
+});
+
+describe("el total que vio quien envía", () => {
+  it("distinto del de hoy no guarda nada, ni gasta la clientKey", () => {
+    expect(codeOf(() => create({ expectedTotalCents: 1 }))).toBe("price_changed");
+    expect(count("partner_requests")).toBe(0);
+    expect(create().created).toBe(true);
+    expect(create({ expectedTotalCents: 1 }).created).toBe(false);
   });
 });
 

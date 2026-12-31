@@ -16,6 +16,7 @@ import { RequestError, createRequest, type PartnerRequest } from "@/lib/partner-
 import { smsSegments } from "@/lib/sms-segments";
 import { requestInputSchema } from "@/schemas/partner-request";
 import { ROSLYN, at } from "../helpers/funeral-sales";
+import { HEART, seenTotal } from "../helpers/partner-request";
 
 /** January 5, 10:00 in New York; the flowers are due on the 8th at 14:00. */
 const NOW = new Date("2027-01-05T15:00:00.000Z");
@@ -41,9 +42,10 @@ beforeEach(() => {
   homeId = home.id;
   const person = addPerson(homeId, { name: "Dora Ejemplo", phone: "5165550130", locale: "es" });
   request = createRequest(home, person.id, requestInputSchema.parse({
-    clientKey: crypto.randomUUID(), lines: [{ productId: "p-sym-beloved-heart", variantId: "standing", qty: 1 }],
+    clientKey: crypto.randomUUID(), lines: [HEART],
     recipientName: "Rosa Ejemplo", address: ROSLYN, date: "2027-01-08", time: "14:00",
     payerName: "Pablo Ejemplo", payerPhone: PAYER, payerLocale: "es", consent: true,
+    ...seenTotal({ lines: [HEART], address: ROSLYN }),
   }), NOW).request;
 });
 afterEach(() => {
