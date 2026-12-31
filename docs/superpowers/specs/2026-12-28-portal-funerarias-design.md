@@ -386,6 +386,44 @@ Reglas:
 - La impresión, el correo de pagado y el alta en el CRM hay que construirlos para este
   origen: el camino del link de pago no los hace hoy.
 
+#### Decisiones al construirla: pedidos (2026-12-31)
+
+Precisan lo anterior; donde no coincidan, vale esto.
+
+1. **La solicitud no es una orden hasta que se paga.** Al pagar recibe su número y entra a
+   la Bandeja como pedido de funeraria. Antes, Maky la ve en la ficha de la funeraria y, si
+   es para hoy o mañana, en la Bandeja. No sale en el Libro de órdenes.
+2. **El link cobra hasta la hora acordada de entrega**, no hasta el final del día. Stripe
+   exige que un cobro dure al menos 30 minutos: uno abierto justo antes puede pagarse poco
+   después.
+3. **Si entra dinero, siempre hay orden.** Si la solicitud estaba cancelada o vencida, la
+   orden se crea igual y Maky recibe un SMS para decidir. También se le avisa de un segundo
+   pago, de un monto distinto, de un pago sin solicitud y de una comisión que no se pudo
+   anotar.
+4. **Un solo cobro abierto a la vez.** Ver la página no crea ninguno: solo el botón de
+   pagar. Cancelar cierra primero el cobro; si la familia ya había pagado, queda pagada y
+   se dice.
+5. **Solo tarjeta**, con Apple Pay y Google Pay.
+6. **El nombre del difunto no va en el SMS**, solo el de la funeraria.
+7. **La comisión se gana aunque el convenio termine entre el envío y el pago.** Maky puede
+   quitarla, con confirmación, y volver a ponerla sin importar las fechas.
+8. **No suma sellos ni premios de fidelidad, ni se registra como compra web en Google.**
+9. **La dirección viene puesta y se puede cambiar**, dentro de la zona de entrega. Quien
+   recibe es el teléfono de la funeraria; si no tiene, el de la persona que envía.
+10. **Sin edición.** Se cancela y se arma otra; «Repetir» la llena, menos el día, la hora y
+    el permiso del SMS.
+11. **El director confirma el total que se cobra.** Si el precio cambió mientras revisaba,
+    no se envía nada y ve el nuevo. Después de enviar queda fijo: si un arreglo cambia de
+    precio o se retira antes del pago, sale en la orden con el nombre y el precio enviados.
+12. **Reenvíos:** 3 entre el director y Maky, con 2 minutos de espera, o 10 si no se sabe si
+    el anterior salió. Con el convenio en pausa o terminado nadie envía ni reenvía, pero el
+    link sigue cobrando y Maky lo puede copiar.
+13. **Límites:** 10 arreglos distintos y 20 de cada uno, entrega hasta 180 días adelante, 30
+    solicitudes al día por funeraria y 10 cada 15 minutos por persona.
+14. **Una solicitud sin pagar se ve en el portal hasta 30 días** después de su creación o de
+    su fecha de entrega, lo que sea más tarde. Las pagadas pasan a los pedidos.
+15. **El borrador vive solo en esa pestaña del navegador** y se borra al enviar o al salir.
+
 ### Soporte
 
 El portal tiene un chat con Maky, que puede ir ligado a un pedido. El hilo es por persona,
