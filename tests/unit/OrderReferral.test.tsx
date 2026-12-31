@@ -213,12 +213,13 @@ describe("referido en la orden", () => {
 
     it.each([["a nadie", null], ["a otra", { ...referral, homeId: "fh_2", homeName: "Mineola", via: "confirmed" as const }]])(
       "cambiado %s, la que lo armó se puede volver a poner aunque ya no esté activa, sin preguntar", async (_name, now) => {
-        const mock = stub(() => json({ error: "out_of_dates" }, 409));
+        const mock = stub();
         wrap({ referral: now, state: { ...state, directorHomeId: "fh_old" } });
         await screen.findByRole("option", { name: "Vieja" });
         await pick("fh_old");
         await waitFor(() => expect(patches(mock).map(bodyOf)).toEqual([{ homeId: "fh_old", via: "confirmed" }]));
-        expect(await screen.findByRole("alert")).toHaveTextContent("fuera de las fechas del convenio");
+        await waitFor(() => expect(select()).toBeEnabled());
+        expect(screen.queryByRole("alert")).toBeNull();
       });
 
     it("vuelta a poner, quitarla pregunta otra vez", async () => {

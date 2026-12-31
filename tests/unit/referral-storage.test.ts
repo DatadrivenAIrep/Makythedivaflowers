@@ -13,6 +13,7 @@ import {
   possibleReferrals, referralState, setReferral,
 } from "@/lib/referral-storage";
 import { addPerson, removePerson } from "@/lib/partner-people";
+import { sentRequest } from "../helpers/partner-request";
 import type { Order } from "@/types/order";
 import type { Address } from "@/types/address";
 
@@ -130,6 +131,26 @@ describe("pedido armado por el director", () => {
     attributeDirectorOrder("o2", a.id, NOW);
     expect(getReferral("o1")).toMatchObject({ homeId: null, actor: "maky" });
     expect(getReferral("o2")).toMatchObject({ homeId: a.id, actor: "director" });
+  });
+
+  it("terminado el convenio antes de pagar, Maky puede volver a ponerla; a otra terminada, no", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-05T15:00:00.000Z") });
+    try {
+      const { homeId, orderId } = sentRequest();
+      const other = partner("Otra", MINEOLA, "2027-01-01");
+      for (const id of [homeId, other.id]) setPartnerStatus(id, "ended", "2027-01-05");
+      vi.setSystemTime(new Date("2027-01-07T15:00:00.000Z"));
+      await order(orderId, { source: "funeral-home", createdAt: "2027-01-07T15:00:00.000Z" });
+      await order("o2", { createdAt: "2027-01-07T15:00:00.000Z" });
+      attributeDirectorOrder(orderId, homeId);
+      expect(await assign(orderId, homeId)).toMatchObject({ homeId, via: "director", actor: "maky" });
+      await assign(orderId, null);
+      expect(await assign(orderId, homeId)).toMatchObject({ homeId, actor: "maky" });
+      await expectCode(assign(orderId, other.id), "out_of_dates");
+      await expectCode(assign("o2", homeId), "out_of_dates");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("con la tabla rota no lanza y lo registra", () => {

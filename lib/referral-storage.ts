@@ -120,6 +120,8 @@ function assertAttributable(order: Order, homeId: string): void {
   if (!home || home.status === "none" || !home.startedOn) throw new ReferralError("partner_not_found");
   if (order.source === "event") throw new ReferralError("event_order");
   if (order.houseAccountId || order.paymentMethod === "house-account") throw new ReferralError("house_account");
+  // Its director put it together: the system credits it whatever the dates, so the shop can too.
+  if (requestHome(order.id)?.id === homeId) return;
   const day = shopDateStr(new Date(order.createdAt));
   if (day < home.startedOn || (home.endedOn && day > home.endedOn)) throw new ReferralError("out_of_dates");
 }
