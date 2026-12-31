@@ -116,3 +116,40 @@ describe("CustomerBlock field names", () => {
       expect(screen.getByLabelText(name)).toBeInTheDocument();
   });
 });
+
+describe("CustomerBlock place names", () => {
+  const named = { placeName: "Roslyn FH", street1: "75 Mineola Ave", city: "Roslyn Heights", state: "NY", zip: "11577", country: "US" as const };
+  const bare = { street1: "75 Mineola Ave", city: "Roslyn Heights", state: "NY", zip: "11577", country: "US" };
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+
+  it("shows the place of the last address before it is used", async () => {
+    vi.spyOn(global, "fetch").mockResolvedValue(json({ found: true, customer: { name: "Juan", orderCount: 1, lastAddress: named } }));
+    render(<CustomerBlock value={{ ...snap, phone: "5165550100" }} onChange={() => {}} onApplyAddress={() => {}} onPickRecipient={() => {}} />);
+    expect(await screen.findByText(/Roslyn FH/)).toBeDefined();
+  });
+
+  it("shows the place in a suggestion, and never keeps it as the buyer's address", async () => {
+    vi.spyOn(global, "fetch").mockImplementation(async (input) =>
+      String(input).startsWith("/api/admin/customers/search") ? json({ results: [{ name: "Ana", address: named }] }) : json({ suggestions: [] }),
+    );
+    const onChange = vi.fn();
+    render(<CustomerBlock value={{ ...snap, buyerAddress: { ...bare, country: "US", street1: "75 Min" } }} onChange={onChange} onApplyAddress={() => {}} onPickRecipient={() => {}} />);
+    fireEvent.mouseDown(await screen.findByRole("button", { name: /Roslyn FH/ }));
+    expect(onChange.mock.calls.at(-1)![0].buyerAddress).toEqual(bare);
+  });
+
+  it("drops the place from a looked-up buyer address", async () => {
+    vi.spyOn(global, "fetch").mockResolvedValue(json({ found: true, customer: { name: "Juan", orderCount: 1, buyerAddress: named } }));
+    const onChange = vi.fn();
+    render(<CustomerBlock value={{ ...snap, phone: "5165550100" }} onChange={onChange} onApplyAddress={() => {}} onPickRecipient={() => {}} />);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls[0][0].buyerAddress).toEqual(bare);
+  });
+
+  it("«use as delivery» never carries a place", () => {
+    const onApply = vi.fn();
+    render(<CustomerBlock value={{ ...snap, buyerAddress: named }} onChange={() => {}} onApplyAddress={onApply} onPickRecipient={() => {}} />);
+    fireEvent.click(screen.getByText("buyer_use_as_delivery"));
+    expect(onApply).toHaveBeenCalledWith(bare);
+  });
+});

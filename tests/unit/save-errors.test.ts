@@ -29,7 +29,7 @@ it.each([
   for (const f of fields) for (const m of [es, en]) expect(m.admin_intake).toHaveProperty(f);
 });
 
-it.each(["account_invalid", "account_gift_card", "promo_invalid", "gift_card_invalid", "deposit_exceeds_total", "tax_exempt_cert_required"])(
+it.each(["account_invalid", "account_gift_card", "promo_invalid", "gift_card_invalid", "deposit_exceeds_total", "tax_exempt_cert_required", "partner_not_found", "event_order", "house_account"])(
   "%s has words in both languages", (code) => {
     expect(saveError({ errors: { formErrors: [code] } }, valid)).toEqual({ code });
     for (const m of [es, en]) expect(m.admin_intake.save_error).toHaveProperty(code);
@@ -37,3 +37,12 @@ it.each(["account_invalid", "account_gift_card", "promo_invalid", "gift_card_inv
 
 it.each([null, "x", {}, { errors: { formErrors: ["something_new"] } }])("%j falls back to plain words", (response) =>
   expect(saveError(response, valid)).toEqual({ code: "unknown" }));
+
+it("a place name too long has its own words", () => {
+  const body = { ...valid, fulfillment: { ...valid.fulfillment, address: { ...address, placeName: "x".repeat(81) } } };
+  expect(saveError(refused, body)).toEqual({ code: "place_name_too_long" });
+  for (const m of [es, en]) {
+    expect(m.admin_intake.save_error).toHaveProperty("place_name_too_long");
+    expect(m.admin_intake).toHaveProperty("fulfillment_place_label");
+  }
+});

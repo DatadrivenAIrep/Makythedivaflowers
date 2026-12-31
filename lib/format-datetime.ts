@@ -14,6 +14,11 @@ export function formatDateOnly(ymd: string, locale: string): string {
     timeZone: "UTC",
   });
 }
+/** A "YYYY-MM-DD" that exists on the calendar (no 30th of February). */
+export function isRealDay(ymd: string): boolean {
+  const date = new Date(`${ymd}T12:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === ymd;
+}
 /** Today's calendar day (YYYY-MM-DD) on the device's own clock. `toISOString()`
  * is UTC, which in New York flips to tomorrow at 8 pm (7 pm in winter) — so the
  * shop's "today" must come from local date parts. */

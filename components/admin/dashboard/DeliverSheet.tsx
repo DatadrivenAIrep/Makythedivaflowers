@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Modal from "@/components/admin/ui/Modal";
 import AdminButton from "./AdminButton";
 import { prepareDeliveryPhoto } from "@/lib/client/prepare-delivery-photo";
+import { streetLine } from "@/lib/address-key";
 import type { Order } from "@/types/order";
 
 type Props = {
@@ -136,7 +137,7 @@ export default function DeliverSheet({ order, onDelivered, onClose, prepare = pr
       onClose={close}
       dismissible={!busy}
     >
-      {f && <p className="mb-3 text-[15px] text-mute-600">{f.recipient.name} · {f.address.street1}</p>}
+      {f && <p className="mb-3 text-[15px] text-mute-600">{f.recipient.name} · {f.address.placeName ? `${f.address.placeName}, ` : ""}{streetLine(f.address)}</p>}
 
       <input
         ref={inputRef}

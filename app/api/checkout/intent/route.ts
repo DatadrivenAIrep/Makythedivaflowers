@@ -16,6 +16,7 @@ import { buyerHasPaidOrder } from "@/lib/buyer-history";
 import { notifyOrderPaid } from "@/lib/order-notifications";
 import { enqueuePrintJob } from "@/lib/print-queue";
 import { onWebOrderPaid } from "@/lib/on-web-order-paid";
+import { claimReferralFromCookie } from "@/lib/referral-storage";
 import type { Order, OrderFulfillment, CartLine } from "@/types/order";
 
 export const runtime = "nodejs";
@@ -230,6 +231,8 @@ export async function POST(req: Request) {
       await saveOrder(order, {
         payments: [{ kind: "payment", method: "gift-card", amountCents: giftCardCents, orderId: order.id, giftCardId, source: "stripe_intent", actor: "system" }],
       });
+      // Never throws, so it cannot turn a paid order into a refused gift card.
+      claimReferralFromCookie(order.id, req.headers.get("cookie"));
       redeem(giftCardId, order.id, giftCardCents);
       if (promoId) redeemPromo(promoId, order.id, discountCents);
     } catch (e) {
@@ -253,6 +256,7 @@ export async function POST(req: Request) {
     console.error("[stripe] saveOrder failed", e);
     return NextResponse.json({ errors: { formErrors: ["unknown_error"] } }, { status: 500 });
   }
+  claimReferralFromCookie(order.id, req.headers.get("cookie"));
 
   try {
     const shared = {

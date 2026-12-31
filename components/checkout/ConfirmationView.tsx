@@ -73,6 +73,7 @@ export async function ConfirmationView({ order, locale }: { order: Order; locale
               <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink/55 mb-3">{t("delivery_to")}</p>
               <p className="font-display text-2xl text-ink">{f.recipient.name}</p>
               <p className="text-sm text-ink/75">
+                {f.address.placeName && <>{f.address.placeName}<br /></>}
                 {f.address.street1}{f.address.street2 && `, ${f.address.street2}`}
                 <br />
                 {f.address.city}, {f.address.state} {f.address.zip}

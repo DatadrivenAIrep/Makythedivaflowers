@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
-import { rowToOrder, orderToRow, type OrderRow } from "@/lib/order-row";
+import { rowToOrder, orderToRow, statusOncePaid, type OrderRow } from "@/lib/order-row";
 import type { Order, PaymentMethod, FulfillmentStatus } from "@/types/order";
 import { recordOrderChange } from "@/lib/order-history";
 import { redeemPromo } from "@/lib/promo";
@@ -36,6 +36,7 @@ export async function markPaidManual(
 
   const next: Order = {
     ...cur,
+    status: statusOncePaid(cur.status),
     paymentStatus: "paid",
     paymentMethod: args.method,
     paidAt: now,
@@ -194,7 +195,11 @@ export async function changeFulfillmentStatus(
   if (toIdx <= fromIdx) throw new Error(`invalid transition ${cur.status} → ${status}`);
   const now = new Date().toISOString();
   const next: Order = { ...cur, status, updatedAt: now };
-  upsert(next);
+  withTransaction(() => {
+    upsert(next);
+    // Not part of Order, so later edits never overwrite it; commissions read it.
+    if (status === "delivered") db.prepare("UPDATE orders SET delivered_at = ? WHERE id = ?").run(now, orderId);
+  });
   await recordOrderChange({
     orderId, actor: "maky", kind: "fulfillment",
     summary: `Estado: ${cur.status} → ${status}`,

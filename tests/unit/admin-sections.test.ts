@@ -7,7 +7,7 @@ describe("admin sections", () => {
   it("keeps seven sections in sight and the rest under «Más», in order", () => {
     expect(ids("tab")).toEqual(["bandeja", "loyalty", "runSheet", "ledger", "messages", "customers", "metrics"]);
     expect(ids("more")).toEqual([
-      "cashClose", "accounts", "giftCards", "promos", "occasions", "pipeline", "events", "campaigns",
+      "cashClose", "accounts", "funeralHomes", "giftCards", "promos", "occasions", "pipeline", "events", "campaigns",
     ]);
   });
 
@@ -18,6 +18,7 @@ describe("admin sections", () => {
     ["/es/admin/dashboard/run-sheet", "runSheet"],
     ["/es/admin/dashboard/cierre", "cashClose"],
     ["/es/admin/customers/c1", "customers"],
+    ["/es/admin/funeral-homes/fh_1", "funeralHomes"],
     ["/es/admin/events/materials", "events"],
     ["/es/admin/settings", "settings"],
     ["/es/admin/products", "settings"],

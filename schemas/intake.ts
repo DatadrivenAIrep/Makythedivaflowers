@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
 import { taxExemptRequest } from "@/schemas/tax-exempt";
+import { withPlaceName } from "@/schemas/place-name";
 
 const phone = z
   .string()
@@ -30,7 +31,7 @@ const recipient = z.object({ name: z.string().min(2).max(80), phone });
 const deliveryF = z.object({
   method: z.literal("delivery"),
   recipient,
-  address,
+  address: withPlaceName(address),
   window,
   cardMessage: z.string().max(CARD_MESSAGE_MAX).optional(),
 });
@@ -116,6 +117,8 @@ export const intakeSchema = z.object({
   // Staff's per-order choice. Absent = the customer's/account's certificate on
   // file decides; the server always resolves the final exemption itself.
   taxExempt: taxExemptRequest.optional(),
+  // The partner funeral home that referred the order.
+  referralHomeId: z.string().min(1).optional(),
   payment,
 })
   .superRefine((data, ctx) => {

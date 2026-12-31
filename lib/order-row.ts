@@ -106,6 +106,15 @@ export function orderToRow(o: Order): OrderRow {
   };
 }
 
+/**
+ * A declined card leaves the order "failed". Once it is paid that is over, so it
+ * reads as "pending" and can be worked. New payments also save it that way; this
+ * covers the orders paid before they did.
+ */
+export function statusOncePaid(status: Order["status"]): Order["status"] {
+  return status === "failed" ? "pending" : status;
+}
+
 export function rowToOrder(r: OrderRow): Order {
   const recipient = { name: r.recipient_name, phone: r.recipient_phone };
   const cardMessage = r.card_message ?? undefined;
@@ -156,7 +165,9 @@ export function rowToOrder(r: OrderRow): Order {
       taxCents: r.tax_cents,
       totalCents: r.total_cents,
     },
-    status: r.fulfillment_status as Order["status"],
+    status: r.payment_status === "paid"
+      ? statusOncePaid(r.fulfillment_status as Order["status"])
+      : (r.fulfillment_status as Order["status"]),
     paymentStatus: r.payment_status as Order["paymentStatus"],
     paymentMethod: (r.payment_method as Order["paymentMethod"]) ?? undefined,
     paidAt: r.paid_at ?? undefined,

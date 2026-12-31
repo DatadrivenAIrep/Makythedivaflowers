@@ -5,6 +5,9 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { generateCode } from "@/lib/short-code";
+import { siteBaseUrl } from "@/lib/site-url";
+
+export { siteBaseUrl };
 
 /** The order's invoice code, allocating one on first use. Stable afterwards, so
  *  every SMS/email for an order carries the same link. */
@@ -29,11 +32,6 @@ export function getOrderIdByInvoiceCode(code: string): string | null {
   runMigrations();
   const row = getDb().prepare("SELECT order_id FROM invoice_links WHERE code = ?").get(code) as { order_id: string } | undefined;
   return row?.order_id ?? null;
-}
-
-export function siteBaseUrl(): string {
-  // `||` (not `??`) so an empty env var still falls back to the shop domain.
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://makythedivaflowers.com").replace(/\/+$/, "");
 }
 
 export function invoiceUrl(code: string): string {

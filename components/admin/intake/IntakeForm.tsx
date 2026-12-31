@@ -14,6 +14,8 @@ import SectionTitle from "@/components/admin/ui/SectionTitle";
 import { money } from "@/components/admin/ui/money";
 import CustomerBlock, { type CustomerSnapshot } from "./CustomerBlock";
 import FulfillmentBlock, { type FulfillmentState } from "./FulfillmentBlock";
+import ReferredByField from "./ReferredByField";
+import { useFuneralHomes } from "./useFuneralHomes";
 import ProductPicker from "./ProductPicker";
 import CartLines from "./CartLines";
 import CartTotals from "./CartTotals";
@@ -78,6 +80,7 @@ export default function IntakeForm({
   const router = useRouter();
   const searchParams = useSearchParams();
   const okOrderId = searchParams.get("ok");
+  const referralFailed = searchParams.get("referral") === "failed";
   const prefillPhone = searchParams.get("phone");
   const prefillRecipientPhone = searchParams.get("rphone");
   const prefillRecipientName = searchParams.get("rname");
@@ -88,7 +91,7 @@ export default function IntakeForm({
       setBanner(null);
       return;
     }
-    setBanner({ orderId: okOrderId });
+    setBanner({ orderId: okOrderId, referralFailed });
     fetch(`/api/admin/orders/${encodeURIComponent(okOrderId)}/last-message`)
       .then((r) => (r.ok ? r.json() : null))
       .then((m) => {
@@ -100,7 +103,7 @@ export default function IntakeForm({
         );
       })
       .catch(() => {});
-  }, [okOrderId]);
+  }, [okOrderId, referralFailed]);
 
   useEffect(() => {
     if (prefillPhone) {
@@ -120,21 +123,32 @@ export default function IntakeForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const confirmation = (orderId: string, failed: boolean) =>
+    `/${locale}/admin/intake?ok=${encodeURIComponent(orderId)}${failed ? "&referral=failed" : ""}`;
+
   async function retrySend() {
     if (!banner) return;
     await fetch(`/api/admin/orders/${encodeURIComponent(banner.orderId)}/payment-link`, {
       method: "POST",
     });
     // Re-trigger the banner fetch by replacing the URL with the same ok param.
-    router.replace(`/${locale}/admin/intake?ok=${encodeURIComponent(banner.orderId)}&r=${Date.now()}`);
+    router.replace(`${confirmation(banner.orderId, !!banner.referralFailed)}&r=${Date.now()}`);
   }
 
   const [giftCardCode, setGiftCardCode] = useState("");
+  // Never carried by «Repetir orden»: it starts with nobody.
+  const [referralHomeId, setReferralHomeId] = useState("");
+  const funeralHomes = useFuneralHomes();
+  const { reload: reloadFuneralHomes } = funeralHomes;
+  useEffect(() => reloadFuneralHomes(), [reloadFuneralHomes]);
   const [payment, setPayment] = useState<PaymentState>(() => ({ ...INITIAL_PAYMENT }));
   // Remounts PaymentBlock (and its typed deposit text) on reset / draft load.
   const [paymentKey, setPaymentKey] = useState(0);
   // The gift-card field is hidden on account orders; drop any code typed earlier.
   useEffect(() => { if (payment.status === "account" && giftCardCode) setGiftCardCode(""); }, [payment.status, giftCardCode]);
+  // Events and orders on account earn no referral: the field goes, and so does the choice.
+  const referable = channel !== "event" && payment.status !== "account";
+  useEffect(() => { if (!referable && referralHomeId) setReferralHomeId(""); }, [referable, referralHomeId]);
   const [linkedAccount, setLinkedAccount] = useState<{ id: string; name: string } | null>(null);
 
   // A phone that belongs to a house-account contact preselects "A cuenta",
@@ -265,6 +279,7 @@ export default function IntakeForm({
     setPromo(null);
     setTaxExempt(undefined);
     setGiftCardCode(init.giftCardCode);
+    setReferralHomeId("");
     setPayment(init.payment);
     setPaymentKey((k) => k + 1);
     setError(null);
@@ -274,7 +289,7 @@ export default function IntakeForm({
   }
 
   function currentPayload(): DraftPayload {
-    return { version: 1, channel, customer, fulfillment, lines, override, giftCardCode, promoCode: promo?.code ?? "", payment, taxExempt };
+    return { version: 1, channel, customer, fulfillment, lines, override, giftCardCode, promoCode: promo?.code ?? "", payment, taxExempt, ...(referralHomeId ? { referralHomeId } : {}) };
   }
 
   function draftLabel(): string {
@@ -359,6 +374,12 @@ export default function IntakeForm({
     );
     setTaxExempt(payload.taxExempt);
     setGiftCardCode(payload.giftCardCode ?? "");
+    setReferralHomeId(payload.referralHomeId ?? "");
+    // The restored choice is judged against a fresh list, not the one from before.
+    if (payload.referralHomeId) {
+      funeralHomes.forget();
+      reloadFuneralHomes();
+    }
     setPayment(payload.payment ?? { ...INITIAL_PAYMENT });
     setPaymentKey((k) => k + 1);
     setDraftId(id);
@@ -397,6 +418,7 @@ export default function IntakeForm({
         promoCode: promo?.code || undefined,
         payment,
         ...(taxExempt ? { taxExempt } : {}),
+        ...(referable && referralHomeId ? { referralHomeId } : {}),
       };
       const res = await fetch("/api/admin/orders", {
         method: "POST",
@@ -415,8 +437,8 @@ export default function IntakeForm({
           : t("save_error.fields", { fields: why.fields.map((f) => t(f).replace(/\s*\(.*\)$/, "")).join(", ") }));
         return;
       }
-      const { orderId } = await res.json();
-      router.replace(`/${locale}/admin/intake?ok=${encodeURIComponent(orderId)}`);
+      const saved = (await res.json()) as { orderId: string; referralFailed?: boolean };
+      router.replace(confirmation(saved.orderId, !!saved.referralFailed));
       if (draftId) {
         fetch(`/api/admin/orders/drafts/${encodeURIComponent(draftId)}`, { method: "DELETE" }).catch(() => {});
       }
@@ -493,7 +515,12 @@ export default function IntakeForm({
                 onChange={setFulfillment}
                 previousCardMessage={repeatInfo?.previousCardMessage}
                 messageLocale={customer.locale}
+                funeralHomes={funeralHomes}
+                referral={referable ? { homeId: referralHomeId, onRefer: setReferralHomeId } : undefined}
               />
+              {referable && (
+                <ReferredByField key={paymentKey} homes={funeralHomes.data?.homes ?? null} value={referralHomeId} onChange={setReferralHomeId} />
+              )}
             </Card>
           </div>
           <div className="min-w-0 space-y-5">

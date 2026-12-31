@@ -10,9 +10,11 @@ import type { DeliverySlot, OrderFulfillment } from "@/types/order";
 import type { RecipientProfile } from "@/lib/recipient-history";
 import { slotForTime } from "@/lib/tv-slots";
 import { sameAddress } from "@/lib/address-key";
+import { withTypedStreet } from "@/lib/place-name-rule";
 import AddressAutocomplete from "./AddressAutocomplete";
 import CardMessageField from "./CardMessageField";
-import FuneralHomePicker from "./FuneralHomePicker";
+import FuneralHomePicker, { type Referral } from "./FuneralHomePicker";
+import type { FuneralDirectory } from "./useFuneralHomes";
 import { optionRow } from "./option-row";
 
 type Method = "in-store" | "delivery" | "pickup";
@@ -41,17 +43,41 @@ type Props = {
   previousCardMessage?: string;
   /** Language the customer is being written to; dictation starts in it. */
   messageLocale?: "en" | "es";
+  /** New orders only: lets the funeral home list suggest who referred it. */
+  referral?: Referral;
+  funeralHomes?: FuneralDirectory;
 };
 
 /** Who gets it, where and when. Its title is the parent's: the form numbers it, the order's editor does not. */
-export default function FulfillmentBlock({ value, onChange, previousCardMessage, messageLocale }: Props) {
+export default function FulfillmentBlock({ value, onChange, previousCardMessage, messageLocale, referral, funeralHomes }: Props) {
   const t = useTranslations("admin_intake");
   const to = useTranslations("admin_orders");
   const locale = useLocale();
   const funeralHint = useId();
   const { known, isNew } = useRecipientLookup(value, onChange);
   const setRecipient = (part: Partial<FulfillmentState["recipient"]>) => onChange({ ...value, recipient: { ...value.recipient, ...part } });
-  const setAddress = (part: Partial<Address>) => onChange({ ...value, address: { ...value.address, ...part } });
+  // A suggestion answers after its click, so it must land on the form as it is by then.
+  const latest = useRef(value);
+  latest.current = value;
+  const typedPlace = useRef<string | undefined>(undefined);
+  // The address as the fields below last left it. Any other one came in whole (a
+  // pick, a restored draft, a reset), so nothing in it was typed here.
+  const editedAddress = useRef(value.address);
+  if (editedAddress.current !== value.address) {
+    editedAddress.current = value.address;
+    typedPlace.current = undefined;
+  }
+  function editAddress(address: Address) {
+    editedAddress.current = address;
+    onChange({ ...value, address });
+  }
+  const setAddress = (part: Partial<Address>) => editAddress({ ...value.address, ...part });
+  function setPlaceName(placeName: string) {
+    typedPlace.current = placeName || undefined;
+    const address = { ...value.address, placeName };
+    if (!placeName) delete (address as Address).placeName;
+    editAddress(address);
+  }
 
   return (
     <div className="space-y-4">
@@ -101,6 +127,11 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
                       className={optionRow(selected)}
                     >
                       <span className="min-w-0 flex-1">
+                        {a.address.placeName && (
+                          <span className="block text-[15px] font-medium leading-tight text-ink [overflow-wrap:anywhere]">
+                            {a.address.placeName}
+                          </span>
+                        )}
                         <span className="block text-[15px] font-medium leading-tight text-ink [overflow-wrap:anywhere]">
                           {a.address.street1}
                           {a.address.street2 ? `, ${a.address.street2}` : ""}
@@ -123,8 +154,17 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
           )}
           {value.method === "delivery" && (
             <div className="space-y-3">
+              <Field label={t("fulfillment_place_label")} value={value.address.placeName ?? ""}
+                onChange={(e) => setPlaceName(e.target.value)} />
               <AddressAutocomplete label={t("fulfillment_street1_placeholder")} value={value.address.street1}
-                onChange={(street1) => setAddress({ street1 })} onSelect={setAddress} />
+                onChange={(street1, replaced) => {
+                  if (!replaced) return editAddress(withTypedStreet(value.address, street1, typedPlace.current));
+                  typedPlace.current = undefined;
+                  const address: Address = { ...value.address, street1 };
+                  delete address.placeName;
+                  editAddress(address);
+                }}
+                onSelect={(address) => onChange({ ...latest.current, address: { ...address } })} />
               <Field label={t("fulfillment_street2_placeholder")} autoComplete="address-line2" value={value.address.street2 ?? ""}
                 onChange={(e) => setAddress({ street2: e.target.value })} />
               <div className="grid grid-cols-[2fr_1fr_1.3fr] gap-3">
@@ -187,6 +227,8 @@ export default function FulfillmentBlock({ value, onChange, previousCardMessage,
         <FuneralHomePicker
           address={value.address}
           onPick={(address) => onChange({ ...value, method: "delivery", address })}
+          referral={referral}
+          directory={funeralHomes}
         />
       )}
       {canRememberDate(value) && (

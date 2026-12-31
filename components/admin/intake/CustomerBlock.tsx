@@ -34,6 +34,13 @@ type Props = {
 // How many past recipients show before "show more".
 const RECIPIENTS_SHOWN = 4;
 
+/** The buyer's own address never names a place: «use as delivery» would carry it unseen. */
+function unnamed(address: Address): Address {
+  const copy = { ...address };
+  delete copy.placeName;
+  return copy;
+}
+
 export default function CustomerBlock({ value, onChange, onApplyAddress, onPickRecipient }: Props) {
   const t = useTranslations("admin_intake");
   const [match, setMatch] = useState<{ orderCount: number; lastCity?: string; lastAddress?: Address; messagingChannel?: MessagingChannel } | null>(null);
@@ -78,7 +85,7 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
           ...value,
           name: value.name || c.name,
           email: value.email || c.email || "",
-          buyerAddress: value.buyerAddress ?? c.buyerAddress,
+          buyerAddress: value.buyerAddress ?? (c.buyerAddress && unnamed(c.buyerAddress)),
           locale: !localePicked.current && (c.locale === "en" || c.locale === "es") ? c.locale : value.locale,
           // Adopt the saved channel only if user is still on default.
           messagingChannel:
@@ -99,7 +106,7 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
   }
 
   // Typing one part of the address starts it with the rest blank.
-  const buyer: Address = value.buyerAddress ?? { street1: "", city: "", state: "NY", zip: "", country: "US" };
+  const buyer = unnamed(value.buyerAddress ?? { street1: "", city: "", state: "NY", zip: "", country: "US" });
   const setBuyer = (part: Partial<Address>) => onChange({ ...value, buyerAddress: { ...buyer, ...part } });
 
   return (
@@ -121,6 +128,9 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
       {match && (match.lastCity || match.lastAddress) && (
         <div className="flex flex-wrap items-center gap-x-2 text-[15px] text-mute-600">
           {match.lastCity && <span>{t("customer_last_city", { city: match.lastCity })}</span>}
+          {match.lastAddress?.placeName && (
+            <span className="font-medium text-ink [overflow-wrap:anywhere]">{match.lastAddress.placeName} · {match.lastAddress.street1}</span>
+          )}
           {match.lastAddress && <AdminButton type="button" variant="ghost" onClick={applyLastAddress}>{t("customer_use_last_address")}</AdminButton>}
         </div>
       )}
@@ -147,7 +157,7 @@ export default function CustomerBlock({ value, onChange, onApplyAddress, onPickR
       />
       <div className="space-y-3">
         <AddressAutocomplete label={t("buyer_address_label")} value={buyer.street1} onChange={(street1) => setBuyer({ street1 })}
-          onSelect={(addr) => onChange({ ...value, buyerAddress: addr })} />
+          onSelect={(addr) => onChange({ ...value, buyerAddress: unnamed(addr) })} />
         <div className="grid grid-cols-[2fr_1fr_1.3fr] gap-3">
           <Field label={t("fulfillment_city_placeholder")} value={buyer.city} onChange={(e) => setBuyer({ city: e.target.value })} />
           <Field label={t("fulfillment_state_placeholder")} value={buyer.state} maxLength={2} onChange={(e) => setBuyer({ state: e.target.value.toUpperCase().slice(0, 2) })} />

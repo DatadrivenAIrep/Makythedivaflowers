@@ -15,6 +15,7 @@ import type { DefaultExemption, TaxExemptRequest } from "@/types/tax-exempt";
 import { usePricedProducts } from "@/components/catalog/PricedCatalog";
 import type { OrderEditPatch } from "@/lib/order-edit";
 import { localYmd } from "@/lib/format-datetime";
+import { PLACE_NAME_MAX } from "@/schemas/place-name";
 
 const TITLE = "font-display text-lg font-medium leading-tight text-ink";
 
@@ -55,6 +56,7 @@ export default function OrderEditForm({
   const exemptFallback: DefaultExemption | null = order.taxExempt ? { cert: order.taxExempt.cert, source: "order" } : null;
   const exemptOn = isRequestExempt(exemptFallback, taxExempt);
   const [certError, setCertError] = useState(false);
+  const [placeError, setPlaceError] = useState(false);
 
   function addLine(line: CartLine) {
     setLines((prev) => {
@@ -75,6 +77,9 @@ export default function OrderEditForm({
     if (exemptOn && !exemptFallback && !taxExempt?.cert?.trim()) { setCertError(true); return; }
     setCertError(false);
     const f = toOrderFulfillment(fulfillment);
+    const tooLong = f.method === "delivery" && (f.address.placeName?.trim().length ?? 0) > PLACE_NAME_MAX;
+    setPlaceError(tooLong);
+    if (tooLong) return;
     const patch: OrderEditPatch = {
       contact: { name: contact.name || undefined, email: contact.email || undefined, phone: contact.phone },
       fulfillmentMethod: f.method,
@@ -104,6 +109,7 @@ export default function OrderEditForm({
       <Card overflow="visible" className="space-y-3">
         <h3 className={TITLE}>{ti("section_fulfillment")}</h3>
         <FulfillmentBlock value={fulfillment} onChange={setFulfillment} />
+        {placeError && <p role="alert" className="text-sm font-medium text-admin-urgent-ink">{ti("save_error.place_name_too_long")}</p>}
       </Card>
 
       <Card className="space-y-3">

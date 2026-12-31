@@ -12,10 +12,16 @@ import { RadioChips } from "@/components/ui/form/RadioChips";
 import type { CheckoutInput } from "@/schemas/checkout";
 import { trackDeliveryDateSelected } from "@/lib/analytics";
 import { SITE } from "@/data/site";
+import type { FuneralHomeDelivery } from "@/components/checkout/useFuneralHomeDelivery";
 
 const SLOTS = ["morning", "midday", "afternoon", "evening"] as const;
 
-export function DeliveryStep({ form }: { form: UseFormReturn<CheckoutInput> }) {
+type Props = {
+  form: UseFormReturn<CheckoutInput>;
+  funeralHome: FuneralHomeDelivery;
+};
+
+export function DeliveryStep({ form, funeralHome }: Props) {
   const t = useTranslations("checkout");
   const { register, formState, watch, setValue } = form;
   const min = useMemo(() => {
@@ -24,6 +30,8 @@ export function DeliveryStep({ form }: { form: UseFormReturn<CheckoutInput> }) {
     return today.toISOString().slice(0, 10);
   }, []);
   const method = watch("delivery.method");
+  // As rendered, so inside the street's change handler it is still the street before the edit.
+  const street1 = watch("delivery.address.street1");
   const isPickup = method === "pickup";
   const errors = formState.errors.delivery;
   const addressErrors = !isPickup ? (errors as { address?: Record<string, { message?: string }> } | undefined)?.address : undefined;
@@ -48,7 +56,7 @@ export function DeliveryStep({ form }: { form: UseFormReturn<CheckoutInput> }) {
       </FormField>
 
       <div className="grid sm:grid-cols-2 gap-5">
-        <FormField label={t("recipient_name")} htmlFor="ck-rname" required
+        <FormField label={t(funeralHome.inMemory ? "in_memory_of" : "recipient_name")} htmlFor="ck-rname" required
           error={recipientErrors?.name ? t("errors.name_too_short") : undefined}>
           <TextInput id="ck-rname" aria-invalid={!!recipientErrors?.name || undefined} {...register("delivery.recipient.name")} />
         </FormField>
@@ -79,10 +87,28 @@ export function DeliveryStep({ form }: { form: UseFormReturn<CheckoutInput> }) {
         </div>
       ) : (
         <>
+          {funeralHome.offer && (
+            <button type="button" onClick={funeralHome.deliverToHome}
+              className="-my-3 inline-flex min-h-11 items-center text-left text-sm text-ink/70 underline underline-offset-4 hover:text-ink">
+              {t("deliver_to_home", { home: funeralHome.offer })}
+            </button>
+          )}
+          {funeralHome.showPlace && (
+            <FormField label={t("place")} htmlFor="ck-place"
+              error={addressErrors?.placeName ? t("errors.place_name_too_long") : undefined}>
+              <TextInput id="ck-place" aria-invalid={!!addressErrors?.placeName || undefined}
+                {...register("delivery.address.placeName", {
+                  onChange: (e) => funeralHome.placeTyped(e.target.value),
+                })} />
+            </FormField>
+          )}
           <FormField label={t("address_street1")} htmlFor="ck-street1" required
             error={addressErrors?.street1 ? t("errors.street_required") : undefined}>
             <TextInput id="ck-street1" autoComplete="address-line1"
-              aria-invalid={!!addressErrors?.street1 || undefined} {...register("delivery.address.street1")} />
+              aria-invalid={!!addressErrors?.street1 || undefined}
+              {...register("delivery.address.street1", {
+                onChange: (e) => funeralHome.streetChanged(street1, e.target.value),
+              })} />
           </FormField>
           <FormField label={t("address_street2")} htmlFor="ck-street2">
             <TextInput id="ck-street2" autoComplete="address-line2" {...register("delivery.address.street2")} />

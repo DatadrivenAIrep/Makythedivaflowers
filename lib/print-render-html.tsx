@@ -124,6 +124,10 @@ function Worksheet({ order }: { order: Order }) {
             <span className="pill">{t.deliverTo}</span>
             <p><strong>{order.fulfillment.recipient.name}</strong></p>
             <p>{formatPhoneUS(order.fulfillment.recipient.phone)}</p>
+            {/* Inline so an order without a place name prints the same document as before. */}
+            {order.fulfillment.address.placeName ? (
+              <p style={{ overflowWrap: "anywhere" }}><strong>{order.fulfillment.address.placeName}</strong></p>
+            ) : null}
             <p>
               {order.fulfillment.address.street1}
               {order.fulfillment.address.street2 ? `, ${order.fulfillment.address.street2}` : ""}
@@ -314,6 +318,10 @@ function CoverRecipient({ order }: { order: Order }) {
     return (
       <div className="cover-recipient">
         {head}
+        {/* Smaller than the address: two lines of it must not push the brand onto the QR code. */}
+        {a.placeName ? (
+          <div className="cr-line" style={{ overflowWrap: "anywhere", fontSize: "9pt", lineHeight: 1.25, fontWeight: 600, color: "var(--ink)" }}>{a.placeName}</div>
+        ) : null}
         <div className="cr-line">
           {a.street1}{a.street2 ? `, ${a.street2}` : ""}
         </div>

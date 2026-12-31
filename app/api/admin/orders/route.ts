@@ -17,6 +17,8 @@ import { getAccount, linkContact } from "@/lib/house-account-storage";
 import { recordCharge } from "@/lib/house-account-ledger";
 import { resolveDefaultExemption, resolveOrderExemption } from "@/lib/tax-exempt";
 import { shopDateStr } from "@/lib/tv-slots";
+import { getPartner } from "@/lib/funeral-partners";
+import { setReferral } from "@/lib/referral-storage";
 import type { Order, OrderFulfillment, CartLine } from "@/types/order";
 
 export const runtime = "nodejs";
@@ -32,6 +34,14 @@ function computeTotals(input: IntakeInput, discountCents = 0, taxExempt = false)
     override: discountCents > 0 ? { ...input.totalsOverride, discountCents } : input.totalsOverride,
     taxExempt,
   });
+}
+
+/** Why this order cannot be referred, checked before anything is created. */
+function referralRefusal(input: IntakeInput): "partner_not_found" | "event_order" | "house_account" | null {
+  if (!input.referralHomeId) return null;
+  if (getPartner(input.referralHomeId)?.status !== "active") return "partner_not_found";
+  if (input.source === "event") return "event_order";
+  return input.payment.status === "account" ? "house_account" : null;
 }
 
 function newId(): string {
@@ -54,6 +64,10 @@ export async function POST(req: Request) {
     if (input.giftCardCode) {
       return NextResponse.json({ errors: { formErrors: ["account_gift_card"] } }, { status: 422 });
     }
+  }
+  const refusal = referralRefusal(input);
+  if (refusal) {
+    return NextResponse.json({ errors: { formErrors: [refusal] } }, { status: 422 });
   }
   const now = new Date().toISOString();
 
@@ -235,6 +249,16 @@ export async function POST(req: Request) {
     }
   }
 
+  let referralFailed = false;
+  if (input.referralHomeId) {
+    try {
+      await setReferral({ orderId: order.id, homeId: input.referralHomeId, via: "phone", actor });
+    } catch (e) {
+      referralFailed = true;
+      console.error(JSON.stringify({ event: "intake_referral_failed", orderId: order.id, error: String(e) }));
+    }
+  }
+
   if (houseAccount) {
     recordCharge({ accountId: houseAccount.id, orderId: order.id, amountCents: order.totals.totalCents, actor: order.takenBy ?? "maky" });
     // A person who orders on the account is one of its contacts from now on;
@@ -302,7 +326,7 @@ export async function POST(req: Request) {
       .catch((e) => console.error(JSON.stringify({ event: "intake_email_failed", error: String(e) })));
   }
 
-  return NextResponse.json({ orderId: order.id, printJobId: job.id }, { status: 201 });
+  return NextResponse.json({ orderId: order.id, printJobId: job.id, ...(referralFailed ? { referralFailed } : {}) }, { status: 201 });
 }
 
 function parseList(sp: URLSearchParams, key: string): string[] | undefined {

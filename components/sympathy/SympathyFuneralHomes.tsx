@@ -9,13 +9,17 @@ const COPY = {
     es: "Sé partner de Maky para las familias a las que sirves.",
   },
   body: {
-    en: "We work with Long Island and Queens funeral homes as ongoing partners — exclusive partner pricing, same-day coordination with the family, and one direct line for every service.",
-    es: "Trabajamos con funerarias de Long Island y Queens como partners en curso — precios exclusivos de partner, coordinación el mismo día con la familia y una línea directa para cada servicio.",
+    en: "We work with Long Island and Queens funeral homes as ongoing partners — a page of your own for your families, commission by agreement, and direct coordination for every service.",
+    es: "Trabajamos con funerarias de Long Island y Queens como partners en curso — una página propia para tus familias, comisión según convenio y coordinación directa en cada servicio.",
   },
   perks: [
     {
-      en: "Exclusive partner discount",
-      es: "Descuento exclusivo de partner",
+      en: "A page of your own for the families",
+      es: "Una página propia para las familias",
+    },
+    {
+      en: "Commission by agreement",
+      es: "Comisión según convenio",
     },
     {
       en: "Same-day coordination with the family",
@@ -31,8 +35,8 @@ const COPY = {
     es: "Línea funerarias · mismo número",
   },
   mention: {
-    en: "Mention you're a funeral home when you call so we activate partner pricing.",
-    es: "Menciona que eres funeraria al llamar para activar precios de partner.",
+    en: "Mention you're a funeral home when you call and we'll talk about working together.",
+    es: "Al llamar, di que eres una funeraria y conversamos sobre el convenio.",
   },
 } as const;
 

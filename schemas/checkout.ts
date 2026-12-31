@@ -1,6 +1,7 @@
 // schemas/checkout.ts
 import { z } from "zod";
 import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
+import { withPlaceName } from "@/schemas/place-name";
 
 const phone = z
   .string()
@@ -43,7 +44,7 @@ const cardMessage = z.string().max(CARD_MESSAGE_MAX, "card_too_long").optional()
 const deliveryFulfillment = z.object({
   method: z.literal("delivery"),
   recipient,
-  address,
+  address: withPlaceName(address),
   window,
   cardMessage,
 });

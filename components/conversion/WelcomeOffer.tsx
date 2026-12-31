@@ -10,7 +10,7 @@ const SHOW_AFTER_MS = 8000;
 const QUIET_DAYS = 30;
 
 /** Never interrupt someone who is already buying, or a member of staff. */
-const NEVER_ON = [/\/checkout/, /\/cart/, /\/order\//, /\/admin/, /\/account/];
+const NEVER_ON = [/\/checkout/, /\/cart/, /\/order\//, /\/admin/, /\/account/, /\/funeral-homes\//];
 
 /** Grace period after a watched video stops before the popup may appear. */
 const SHOW_AFTER_VIDEO_MS = 3000;

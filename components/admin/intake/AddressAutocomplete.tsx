@@ -23,9 +23,11 @@ type Suggestion = CustomerSuggestion | PlaceSuggestion;
 
 type Props = {
   value: string;
-  onChange: (value: string) => void;
+  /** `replaced`: a Google suggestion was picked, so this is another place even if its details never arrive. */
+  onChange: (value: string, replaced?: boolean) => void;
   onSelect: (address: Address) => void;
   label: string;
+  maxLength?: number;
 };
 
 function useDebounce<T>(value: T, delay: number): T {
@@ -37,7 +39,7 @@ function useDebounce<T>(value: T, delay: number): T {
   return debounced;
 }
 
-export default function AddressAutocomplete({ value, onChange, onSelect, label }: Props) {
+export default function AddressAutocomplete({ value, onChange, onSelect, label, maxLength }: Props) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -63,7 +65,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label }
       ).map(
         (c: { name: string; address: Address }) => ({
           kind: "customer" as const,
-          label: `${c.address.street1}, ${c.address.city}`,
+          label: `${c.address.placeName ? `${c.address.placeName} · ` : ""}${c.address.street1}, ${c.address.city}`,
           address: c.address,
           customerName: c.name,
         }),
@@ -111,7 +113,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label }
       return;
     }
     // Place — need to fetch details for structured address
-    onChange(s.mainText);
+    onChange(s.mainText, true);
     try {
       const res = await fetch(`/api/admin/places/detail?placeId=${encodeURIComponent(s.placeId)}`);
       if (!res.ok) return;
@@ -136,6 +138,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label }
         label={label}
         type="text"
         value={value}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => suggestions.length > 0 && setOpen(true)}
         onKeyDown={onKeyDown}

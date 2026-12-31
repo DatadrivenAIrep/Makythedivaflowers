@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { closeDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
-import { saveOrder } from "@/lib/order-storage";
+import { getOrder, saveOrder } from "@/lib/order-storage";
 import { listOrderHistory } from "@/lib/order-history";
 import { editOrder } from "@/lib/order-edit";
 import type { Order } from "@/types/order";
@@ -93,5 +93,21 @@ describe("editOrder", () => {
     }));
     const { order } = await editOrder("e-dt", { cardMessage: "Con cariño" }, "maky");
     expect(order.totals).toEqual({ subtotalCents: 5000, deliveryCents: 1000, discountCents: 500, tipCents: 300, taxCents: 474, totalCents: 6274 });
+  });
+
+  it("saves an edit that only touches the apartment, and shows it in history", async () => {
+    await saveOrder(baseOrder("e-apt"));
+    const base = { street1: "1 Main", city: "Albertson", state: "NY", zip: "11507", country: "US" as const };
+    const added = await editOrder("e-apt", { address: { ...base, street2: "Apt 4B" } }, "maky");
+    expect(added.change?.changes?.map((c) => c.field)).toEqual(["fulfillment.address"]);
+    expect(added.change?.changes?.[0].after).toBe("1 Main, Apt 4B, Albertson, NY 11507");
+    const saved = await getOrder("e-apt");
+    expect(saved?.fulfillment.method === "delivery" && saved.fulfillment.address.street2).toBe("Apt 4B");
+
+    // Clearing the field in the form sends an empty string.
+    const cleared = await editOrder("e-apt", { address: { ...base, street2: "" } }, "maky");
+    expect(cleared.change?.changes?.[0].after).toBe("1 Main, Albertson, NY 11507");
+    const same = await editOrder("e-apt", { address: { ...base, street2: "" } }, "maky");
+    expect(same.change).toBeNull();
   });
 });

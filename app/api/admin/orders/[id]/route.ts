@@ -16,8 +16,21 @@ import { digitalCardView, getByOrder as getDigitalCard } from "@/lib/digital-car
 import { preferencesForRecipient } from "@/lib/date-preferences-storage";
 import { dateRewardsEnabled } from "@/lib/date-rewards-flags";
 import { getDeliveryPhoto, deliveryPhotoPath } from "@/lib/delivery-photos";
+import { withPlaceName } from "@/schemas/place-name";
+import { referralState, referralView } from "@/lib/referral-storage";
+import type { Order } from "@/types/order";
 
 export const runtime = "nodejs";
+
+/** The commission is a side matter: failing to read it must not hide the order. */
+function safeReferral(order: Order) {
+  try {
+    return { referral: referralView(order), referralState: referralState(order.id) };
+  } catch (e) {
+    console.error(JSON.stringify({ event: "referral_read_failed", orderId: order.id, error: String(e) }));
+    return { referral: null, referralState: null };
+  }
+}
 
 export async function GET(
   _req: Request,
@@ -45,6 +58,7 @@ export async function GET(
   return NextResponse.json({
     order, customer, messages, history, houseAccount, recipientAvoid,
     balanceCents: orderBalanceCents(order),
+    ...safeReferral(order),
     digitalCard: card ? digitalCardView(card) : null,
     deliveryPhoto: photo ? { url: deliveryPhotoPath(photo.token), createdAt: photo.createdAt } : null,
   });
@@ -55,7 +69,11 @@ const addressSchema = z.object({
   city: z.string(), state: z.string(), zip: z.string(), country: z.literal("US"),
 });
 const recipientSchema = z.object({ name: z.string().optional(), phone: z.string().optional() });
-const windowSchema = z.object({ date: z.string(), slot: z.enum(["morning", "midday", "afternoon", "evening"]) });
+const windowSchema = z.object({
+  date: z.string(), slot: z.enum(["morning", "midday", "afternoon", "evening"]),
+  // Without this the exact hour the form sends is dropped on every edit.
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time_invalid").optional(),
+});
 const lineSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("catalog"), productId: z.string(), variantId: z.string(), addOnIds: z.array(z.string()), qty: z.number().int().positive() }),
   z.object({ kind: z.literal("custom"), title: z.string(), priceCents: z.number().int().nonnegative(), designerNotes: z.string().optional(), qty: z.number().int().positive() }),
@@ -70,7 +88,7 @@ const patchSchema = z.object({
   contact: z.object({ name: z.string().optional(), email: z.string().optional(), phone: z.string().optional() }).optional(),
   recipient: recipientSchema.optional(),
   fulfillmentMethod: z.enum(["in-store", "delivery", "pickup"]).optional(),
-  address: addressSchema.optional(),
+  address: withPlaceName(addressSchema).optional(),
   window: windowSchema.optional(),
   cardMessage: z.string().max(CARD_MESSAGE_MAX).optional(),
   funeral: z.boolean().optional(),

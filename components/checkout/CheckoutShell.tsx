@@ -11,6 +11,7 @@ import type { Stripe as StripeJs, StripeElements } from "@stripe/stripe-js";
 import { Button } from "@/components/ui/Button";
 import { ContactStep } from "@/components/checkout/ContactStep";
 import { DeliveryStep } from "@/components/checkout/DeliveryStep";
+import { useFuneralHomeDelivery } from "@/components/checkout/useFuneralHomeDelivery";
 import { StripePaymentStep } from "@/components/checkout/StripePaymentStep";
 import GiftCardField from "@/components/checkout/GiftCardField";
 import { PromoCodeField, type AppliedPromo } from "@/components/checkout/PromoCodeField";
@@ -24,6 +25,7 @@ import { useCartStore, type CartLine } from "@/lib/cart-store";
 import { useUIStore } from "@/lib/ui-store";
 import { checkoutSchema, type CheckoutInput } from "@/schemas/checkout";
 import { resolveCartLines, cartSubtotalCents } from "@/lib/cart-helpers";
+import { hasSympathyPiece } from "@/lib/sympathy-cart";
 import { computeOrderTotals, computeDeliveryCentsForZip } from "@/lib/totals";
 import { usePricedProducts } from "@/components/catalog/PricedCatalog";
 import type { Locale } from "@/types/locale";
@@ -186,6 +188,9 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
     stripeRef.current = { stripe, elements };
   }, []);
 
+  const sympathyCart = useMemo(() => hasSympathyPiece(resolved.map((r) => r.product)), [resolved]);
+  const funeralHome = useFuneralHomeDelivery(form, sympathyCart);
+
   const method = form.watch("delivery.method");
   const zipValue = form.watch("delivery.address.zip");
   const isPickup = method === "pickup";
@@ -329,6 +334,7 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
             "delivery.method",
             "delivery.recipient.name",
             "delivery.recipient.phone",
+            "delivery.address.placeName",
             "delivery.address.street1",
             "delivery.address.city",
             "delivery.address.state",
@@ -506,7 +512,7 @@ export function CheckoutShell({ locale }: { locale: Locale }) {
           onHeaderClick={() => setOpen("delivery")}
           reduce={!!reduce}
         >
-          <DeliveryStep form={form} />
+          <DeliveryStep form={form} funeralHome={funeralHome} />
           {loyaltyNoticeEl}
           <div className="pt-4 flex gap-3">
             <Button type="button" variant="ghost" size="md" onClick={() => setOpen("contact")}>

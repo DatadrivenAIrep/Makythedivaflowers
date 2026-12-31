@@ -81,7 +81,9 @@ beforeEach(() => {
       json: async () => ({ clientSecret: `cs_${intentSeq}`, orderId: `do_${intentSeq}` }),
     } as Response);
   });
-  vi.stubGlobal("fetch", fetchMock);
+  // The referral lookup on arrival is answered apart: these tests count intents.
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url === "/api/referral" ? Promise.resolve({ ok: false } as Response) : fetchMock(url, init));
   // The shell remembers its order id here; a leftover would make the next test
   // start by reusing the previous one's order.
   try { sessionStorage.clear(); } catch { /* jsdom without storage */ }

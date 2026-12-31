@@ -1,6 +1,6 @@
 export type AdminSectionId =
   | "bandeja" | "loyalty" | "runSheet" | "ledger" | "messages" | "customers" | "metrics"
-  | "cashClose" | "accounts" | "giftCards" | "promos" | "occasions" | "pipeline" | "events" | "campaigns";
+  | "cashClose" | "accounts" | "funeralHomes" | "giftCards" | "promos" | "occasions" | "pipeline" | "events" | "campaigns";
 
 export type AdminSection = {
   id: AdminSectionId;
@@ -25,6 +25,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: "metrics", labelKey: "nav_metrics", path: "/admin/metrics", place: "tab" },
   { id: "cashClose", labelKey: "nav_cash_close", path: "/admin/dashboard/cierre", place: "more" },
   { id: "accounts", labelKey: "nav_accounts", path: "/admin/accounts", place: "more" },
+  { id: "funeralHomes", labelKey: "nav_funeral_homes", path: "/admin/funeral-homes", place: "more" },
   { id: "giftCards", labelKey: "nav_gift_cards", path: "/admin/gift-cards", place: "more" },
   { id: "promos", labelKey: "nav_promos", path: "/admin/promos", place: "more" },
   { id: "occasions", labelKey: "nav_occasions", path: "/admin/occasions", place: "more" },

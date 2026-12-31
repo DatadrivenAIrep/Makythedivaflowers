@@ -26,7 +26,7 @@ function wrap(ui: React.ReactNode) {
 describe("FuneralHomePicker", () => {
   it("fills the address from a saved funeral home or a past funeral address", async () => {
     mockApi({
-      homes: [{ id: "fh_1", name: "Williams Funeral Home", address: WILLIAMS }],
+      homes: [{ id: "fh_1", name: "Williams Funeral Home", address: WILLIAMS, partnerStatus: "none" }],
       recent: [{ address: ROSLYN, orderCount: 2, lastDate: "2026-06-01" }],
     });
     const onPick = vi.fn();
@@ -39,7 +39,7 @@ describe("FuneralHomePicker", () => {
   });
 
   it("marks the funeral home already on the order and does not offer to save it again", async () => {
-    mockApi({ homes: [{ id: "fh_1", name: "Williams Funeral Home", address: WILLIAMS }], recent: [] });
+    mockApi({ homes: [{ id: "fh_1", name: "Williams Funeral Home", address: WILLIAMS, partnerStatus: "none" }], recent: [] });
     wrap(<FuneralHomePicker address={{ ...WILLIAMS, street1: "200 WILLIS AVE." }} onPick={() => {}} />);
     expect(await screen.findByRole("button", { name: /^Williams Funeral Home/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("Guardar funeraria")).toBeNull();
@@ -48,7 +48,7 @@ describe("FuneralHomePicker", () => {
   it("saves the typed address under a name", async () => {
     const fetchSpy = mockApi(
       { homes: [], recent: [] },
-      { homes: [{ id: "fh_2", name: "Austin F. Knowles", address: ROSLYN }], recent: [] },
+      { homes: [{ id: "fh_2", name: "Austin F. Knowles", address: ROSLYN, partnerStatus: "none" }], recent: [] },
     );
     wrap(<FuneralHomePicker address={ROSLYN} onPick={() => {}} />);
     await screen.findByText(/Aún no hay funerarias guardadas/);

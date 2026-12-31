@@ -62,6 +62,7 @@ export function __buildBody(order: Order): string {
     lines.push("DELIVER TO");
     lines.push(`${f.recipient.name} · ${formatPhoneUS(f.recipient.phone)}`);
     const addr = f.address;
+    if (addr.placeName) lines.push(addr.placeName);
     lines.push(addr.street1 + (addr.street2 ? `, ${addr.street2}` : ""));
     lines.push(`${addr.city}, ${addr.state} ${addr.zip}`);
     lines.push(formatDeliveryWindow(f.window, "en"));
@@ -173,7 +174,7 @@ export function __buildHtml(order: Order): string {
             bg: "#FCEEF2",
             rows: [
               `<strong>${escapeHtml(of_.recipient.name)}</strong> · ${escapeHtml(formatPhoneUS(of_.recipient.phone))}`,
-              `${escapeHtml(addrLine)}<br/>${escapeHtml(addr.city)}, ${escapeHtml(addr.state)} ${escapeHtml(addr.zip)}`,
+              `${addr.placeName ? `${escapeHtml(addr.placeName)}<br/>` : ""}${escapeHtml(addrLine)}<br/>${escapeHtml(addr.city)}, ${escapeHtml(addr.state)} ${escapeHtml(addr.zip)}`,
             ],
             window: formatDeliveryWindow(of_.window, "en"),
           };
