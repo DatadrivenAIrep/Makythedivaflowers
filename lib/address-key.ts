@@ -12,6 +12,26 @@ export function sameAddress(a: Pick<Address, "street1" | "street2" | "zip">, b: 
   return addressKey(a) === addressKey(b);
 }
 
+const STREET_WORDS: Record<string, string> = {
+  avenue: "ave", av: "ave", street: "st", road: "rd", boulevard: "blvd", drive: "dr", lane: "ln", place: "pl",
+  court: "ct", parkway: "pkwy", highway: "hwy", turnpike: "tpke", tpk: "tpke", terrace: "ter", square: "sq",
+  north: "n", south: "s", east: "e", west: "w",
+};
+
+/**
+ * The same building: "75 Mineola Avenue, Chapel B" is at "75 Mineola Ave".
+ * Looser than sameAddress, which tells apartments apart. When in doubt, no.
+ */
+export function sameBuilding(a: Pick<Address, "street1" | "zip">, b: Pick<Address, "street1" | "zip">): boolean {
+  const key = (x: Pick<Address, "street1" | "zip">) => {
+    const words = (x.street1 ?? "").toLowerCase().replace(/[.,#]/g, " ").trim().split(/\s+/).filter(Boolean);
+    const zip = (x.zip ?? "").trim().slice(0, 5);
+    return words.length > 0 && zip ? `${words.map((w) => STREET_WORDS[w] ?? w).join(" ")}|${zip}` : null;
+  };
+  const place = key(a);
+  return place !== null && place === key(b);
+}
+
 /** Street and apartment as people read them: "1 Main St, Apt 4B". */
 export function streetLine(a: Pick<Address, "street1" | "street2">): string {
   return a.street2 ? `${a.street1}, ${a.street2}` : a.street1;

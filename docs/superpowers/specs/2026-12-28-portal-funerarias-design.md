@@ -212,7 +212,7 @@ Es la «factura» de la comisión: lo que Maky le debe a la funeraria.
 ### Privacidad
 
 La funeraria ve de cada pedido: número, fecha, arreglo, nombre en la entrega, fecha y
-estado de la entrega, foto de entrega si existe, vía, base y comisión.
+estado de la entrega, foto si la entrega fue en la propia funeraria, vía, base y comisión.
 
 No ve nombre, teléfono, correo ni dirección del comprador, mensaje de la tarjeta, forma
 de pago ni notas internas. La excepción es la etapa 3: ve los datos que ella misma
@@ -346,7 +346,8 @@ Precisan lo anterior; donde no coincidan, vale esto.
    no existe.
 7. **El link que da Maky es `/en/partners`**, con botón para cambiar a español.
 8. **La foto aparece cuando el pedido está entregado**, no al subirla: el panel todavía
-   puede descartarla.
+   puede descartarla. Y **solo si la entrega fue en la propia funeraria** (2026-12-30): el
+   link cuenta 30 días y una compra posterior puede ir a una casa particular.
 9. **Sin analítica ni aviso de cookies en el portal**: Clarity graba la pantalla, y ahí hay
    nombres de difuntos.
 10. **Los ajustes se dicen aparte.** Si «Este mes» o un mes en revisión incluye saldos o

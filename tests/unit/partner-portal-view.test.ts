@@ -12,7 +12,7 @@ vi.mock("@/lib/order-dispatch", () => ({
 vi.mock("@/lib/order-notifications", () => ({ notifyOrderPaid: vi.fn(async () => {}) }));
 
 import {
-  BUYER, MINEOLA, TERMS, at, buyerNamed, january, order, partner, refer, sale, selfSales, totals,
+  BUYER, MINEOLA, ROSLYN, TERMS, at, buyerNamed, january, order, partner, refer, sale, selfSales, totals,
 } from "../helpers/funeral-sales";
 import { pendingEstimate, openMonths } from "@/lib/commission-ledger";
 import {
@@ -359,6 +359,30 @@ describe("foto de la entrega", () => {
     at("2027-02-01T15:00:00.000Z");
     closeJanuary();
     expect(list("2027-02-01")[0]).toMatchObject({ report: "FC-1001", photoUrl: url });
+  });
+
+  it("no sale si la entrega fue en otro lugar: ni en la lista, ni en Inicio, ni en un reporte", async () => {
+    await order("casa", 10_000, {}, { recipient: "Familia Casa", address: { ...ROSLYN, street1: "12 Mineola Ave" } });
+    await order("aqui", 10_000, {}, { recipient: "Familia Aquí", address: { ...ROSLYN, street1: "75 Mineola Avenue", street2: "Chapel B" } });
+    const url: Record<string, string> = {};
+    at("2027-01-10T15:00:00.000Z");
+    for (const id of ["casa", "aqui"]) {
+      await refer(id, h);
+      url[id] = photo(id);
+      await markPaidManual(id, { method: "cash" });
+      await changeFulfillmentStatus(id, "delivered");
+    }
+    const check = (today: string) => {
+      for (const orders of [list(today), portalSummary(home(), today).recent]) {
+        expect(named("Familia Aquí", orders)[0].photoUrl).toBe(url.aqui);
+        expect(named("Familia Casa", orders)[0].photoUrl).toBeNull();
+      }
+      expect(everything(h, today)).not.toContain(url.casa);
+    };
+    check("2027-01-10");
+    at("2027-02-01T15:00:00.000Z");
+    closeJanuary();
+    check("2027-02-01");
   });
 });
 

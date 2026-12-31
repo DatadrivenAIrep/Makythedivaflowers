@@ -1,4 +1,5 @@
 import "server-only";
+import { sameBuilding } from "@/lib/address-key";
 import { computeCommission } from "@/lib/commission";
 import {
   openMonths, pendingEstimate, pendingOrders, referredOrders, type MonthView, type ReferredOrder,
@@ -6,10 +7,12 @@ import {
 import {
   listStatements, type CommissionStatement, type PayoutMethod, type StatementStatus,
 } from "@/lib/commission-statements";
+import { getDb } from "@/lib/db";
 import { deliveryPhotoPath, deliveryPhotoTokens } from "@/lib/delivery-photos";
 import { monthOf, termsFor } from "@/lib/funeral-partners";
 import { buttonSnippet, referralUrl } from "@/lib/referral-link";
 import { shopDateStr } from "@/lib/tv-slots";
+import type { Address } from "@/types/address";
 import type { OrderFulfillment } from "@/types/order";
 import type { Partner, ReferralVia } from "@/types/funeral-partner";
 
@@ -31,7 +34,7 @@ export type PortalOrder = {
   dueDate: string;
   /** `void`: canceled, refunded or charged to a house account; it earns nothing. */
   status: "scheduled" | "delivered" | "void";
-  /** The link the family got by MMS; only for a delivery already made. */
+  /** The link the family got by MMS; only for a delivery already made at the home itself. */
   photoUrl: string | null;
   via: ReferralVia;
   baseCents: number;
@@ -133,10 +136,19 @@ function newestFirst(a: ReferredOrder, b: ReferredOrder): number {
   return a.orderId > b.orderId ? -1 : 1;
 }
 
-function toPortalOrders(entries: Entry[]): PortalOrder[] {
+/** Which of these orders went to the home itself. The address stays here: it is never told to the home. */
+function deliveredAtHome(home: Partner, orderIds: string[]): string[] {
+  const rows = getDb()
+    .prepare("SELECT id, address_json FROM orders WHERE id IN (SELECT value FROM json_each(?)) AND address_json IS NOT NULL")
+    .all(JSON.stringify(orderIds)) as { id: string; address_json: string }[];
+  return rows.filter((r) => sameBuilding(JSON.parse(r.address_json) as Address, home.address)).map((r) => r.id);
+}
+
+function toPortalOrders(home: Partner, entries: Entry[]): PortalOrder[] {
   // A photo is uploaded before the delivery is confirmed and can still be discarded then.
   const delivered = entries.filter(({ order }) => order.method === "delivery" && order.delivered);
-  const tokens = deliveryPhotoTokens(delivered.map(({ order }) => order.orderId));
+  // The link counts for 30 days, so a later order can go to a family's house: its door is not the home's to see.
+  const tokens = deliveryPhotoTokens(deliveredAtHome(home, delivered.map(({ order }) => order.orderId)));
   return entries.map(({ order, status, commissionCents, estimated, month, report }, i) => {
     const token = tokens.get(order.orderId);
     return {
@@ -174,7 +186,7 @@ export function portalSummary(home: Partner, today: string): PortalSummary {
     inReview: account.months
       .filter((m) => m.month < month && (m.lines.length > 0 || m.adjustments.length > 0))
       .map((m) => ({ month: m.month, totalCents: m.totalCents, adjustmentsCents: m.adjustmentsCents })),
-    recent: toPortalOrders(entriesOf(home, today, account).slice(0, RECENT)),
+    recent: toPortalOrders(home, entriesOf(home, today, account).slice(0, RECENT)),
   };
 }
 
@@ -190,7 +202,7 @@ export function portalOrders(
   );
   return {
     months: [...new Set(entries.map((e) => e.month))].sort().reverse(),
-    orders: toPortalOrders(shown),
+    orders: toPortalOrders(home, shown),
   };
 }
 
