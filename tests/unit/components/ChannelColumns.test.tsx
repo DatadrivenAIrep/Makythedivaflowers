@@ -5,7 +5,9 @@ import type { ChannelBucket } from "@/lib/metrics/sales";
 
 vi.mock("next-intl", () => ({ useTranslations: () => (k: string) => k }));
 
-const day = (web: number) => ({ key: "2026-12-01", web, phone: 0, whatsapp: 0, "walk-in": 0, event: 0 }) as ChannelBucket;
+const day = (web: number): ChannelBucket => ({
+  key: "2026-12-01", web, phone: 0, whatsapp: 0, "walk-in": 0, event: 0, "funeral-home": 0,
+});
 const draw = (web: number) => render(<ChannelColumns buckets={[day(web)]} shares={[]} granularity="day" locale="es" />);
 
 it("without sales it says so instead of drawing an axis of zeros", () => {
