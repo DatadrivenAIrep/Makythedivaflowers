@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
+import { deliveryAddressSchema } from "@/schemas/checkout";
+
+const personName = z.string().trim().min(2, "name_too_short").max(80);
+
+/** Only what and how many: a price sent along is dropped here. */
+export const requestLinesSchema = z
+  .array(z.object({
+    productId: z.string().min(1).max(100),
+    variantId: z.string().min(1).max(100),
+    qty: z.number().int().min(1).max(20),
+  }))
+  .min(1)
+  .max(10);
+
+const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date_invalid").refine((s) => {
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+}, "date_invalid");
+
+export const requestInputSchema = z.object({
+  clientKey: z.string().uuid(),
+  lines: requestLinesSchema,
+  recipientName: personName,
+  address: deliveryAddressSchema,
+  date: calendarDay,
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time_invalid"),
+  cardMessage: z.string().max(CARD_MESSAGE_MAX, "card_too_long").optional(),
+  payerName: personName,
+  payerPhone: z.string().max(40),
+  payerLocale: z.enum(["en", "es"]),
+  consent: z.literal(true),
+});
+
+export type RequestLine = z.infer<typeof requestLinesSchema>[number];
+export type RequestInput = z.infer<typeof requestInputSchema>;

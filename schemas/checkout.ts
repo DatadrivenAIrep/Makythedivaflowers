@@ -34,6 +34,8 @@ const address = z.object({
   country: z.literal("US"),
 });
 
+export const deliveryAddressSchema = withPlaceName(address);
+
 const window = z.object({
   date,
   slot: z.enum(["morning", "midday", "afternoon", "evening"]),
@@ -44,7 +46,7 @@ const cardMessage = z.string().max(CARD_MESSAGE_MAX, "card_too_long").optional()
 const deliveryFulfillment = z.object({
   method: z.literal("delivery"),
   recipient,
-  address: withPlaceName(address),
+  address: deliveryAddressSchema,
   window,
   cardMessage,
 });
