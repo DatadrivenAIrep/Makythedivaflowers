@@ -111,7 +111,7 @@ export function __buildBody(order: Order): string {
   }
 
   lines.push("BUYER CONTACT");
-  lines.push(`${order.contact.email} · ${formatPhoneUS(order.contact.phone)}`);
+  lines.push([order.contact.email, formatPhoneUS(order.contact.phone)].filter(Boolean).join(" · "));
 
   if (order.stripePaymentIntentId) {
     lines.push("");

@@ -82,3 +82,9 @@ describe("staff-made pieces", () => {
     expect(html).toContain("2 items");
   });
 });
+
+it("a buyer without an email shows only the phone", () => {
+  const order: Order = { ...baseOrder, contact: { phone: "5165551234" } };
+  expect(buildBody(order)).toMatch(/BUYER CONTACT\n\(516\) 555-1234/);
+  expect(buildBody(baseOrder)).toContain("buyer@example.com · (516) 555-1234");
+});
