@@ -26,6 +26,15 @@ export function nextMothersDay(today: string): string {
   return today <= thisYear ? thisYear : mothersDay(year + 1);
 }
 
+/** "May 9" / "9 de mayo", for page copy. */
+export function dayMonthLabel(date: string, locale: "en" | "es"): string {
+  return new Intl.DateTimeFormat(locale === "es" ? "es" : "en-US", {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00Z`));
+}
+
 export function holidaysForYear(y: number): Holiday[] {
   return [
     { id: "valentines", date: `${y}-02-14` },

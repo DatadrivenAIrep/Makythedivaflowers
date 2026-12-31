@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { findDeliveryZoneByZip, isValidZip } from "@/lib/delivery-zones";
 import { trackZipCheckPass, trackZipCheckFail } from "@/lib/analytics";
 import type { Locale } from "@/types/locale";
@@ -19,6 +20,7 @@ function formatPrice(priceCents: number, priceCentsMax?: number): string {
 }
 
 export function ZipChecker({ locale }: { locale: Locale }) {
+  const t = useTranslations("mothers_day");
   const [value, setValue] = useState("");
   const [result, setResult] = useState<Result>({ kind: "idle" });
 
@@ -49,8 +51,8 @@ export function ZipChecker({ locale }: { locale: Locale }) {
           inputMode="numeric"
           pattern="\d{5}"
           maxLength={5}
-          placeholder="Enter your ZIP"
-          aria-label="Enter your ZIP"
+          placeholder={t("zip_placeholder")}
+          aria-label={t("zip_placeholder")}
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -62,25 +64,25 @@ export function ZipChecker({ locale }: { locale: Locale }) {
           type="submit"
           className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-bone hover:bg-ink/90 active:scale-[0.97] will-change-transform transition-[transform,background-color,border-color,color,opacity] [transition-duration:var(--motion-fast)]"
         >
-          Check
+          {t("zip_check")}
         </button>
       </div>
       {result.kind === "pass" && (
         <p className="text-sm text-ink">
-          &#10003; Delivery to {result.zoneLabel} &mdash;{" "}
+          {t("zip_pass", { zone: result.zoneLabel })}{" "}
           <span className="font-semibold">{result.price}</span>
         </p>
       )}
       {result.kind === "fail" && (
         <p className="text-sm text-ink">
-          Sorry, we don&apos;t deliver to {result.zip} yet &mdash;{" "}
+          {t("zip_fail", { zip: result.zip })}{" "}
           <a className="underline" href={`/${locale}/contact`}>
-            Contact us for special requests
+            {t("zip_fail_link")}
           </a>
         </p>
       )}
       {result.kind === "invalid" && (
-        <p className="text-sm text-ink/70">Please enter a 5-digit ZIP.</p>
+        <p className="text-sm text-ink/70">{t("zip_invalid")}</p>
       )}
     </form>
   );

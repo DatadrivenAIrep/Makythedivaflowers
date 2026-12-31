@@ -9,6 +9,7 @@ type Props = {
   /** Optional ISO datetime that overrides the daily cutoff for a single fixed deadline (e.g. Mother's Day Sunday 6 PM). */
   deadlineAt?: string;
   label: string;
+  regionLabel?: string;
   ctaHref?: string;
   ctaLabel?: string;
 };
@@ -46,6 +47,7 @@ export function MothersDayCutoffBanner({
   cutoff,
   deadlineAt,
   label,
+  regionLabel = "Order cutoff",
   ctaHref = "#md-edit",
   ctaLabel = "Shop now",
 }: Props) {
@@ -64,19 +66,19 @@ export function MothersDayCutoffBanner({
   return (
     <div
       role="region"
-      aria-label="Order cutoff"
+      aria-label={regionLabel}
       className="sticky top-0 z-50 w-full bg-rouge text-bone shadow-md"
       data-testid="md-cutoff-banner"
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-sm">
         <span className="font-medium">{label}</span>
-        <span data-testid="md-countdown" className="font-mono text-xs opacity-90">
+        <span data-testid="md-countdown" className="whitespace-nowrap font-mono text-xs opacity-90">
           {countdown}
         </span>
         <a
           href={ctaHref}
           onClick={trackCutoffBannerClick}
-          className="rounded-full bg-bone px-3 py-1 text-xs font-semibold text-rouge hover:bg-bone/90 active:scale-[0.97] will-change-transform transition-[transform,background-color,border-color,color,opacity] [transition-duration:var(--motion-fast)]"
+          className="whitespace-nowrap rounded-full bg-bone px-3 py-1 text-xs font-semibold text-rouge hover:bg-bone/90 active:scale-[0.97] will-change-transform transition-[transform,background-color,border-color,color,opacity] [transition-duration:var(--motion-fast)]"
         >
           {ctaLabel}
         </a>

@@ -1,11 +1,21 @@
 import { ImageResponse } from "next/og";
+import en from "@/messages/en.json";
+import es from "@/messages/es.json";
 
 export const alt =
   "Mother's Day Flowers · Long Island Same-Day Delivery — Diva Flowers";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default async function Image() {
+// No date here: chat apps cache this picture for months.
+export default async function Image({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const copy = (locale === "es" ? es : en).mothers_day;
+
   return new ImageResponse(
     (
       <div
@@ -29,7 +39,7 @@ export default async function Image() {
             marginBottom: 24,
           }}
         >
-          MOTHER&apos;S DAY · 2026
+          {copy.og_badge}
         </div>
         <div
           style={{
@@ -40,7 +50,7 @@ export default async function Image() {
             lineHeight: 1.1,
           }}
         >
-          Mother&apos;s Day Flowers · Long Island
+          {copy.og_title}
         </div>
         <div
           style={{
@@ -50,7 +60,7 @@ export default async function Image() {
             textAlign: "center",
           }}
         >
-          Same-day delivery · Order by Sat May 9 · 2 PM
+          {copy.og_sub}
         </div>
       </div>
     ),

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { generateMetadata } from "@/app/[locale]/flower-delivery/[city]/page";
 import { LOCAL_CITIES } from "@/data/local-seo";
 import { SITE } from "@/data/site";
+import { dayMonthLabel, nextMothersDay } from "@/lib/metrics/holidays";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 
@@ -15,6 +16,21 @@ describe("page titles do not compete with each other", () => {
     );
     const all = [SITE.metadata.title[locale], ...titles];
     expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("never hard-codes a Mother's Day date, and translates every string", () => {
+    for (const [key, text] of Object.entries(en.mothers_day)) {
+      expect(text, key).not.toMatch(/May \d|20[23]\d/);
+      const spanish = es.mothers_day[key as keyof typeof es.mothers_day];
+      expect(spanish, key).not.toMatch(/de mayo/);
+      expect(spanish, key).not.toBe(text);
+    }
+  });
+
+  it("names the coming Mother's Day", () => {
+    expect(dayMonthLabel(nextMothersDay("2026-12-30"), "en")).toBe("May 9");
+    expect(dayMonthLabel(nextMothersDay("2026-12-30"), "es")).toBe("9 de mayo");
+    expect(dayMonthLabel(nextMothersDay("2027-05-10"), "en")).toBe("May 14");
   });
 
   it("gives Mother's Day a Spanish title and no fixed date in search results", () => {
