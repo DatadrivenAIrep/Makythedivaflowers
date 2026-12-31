@@ -8,7 +8,7 @@ const phone = z
   .transform((s) => s.replace(/\D/g, ""))
   .pipe(z.string().min(10, "phone_too_short").max(15));
 
-const zip = z.string().regex(/^\d{5}(-\d{4})?$/, "zip_invalid");
+export const zip = z.string().regex(/^\d{5}(-\d{4})?$/, "zip_invalid");
 
 const date = z
   .string()

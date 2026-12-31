@@ -44,6 +44,24 @@ export function readPerson(homeId: string, personId: string): PartnerPerson | nu
   return row ? toPerson(row) : null;
 }
 
+/** Whoever signs in with this number, if they still have access to this home. */
+export function personFor(homeId: string, phone: string): PartnerPerson | null {
+  const digits = partnerPhone10(phone);
+  if (!digits) return null;
+  runMigrations();
+  const row = getDb()
+    .prepare("SELECT * FROM funeral_home_people WHERE home_id = ? AND phone = ? AND removed_at IS NULL")
+    .get(homeId, digits) as Row | undefined;
+  return row ? toPerson(row) : null;
+}
+
+/** Also of someone who no longer has access: what they sent keeps their name. */
+export function personName(personId: string): string {
+  runMigrations();
+  const row = getDb().prepare("SELECT name FROM funeral_home_people WHERE id = ?").get(personId) as { name: string } | undefined;
+  return row?.name ?? "";
+}
+
 export function addPerson(
   homeId: string,
   input: { name: string; phone: string; locale: PartnerPerson["locale"] },

@@ -98,12 +98,21 @@ function reserve(requestId: string, actor: string, now: Date, dryRun: boolean): 
  * out, so a second tap finds it, and it stays `sending` while nobody knows if it did.
  */
 export async function sendRequestLink(requestId: string, actor: string, now: Date = new Date()): Promise<SendState> {
+  return (await attemptRequestLink(requestId, actor, now)).state;
+}
+
+/** The same, saying whether this very call sent something: `sent` is also true when it may have gone out. */
+export async function attemptRequestLink(
+  requestId: string,
+  actor: string,
+  now: Date = new Date(),
+): Promise<{ state: SendState; sent: boolean }> {
   runMigrations();
   const dryRun = twilioDryRun();
   const reserved = reserve(requestId, actor, now, dryRun);
   if (!reserved) {
     const state = readState(requestId, now, dryRun);
-    return twilioSmsEnabled() ? state : { ...state, outcome: "not_sent" };
+    return { state: twilioSmsEnabled() ? state : { ...state, outcome: "not_sent" }, sent: false };
   }
   const log = (event: string, error: string) =>
     console.error(JSON.stringify({ event, requestId, sendId: reserved.sendId, error }));
@@ -118,5 +127,8 @@ export async function sendRequestLink(requestId: string, actor: string, now: Dat
     // It stays `sending`: what happened is still told, and a repeat waits.
     log("partner_request_sms_not_saved", errorCode(e));
   }
-  return { ...readState(requestId, now, dryRun), outcome: OUTCOME[status] };
+  return {
+    state: { ...readState(requestId, now, dryRun), outcome: OUTCOME[status] },
+    sent: status === "sent" || status === "sending",
+  };
 }

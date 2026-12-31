@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
 import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
-import { deliveryAddressSchema } from "@/schemas/checkout";
+import { deliveryAddressSchema, zip } from "@/schemas/checkout";
 
 /** Against a mistyped year. */
 const MAX_DAYS_AHEAD = 180;
@@ -36,6 +36,9 @@ export const requestInputSchema = z.object({
   payerLocale: z.enum(["en", "es"]),
   consent: z.literal(true),
 });
+
+/** The total shown before sending. */
+export const requestQuoteSchema = z.object({ quote: z.literal(true), lines: requestLinesSchema, zip });
 
 export type RequestLine = z.infer<typeof requestLinesSchema>[number];
 export type RequestInput = z.infer<typeof requestInputSchema>;

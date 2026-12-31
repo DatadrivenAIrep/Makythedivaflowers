@@ -7,6 +7,7 @@ import { getPartnerDetail } from "@/lib/funeral-partner-overview";
 import { PartnerError } from "@/lib/funeral-partners";
 import { NoticeError } from "@/lib/partner-notices";
 import { PeopleError } from "@/lib/partner-people";
+import { RequestError } from "@/lib/partner-requests";
 import { ReferralError } from "@/lib/referral-storage";
 import { shopDateStr } from "@/lib/tv-slots";
 
@@ -25,7 +26,9 @@ export async function readBody<S extends z.ZodType>(req: Request, schema: S): Pr
 export function domainError(e: unknown): Response {
   // The shop has texts turned off: nothing about this home is wrong.
   if (e instanceof NoticeError && e.code === "sms_disabled") return errorResponse(e.code, 503);
-  if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError || e instanceof NoticeError)) {
+  // Nobody knows yet whether the family paid.
+  if (e instanceof RequestError && e.code === "stripe_unavailable") return errorResponse(e.code, 503);
+  if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError || e instanceof NoticeError || e instanceof RequestError)) {
     throw e;
   }
   // A referral body naming an unknown home is a refusal, not a missing page.
