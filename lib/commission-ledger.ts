@@ -1,6 +1,6 @@
 import "server-only";
 import { PRODUCTS } from "@/data/products";
-import { commissionBaseCents, commissionOn, computeCommission } from "@/lib/commission";
+import { commissionBaseCents, commissionOn, computeCommission, neverEarns } from "@/lib/commission";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { deliveryName } from "@/lib/delivery-name";
@@ -82,9 +82,10 @@ function toReferredOrder(r: ReferredRow, today: string): ReferredOrder {
   const owes = collected < r.total_cents;
   const paid = r.payment_status === "paid" && !owes;
   const delivered = r.fulfillment_status === "delivered";
-  const isVoid =
-    r.fulfillment_status === "canceled" || r.payment_status === "refunded" ||
-    r.house_account_id !== null || r.payment_method === "house-account";
+  const isVoid = neverEarns({
+    status: r.fulfillment_status, paymentStatus: r.payment_status,
+    houseAccountId: r.house_account_id, paymentMethod: r.payment_method,
+  });
   const state = isVoid ? "void" : paid && delivered ? "confirmed" : "pending";
 
   // A later edit moves neither saved date; only the updated_at fallback follows it.

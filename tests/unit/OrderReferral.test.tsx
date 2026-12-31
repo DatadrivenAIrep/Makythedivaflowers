@@ -13,7 +13,7 @@ const HOMES = [
   { id: "fh_x", name: "Sin convenio", partnerStatus: "none" },
 ];
 const referral = { homeId: "fh_1", homeName: "Roslyn", via: "web" as const, buyerLooksLikeHome: false };
-const state = { confirmedByShop: true, inStatement: false, suggestedHomeId: null as string | null };
+const state = { confirmedByShop: true, inStatement: false, suggestedHomeId: null as string | null, directorHomeId: null as string | null };
 const PAID = "El teléfono del comprador es el de la funeraria o de su personal. Confirma que este pedido lleva comisión.";
 const CLOSED = "Este mes ya está cerrado. El cambio saldrá como corrección.";
 
@@ -134,7 +134,7 @@ describe("referido en la orden", () => {
   });
 
   it.each([
-    ["hay una sugerencia sin responder", { confirmedByShop: false, inStatement: false, suggestedHomeId: "fh_2" }],
+    ["hay una sugerencia sin responder", { confirmedByShop: false, inStatement: false, suggestedHomeId: "fh_2", directorHomeId: null }],
     ["no se pudo leer el referido", null],
   ])("la lista dice «Sin responder» cuando %s, y se puede elegir «Nadie»", async (_name, unread) => {
     const mock = stub();
@@ -156,7 +156,11 @@ describe("referido en la orden", () => {
 
   describe("armado por el director", () => {
     const director = { ...referral, via: "director" as const };
-    const open = { ...state, confirmedByShop: false };
+    const open = { ...state, confirmedByShop: false, directorHomeId: "fh_1" };
+    const pick = async (value: string) => {
+      await screen.findByRole("option", { name: "Mineola" });
+      fireEvent.change(select(), { target: { value } });
+    };
 
     it("dice qué funeraria lo envió y no pide confirmar nada", async () => {
       stub();
@@ -174,6 +178,55 @@ describe("referido en la orden", () => {
       expect(screen.getByText(PAID)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Confirmar referido" })).toBeInTheDocument();
       expect(screen.queryByText(/Lleva comisión\.$/)).toBeNull();
+    });
+
+    it.each([["cancelada", { status: "canceled" }], ["reembolsada", { paymentStatus: "refunded" }]])(
+      "%s no dice que lleva comisión, ni que se pierde al cambiarla", async (_name, over) => {
+        stub();
+        wrap({ order: { ...ORDER, ...over } as Order, referral: director, state: open });
+        expect(screen.getByText("Roslyn armó este pedido en su portal y le envió el link a la familia.")).toBeInTheDocument();
+        await pick("");
+        expect(screen.getByRole("dialog")).not.toHaveTextContent("comisión");
+      });
+
+    it.each([["", null], ["fh_2", "fh_2"]])("cambiarlo a «%s» pregunta antes, y dice que pierde la comisión", async (value, homeId) => {
+      const mock = stub();
+      wrap({ referral: director, state: { ...open, confirmedByShop: true } });
+      await pick(value);
+      expect(patches(mock)).toHaveLength(0);
+      expect(screen.getByRole("dialog")).toHaveTextContent("Roslyn pierde la comisión de este pedido.");
+      const yes = screen.getByRole("button", { name: "Sí, cambiarlo" });
+      act(() => { yes.click(); yes.click(); });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(patches(mock).map(bodyOf)).toEqual([{ homeId, via: "confirmed" }]);
+    });
+
+    it("dejarlo no cambia nada", async () => {
+      const mock = stub();
+      wrap({ referral: director, state: open });
+      await pick("");
+      fireEvent.click(screen.getByRole("button", { name: "Dejarlo" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(patches(mock)).toHaveLength(0);
+      expect(select()).toHaveValue("fh_1");
+    });
+
+    it.each([["a nadie", null], ["a otra", { ...referral, homeId: "fh_2", homeName: "Mineola", via: "confirmed" as const }]])(
+      "cambiado %s, la que lo armó se puede volver a poner aunque ya no esté activa, sin preguntar", async (_name, now) => {
+        const mock = stub(() => json({ error: "out_of_dates" }, 409));
+        wrap({ referral: now, state: { ...state, directorHomeId: "fh_old" } });
+        await screen.findByRole("option", { name: "Vieja" });
+        await pick("fh_old");
+        await waitFor(() => expect(patches(mock).map(bodyOf)).toEqual([{ homeId: "fh_old", via: "confirmed" }]));
+        expect(await screen.findByRole("alert")).toHaveTextContent("fuera de las fechas del convenio");
+      });
+
+    it("vuelta a poner, quitarla pregunta otra vez", async () => {
+      const mock = stub();
+      wrap({ referral: { ...referral, via: "confirmed" }, state: { ...state, directorHomeId: "fh_1" } });
+      await pick("");
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(patches(mock)).toHaveLength(0);
     });
   });
 

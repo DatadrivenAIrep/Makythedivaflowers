@@ -16,6 +16,9 @@ import { dayAndTime } from "@/lib/partner-order-format";
 import { SHOP_TZ } from "@/lib/tv-slots";
 import type { Locale } from "./shared";
 
+/** What came of a press, and on which request. */
+export type RequestOutcome = Outcome & { request?: PanelRequest };
+
 type Props = {
   locale: Locale;
   requests: PanelRequest[];
@@ -23,7 +26,7 @@ type Props = {
   active: boolean;
   smsOff: boolean;
   busy: boolean;
-  outcome: Outcome | null;
+  outcome: RequestOutcome | null;
   onResend: (r: PanelRequest) => void;
   onCancel: (r: PanelRequest) => void;
 };
@@ -33,30 +36,29 @@ export default function RequestsCard({ locale, requests, active, smsOff, busy, o
   const t = useTranslations("admin_funeral_homes");
   const waiting = requests.filter((r) => r.state === "waiting");
   const closed = requests.filter((r) => r.state !== "waiting");
-  /** The one last pressed: what came of it shows in its row, which may be far down the list. */
-  const [pressed, setPressed] = useState<string | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const said = outcome?.text;
-  const onTop = !!said && !waiting.some((r) => r.id === pressed);
-  // Its row is gone, so the answer may be out of sight.
+  const about = outcome?.request;
+  // It shows in its row, which may be far down the list. With the row gone it goes on top, and says whose order it was.
+  const onTop = !!said && !waiting.some((r) => r.id === about?.id);
   useEffect(() => {
     if (onTop) topRef.current?.scrollIntoView?.({ block: "center" });
-  }, [onTop, said]);
+  }, [onTop, said, about?.id]);
   if (requests.length === 0 && !outcome) return null;
 
   return (
     <section aria-label={t("requests_title")}>
       <Card>
         <SectionTitle title={t("requests_title")} note={waiting.length > 0 ? waiting.length : undefined} />
-        <div ref={topRef}><Result outcome={onTop ? outcome : null} /></div>
+        <div ref={topRef}><Result outcome={onTop && outcome ? { ...outcome, text: about ? `${t("request_for", { name: about.recipientName })}. ${said}` : said } : null} /></div>
         {smsOff && waiting.length > 0 && (
           <p className="mt-3 rounded-xl bg-admin-attention px-3 py-2 text-[15px] text-admin-attention-ink">{t("requests_sms_off")}</p>
         )}
         {waiting.length === 0 ? <p className="mt-2 text-[15px] text-mute-600">{t("requests_none")}</p> : (
           <ul className="divide-y divide-admin-line text-[15px]">
             {waiting.map((r) => (
-              <WaitingRow key={r.id} locale={locale} request={r} active={active} busy={busy} outcome={r.id === pressed ? outcome : null}
-                onResend={() => { setPressed(r.id); onResend(r); }} onCancel={() => { setPressed(r.id); onCancel(r); }} />
+              <WaitingRow key={r.id} locale={locale} request={r} active={active} busy={busy} outcome={r.id === about?.id ? outcome : null}
+                onResend={() => onResend(r)} onCancel={() => onCancel(r)} />
             ))}
           </ul>
         )}

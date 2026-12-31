@@ -26,7 +26,7 @@ import MonthCard, { useReason } from "./MonthCard";
 import PartnerStatusTag from "./PartnerStatusTag";
 import PayoutModal from "./PayoutModal";
 import PeopleCard, { type NewPerson } from "./PeopleCard";
-import RequestsCard from "./RequestsCard";
+import RequestsCard, { type RequestOutcome } from "./RequestsCard";
 import StatementsCard from "./StatementsCard";
 import TermsCard, { type StatusAction } from "./TermsCard";
 import { useTermsSentence } from "./TermsFields";
@@ -49,7 +49,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   const reason = useReason();
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<(Outcome & { at: Place; unknown?: boolean }) | null>(null);
+  const [flash, setFlash] = useState<(RequestOutcome & { at: Place; unknown?: boolean }) | null>(null);
   const [stale, setStale] = useState(false);
   const [asking, setAsking] = useState<Ask | null>(null);
   const [adjusting, setAdjusting] = useState<{ month: string; card: string; error: string | null; unknown?: boolean } | null>(null);
@@ -113,7 +113,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   /** Every write answers with the home as it now is; any failure reads it again. */
   async function act(
     at: Place, method: string, url: string, body: unknown,
-    done: string | ((fresh: PartnerDetail) => string | Outcome),
+    done: string | ((fresh: PartnerDetail) => string | Outcome), request?: PanelRequest,
   ): Promise<{ result: Result; error: string | null }> {
     if (inFlight.current) return { result: "refused", error: null };
     inFlight.current = true;
@@ -131,7 +131,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         setData(fresh);
         setStale(false);
         const said = typeof done === "string" ? done : done(fresh);
-        setFlash({ at, ...(typeof said === "string" ? { ok: true, text: said } : said) });
+        setFlash({ at, request, ...(typeof said === "string" ? { ok: true, text: said } : said) });
         result = "done";
       } else {
         const key = await errorKey(res, at === "requests" ? "request" : undefined);
@@ -144,7 +144,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
       error = t("error_unknown");
     }
     if (error) {
-      setFlash({ at, ok: false, text: error, unknown: result === "unknown" });
+      setFlash({ at, request, ok: false, text: error, unknown: result === "unknown" });
       await reload();
     }
     inFlight.current = false;
@@ -283,7 +283,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
   }
 
   const resend = (r: PanelRequest) =>
-    act("requests", "POST", `${api}/requests/${r.id}/resend`, undefined, (fresh) => resendOutcome(fresh, r.payerName));
+    act("requests", "POST", `${api}/requests/${r.id}/resend`, undefined, (fresh) => resendOutcome(fresh, r.payerName), r);
 
   function askCancelRequest(r: PanelRequest) {
     confirm(
@@ -294,7 +294,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         danger: true,
         body: (<><p>{t("request_cancel_about", { name: r.recipientName })}</p><p>{t("request_cancel_silent", { payer: r.payerName })}</p></>),
       },
-      "requests", "POST", `${api}/requests/${r.id}/cancel`, undefined, t("request_canceled", { name: r.recipientName }),
+      "requests", "POST", `${api}/requests/${r.id}/cancel`, undefined, t("request_canceled"), r,
     );
   }
 
@@ -365,7 +365,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
     : flash.unknown ? t(stale ? "error_unknown_stale" : "error_unknown")
     : stale ? `${flash.text} ${t("list_stale")}` : flash.text;
   const outcome = (at: Place) =>
-    flash?.at !== at ? null : failure === null ? flash : { ok: false, text: failure, action: stale ? retry : undefined };
+    flash?.at !== at ? null : failure === null ? flash : { ok: false, text: failure, action: stale ? retry : undefined, request: flash.request };
   const locked = busy || stale;
   // A month card can be gone (closed, or the month turned): then what was pressed there answers at the top.
   const cards = [thisMonth, ...toClose].map((m) => `month:${m?.month}`);

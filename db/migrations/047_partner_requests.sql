@@ -16,6 +16,7 @@ CREATE TABLE partner_requests (
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 CREATE INDEX idx_partner_requests_home ON partner_requests(home_id, created_at);
+CREATE INDEX idx_partner_requests_payer ON partner_requests(payer_phone);
 CREATE TABLE partner_request_sends (
   id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES partner_requests(id),
   status TEXT NOT NULL,                          -- sending | sent | skipped | failed

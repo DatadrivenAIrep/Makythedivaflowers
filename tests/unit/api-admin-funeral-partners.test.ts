@@ -722,12 +722,12 @@ describe("referido de una orden", () => {
     const state = async (id: string) => (await (await call(orderGet, "GET", { id })).json()).referralState;
     await january(h);
     await order("sug", 10_000, {}, { address: getPartner(h)!.address });
-    expect(await state("sug")).toEqual({ confirmedByShop: false, inStatement: false, suggestedHomeId: h });
+    expect(await state("sug")).toEqual({ confirmedByShop: false, inStatement: false, suggestedHomeId: h, directorHomeId: null });
     await patch("sug", { homeId: null });
-    expect(await state("sug")).toEqual({ confirmedByShop: true, inStatement: false, suggestedHomeId: null });
+    expect(await state("sug")).toEqual({ confirmedByShop: true, inStatement: false, suggestedHomeId: null, directorHomeId: null });
     refer("o1", h);
     getDb().prepare("UPDATE order_referrals SET actor = 'system' WHERE order_id = 'o1'").run();
-    expect(await state("o1")).toEqual({ confirmedByShop: false, inStatement: false, suggestedHomeId: null });
+    expect(await state("o1")).toEqual({ confirmedByShop: false, inStatement: false, suggestedHomeId: null, directorHomeId: null });
     closed();
     expect((await state("o1")).inStatement).toBe(true);
   });

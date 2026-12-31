@@ -15,7 +15,7 @@ import { runMigrations } from "@/lib/db-migrate";
 import { addFuneralHome } from "@/lib/funeral-homes";
 import { getPartner, setPartnerStatus } from "@/lib/funeral-partners";
 import {
-  RequestError, createRequest, getRequest, getRequestByCode, listRequests, payCutoff, priceRequest,
+  RequestError, createRequest, getRequest, getRequestByCode, listRequests, payCutoff, priceRequest, waitingRequests,
 } from "@/lib/partner-requests";
 import { getOrder } from "@/lib/order-storage";
 import { addPerson, removePerson } from "@/lib/partner-people";
@@ -325,6 +325,20 @@ describe("listRequests", () => {
       [expired, "expired"], [canceledNow, "canceled"], [canceledAhead, "canceled"], [waiting, "waiting"],
       [dueThirtyAgo, "expired"],
     ]);
+  });
+});
+
+describe("waitingRequests", () => {
+  it("trae todas, o solo las que se entregan hasta el día que se pide", () => {
+    for (const date of ["2027-01-08", "2027-01-06", "2027-01-05", "2027-01-07"]) create({ clientKey: newKey(), date });
+    const days = (until?: string) => waitingRequests(NOW, until).map((r) => r.fulfillment.window.date);
+    expect(days()).toEqual(["2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"]);
+    expect(days("2027-01-06")).toEqual(["2027-01-05", "2027-01-06"]);
+  });
+
+  it("buscar por el teléfono de quien paga usa un índice", () => {
+    const plan = getDb().prepare("EXPLAIN QUERY PLAN SELECT payer_name FROM partner_requests WHERE payer_phone = ?").all("5165550120");
+    expect(JSON.stringify(plan)).toContain("idx_partner_requests_payer");
   });
 });
 

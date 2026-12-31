@@ -3,6 +3,7 @@ import { getPendingQueue } from "@/lib/order-queue";
 import { listUnacknowledged, type Inquiry } from "@/lib/inquiry-storage-db";
 import { listUnreadConversations } from "@/lib/conversation-storage";
 import { dueSoon, waitingRequests } from "@/lib/partner-requests";
+import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import type { Order } from "@/types/order";
 
 export type AttentionKind = "order" | "inquiry" | "contact" | "sms" | "partner_request";
@@ -50,7 +51,7 @@ const SOON_ES = { today: "hoy", tomorrow: "mañana" } as const;
 /** What a family has not paid and is due today or tomorrow. */
 function unpaidRequestItems(): AttentionItem[] {
   const now = new Date();
-  return waitingRequests(now).flatMap((r): AttentionItem[] => {
+  return waitingRequests(now, addDaysStr(shopDateStr(now), 1)).flatMap((r): AttentionItem[] => {
     const soon = dueSoon(r, now);
     return soon ? [{
       kind: "partner_request",

@@ -10,6 +10,7 @@ import { recordOrderChange } from "@/lib/order-history";
 import { rowToOrder, type OrderRow } from "@/lib/order-row";
 import { activeOrderVisibilitySql } from "@/lib/order-visibility";
 import { listPeople } from "@/lib/partner-people";
+import { requestHome } from "@/lib/partner-requests";
 import { readReferral } from "@/lib/referral-cookie";
 import { shopDateStr } from "@/lib/tv-slots";
 import type { Address } from "@/types/address";
@@ -221,6 +222,8 @@ export type ReferralState = {
   inStatement: boolean;
   /** An unanswered delivery to a partner's address. */
   suggestedHomeId: string | null;
+  /** Whose director put it together, whoever it is credited to now. */
+  directorHomeId: string | null;
 };
 
 export function referralState(orderId: string): ReferralState {
@@ -232,6 +235,7 @@ export function referralState(orderId: string): ReferralState {
     confirmedByShop: referral !== null && referral.actor !== "system" && referral.actor !== "director",
     inStatement: !!counted,
     suggestedHomeId: referral ? null : (possibleReferrals().find((p) => p.orderId === orderId)?.homeId ?? null),
+    directorHomeId: requestHome(orderId)?.id ?? null,
   };
 }
 

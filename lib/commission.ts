@@ -32,6 +32,11 @@ export function computeCommission(
   return { lines: out, salesCents, commissionCents };
 }
 
+/** Canceled, refunded or on account: no commission, now or later. */
+export function neverEarns(o: { status: string; paymentStatus: string; houseAccountId?: string | null; paymentMethod?: string | null }): boolean {
+  return o.status === "canceled" || o.paymentStatus === "refunded" || !!o.houseAccountId || o.paymentMethod === "house-account";
+}
+
 /** What was collected for the flowers: no tax, no tip, no delivery actually charged. */
 export function commissionBaseCents(o: {
   totalCents: number;

@@ -189,13 +189,15 @@ export function getRequestByCode(code: string, now: Date = new Date()): PartnerR
 }
 
 /** The home whose director put this order together. */
-export function requestHomeName(orderId: string): string | null {
+export function requestHome(orderId: string): { id: string; name: string } | null {
   runMigrations();
   const row = getDb()
-    .prepare("SELECT h.name FROM partner_requests r JOIN funeral_homes h ON h.id = r.home_id WHERE r.order_id = ?")
-    .get(orderId) as { name: string } | undefined;
-  return row?.name ?? null;
+    .prepare("SELECT h.id, h.name FROM partner_requests r JOIN funeral_homes h ON h.id = r.home_id WHERE r.order_id = ?")
+    .get(orderId) as { id: string; name: string } | undefined;
+  return row ?? null;
 }
+
+export const requestHomeName = (orderId: string): string | null => requestHome(orderId)?.name ?? null;
 
 /**
  * Newest first, each one until 30 days after the later of its creation and its
@@ -216,16 +218,16 @@ export function listRequests(homeId: string, now: Date = new Date()): PartnerReq
   return rows.map((r) => toRequest(r, now));
 }
 
-/** Every request a family can still pay, the first one due first. */
-export function waitingRequests(now: Date = new Date()): (PartnerRequest & { homeName: string })[] {
+/** Every request a family can still pay, the first one due first; with `until`, only those due up to that day. */
+export function waitingRequests(now: Date = new Date(), until?: string): (PartnerRequest & { homeName: string })[] {
   runMigrations();
   const rows = getDb()
     .prepare(
       `SELECT r.*, h.name AS home_name FROM partner_requests r JOIN funeral_homes h ON h.id = r.home_id
-        WHERE r.status = 'waiting' AND r.window_date >= ?
+        WHERE r.status = 'waiting' AND r.window_date >= ? ${until ? "AND r.window_date <= ?" : ""}
         ORDER BY r.window_date, r.window_time, r.created_at`,
     )
-    .all(shopDateStr(now)) as (Row & { home_name: string })[];
+    .all(shopDateStr(now), ...(until ? [until] : [])) as (Row & { home_name: string })[];
   return rows
     .map((r) => ({ ...toRequest(r, now), homeName: r.home_name }))
     .filter((r) => r.state === "waiting");

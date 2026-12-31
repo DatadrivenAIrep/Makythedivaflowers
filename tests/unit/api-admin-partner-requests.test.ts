@@ -24,6 +24,7 @@ import { settleRequest } from "@/lib/partner-request-paid";
 import { sendRequestLink } from "@/lib/partner-request-sms";
 import { portalRequests } from "@/lib/partner-request-view";
 import { createRequest, getRequest, type PartnerRequest } from "@/lib/partner-requests";
+import { setReferral } from "@/lib/referral-storage";
 import { requestInputSchema } from "@/schemas/partner-request";
 import { fakeStripe, stripeError } from "../helpers/fake-stripe";
 import { MINEOLA, ROSLYN, at, partner } from "../helpers/funeral-sales";
@@ -186,14 +187,24 @@ describe("lo que lee el panel", () => {
   });
 });
 
+const readOrder = async () => (await orderGet(
+  new Request("http://localhost/x", { headers: { cookie: `intake_session=${signSession()}` } }),
+  { params: Promise.resolve({ id: request.orderId }) },
+)).json();
+
 it("la orden que pagó la familia llega con el referido del director, sin nada sugerido", async () => {
   await pay();
-  const res = await orderGet(
-    new Request("http://localhost/x", { headers: { cookie: `intake_session=${signSession()}` } }),
-    { params: Promise.resolve({ id: request.orderId }) },
-  );
-  expect(await res.json()).toMatchObject({
+  expect(await readOrder()).toMatchObject({
     referral: { homeName: "Funeraria Peñaranda", via: "director", buyerLooksLikeHome: false },
-    referralState: { confirmedByShop: false, suggestedHomeId: null },
+    referralState: { confirmedByShop: false, suggestedHomeId: null, directorHomeId: request.homeId },
   });
+});
+
+it("quitado el referido, la orden sigue diciendo qué funeraria la armó, y se le puede devolver en pausa", async () => {
+  await pay();
+  await setReferral({ orderId: request.orderId, homeId: null, via: "confirmed", actor: "maky" });
+  setPartnerStatus(request.homeId, "paused", "2027-01-05");
+  expect(await readOrder()).toMatchObject({ referral: null, referralState: { directorHomeId: request.homeId } });
+  await setReferral({ orderId: request.orderId, homeId: request.homeId, via: "confirmed", actor: "maky" });
+  expect(await readOrder()).toMatchObject({ referral: { homeId: request.homeId } });
 });

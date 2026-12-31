@@ -1016,7 +1016,7 @@ describe("esperando pago", () => {
     expect(dialog()).toHaveTextContent("No le avisamos a Pablo Ejemplo");
     expect(within(dialog()).getByRole("button", { name: "Dejarlo" })).toBeInTheDocument();
     doubleTap("Sí, cancelar el pedido");
-    expect(await card().findByRole("status")).toHaveTextContent("El pedido en memoria de Rosa Ejemplo quedó cancelado.");
+    expect(await card().findByRole("status")).toHaveTextContent("En memoria de Rosa Ejemplo. El pedido quedó cancelado.");
     expect(writes(mock).map(([url]) => url)).toEqual(["/api/admin/funeral-homes/fh_1/requests/r1/cancel"]);
     expect(card().getByText("Cancelado")).toBeInTheDocument();
   });
@@ -1047,10 +1047,38 @@ describe("esperando pago", () => {
     expect(scrolled).not.toHaveBeenCalled();
     fireEvent.click(button(/^Cancelar pedido.*Luis/));
     press("Sí, cancelar el pedido");
-    await waitFor(() => expect(card().getByRole("status")).toHaveTextContent("Luis Ejemplo quedó cancelado"));
+    await waitFor(() => expect(card().getByRole("status")).toHaveTextContent("En memoria de Luis Ejemplo. El pedido quedó cancelado."));
     expect(card().getByRole("status").closest("li")).toBeNull();
     expect(scrolled).toHaveBeenCalled();
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
+  it("abrir y dejar «Cancelar» en otro pedido no le pasa lo que se dijo del primero", async () => {
+    const two = [waiting(), waiting({ id: "r2", recipientName: "Luis Ejemplo" })];
+    stub(() => json({ ...detail({ requests: two }), request: two[0], sent: true }));
+    wrap(detail({ requests: two }));
+    fireEvent.click(button(/^Reenviar.*Rosa/));
+    const [rosa, luis] = card().getAllByRole("listitem");
+    expect(await within(rosa).findByRole("status")).toHaveTextContent("Enviamos el link otra vez");
+    fireEvent.click(button(/^Cancelar pedido.*Luis/));
+    expect(within(luis).queryByText(/Enviamos/)).toBeNull();
+    press("Dejarlo");
+    expect(within(luis).queryByText(/Enviamos/)).toBeNull();
+    expect(within(rosa).getByRole("status")).toHaveTextContent("Enviamos el link otra vez");
+  });
+
+  it("si el pedido salió de la lista, dice de quién era, también con «Cancelar» abierto en otro", async () => {
+    const two = [waiting(), waiting({ id: "r2", recipientName: "Luis Ejemplo" })];
+    stub((_, init) => (init?.method ? json({ error: "already_paid" }, 409) : json(detail({ requests: [two[1]] }))));
+    wrap(detail({ requests: two }));
+    fireEvent.click(button(/^Cancelar pedido.*Rosa/));
+    press("Sí, cancelar el pedido");
+    const said = "En memoria de Rosa Ejemplo. La familia ya pagó";
+    expect(await card().findByRole("alert")).toHaveTextContent(said);
+    fireEvent.click(button(/^Cancelar pedido.*Luis/));
+    press("Dejarlo");
+    expect(card().getByRole("alert")).toHaveTextContent(said);
+    expect(card().getByRole("listitem")).not.toHaveTextContent("ya pagó");
   });
 
   it("avisa que los mensajes están apagados solo si hay alguno esperando", () => {
