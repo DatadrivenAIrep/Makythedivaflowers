@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+vi.mock("next-intl/server", () => ({ getTranslations: async () => (k: string) => k }));
 const mocks = vi.hoisted(() => ({ sendSms: vi.fn(), notifyOrderPaid: vi.fn(), beforeSave: vi.fn() }));
 vi.mock("@/lib/twilio-server", () => ({ sendSms: mocks.sendSms }));
 vi.mock("@/lib/order-notifications", async (orig) => ({
@@ -30,19 +31,22 @@ vi.mock("@/lib/order-storage", async (orig) => {
   return { ...actual, saveOrder };
 });
 
+import { ConfirmationView } from "@/components/checkout/ConfirmationView";
 import { PRODUCTS } from "@/data/products";
 import { SITE } from "@/data/site";
 import { referredOrders } from "@/lib/commission-ledger";
 import { getByPhone, listTagsFor, upsertOnOrder } from "@/lib/customer-storage";
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
-import { setPartnerStatus } from "@/lib/funeral-partners";
+import { getPartner, setPartnerStatus } from "@/lib/funeral-partners";
 import { onWebOrderPaid } from "@/lib/on-web-order-paid";
 import { editOrder } from "@/lib/order-edit";
 import { buildInvoiceModel } from "@/lib/invoice";
 import { __buildBody, __buildHtml } from "@/lib/order-notifications";
 import { getReceivables } from "@/lib/order-receivables";
 import { getOrder } from "@/lib/order-storage";
+import { portalOrders } from "@/lib/partner-portal-view";
+import { buildRequestPage } from "@/lib/partner-request-html";
 import { settleRequest, type PaidSession } from "@/lib/partner-request-paid";
 import { getRequest, type PartnerRequest } from "@/lib/partner-requests";
 import { enqueuePrintJob } from "@/lib/print-queue";
@@ -384,6 +388,52 @@ describe("cliente y avisos", () => {
     expect(toOwner()).toContain(
       `Pago recibido de un pedido cancelado o vencido: #${orderNumber} - ${money(request.totals.totalCents)}. Revise si se entrega o se devuelve.`,
     );
+  });
+
+  const LATE = [
+    ["cancelada", "Pagado después de cancelado el pedido.", "canceled"],
+    ["vencida", "Pagado después de vencido el pedido.", "expired"],
+  ] as const;
+  it.each(LATE)("pagada estando %s: queda en las notas de la orden aunque el SMS no salga", async (how, text, reason) => {
+    if (how === "cancelada") cancel();
+    const now = how === "vencida" ? new Date("2027-01-08T19:05:00.000Z") : PAID_AT;
+    at(now.toISOString());
+    mocks.sendSms.mockRejectedValue(new Error("down"));
+    expect(await settle({}, now)).toBe("created");
+    const note = `${text} Revise si se entrega o se devuelve el dinero.`;
+    const order = (await getOrder(request.orderId))!;
+    expect(order.internalNotes).toBe(note);
+    expect(log.mock.calls.flat()).toContain(
+      JSON.stringify({ event: "partner_request_paid_late", orderId: order.id, reason }),
+    );
+
+    // On the sheet that stays in the shop, never on the cards that leave with the flowers.
+    const sheet = await buildSheetHtml(order);
+    const cards = sheet.indexOf('class="card-row"');
+    expect(sheet.slice(0, cards)).toContain(text);
+    expect(sheet.slice(cards)).not.toContain(text);
+    const family = await buildRequestPage(getRequest(request.id, now)!, { locale: "es" });
+    // What a part of the page that runs in the browser is given travels with it, shown or not.
+    const confirmation = JSON.stringify(
+      await ConfirmationView({ order, locale: "es" }), (key, value) => (key === "type" || key.startsWith("_") ? undefined : value),
+    );
+    expect(confirmation).toContain(request.titles[0].es.slice(0, 8));
+    for (const out of [family, confirmation, JSON.stringify(buildInvoiceModel(order)), JSON.stringify(portalOrders(getPartner(request.homeId)!, "2027-01-08", {}))]) {
+      expect(out).not.toContain("Pagado después");
+    }
+  });
+
+  it("pagada a tiempo no lleva nota", async () => {
+    await settle();
+    expect((await getOrder(request.orderId))!.internalNotes).toBeUndefined();
+  });
+
+  it("si la orden no se guarda, tampoco queda la nota ni el registro", async () => {
+    cancel();
+    breakInserts("payments");
+    await expect(settle()).rejects.toThrow("broken");
+    expect(count("orders")).toBe(0);
+    expect(log.mock.calls.join()).not.toContain("partner_request_paid_late");
   });
 });
 

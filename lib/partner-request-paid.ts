@@ -52,6 +52,12 @@ function linesToMake({ lines, titles }: PartnerRequest): CartLine[] {
   });
 }
 
+/** Stays with the order: the text to the owner can fail. */
+const LATE_NOTE = {
+  canceled: "Pagado después de cancelado el pedido. Revise si se entrega o se devuelve el dinero.",
+  expired: "Pagado después de vencido el pedido. Revise si se entrega o se devuelve el dinero.",
+};
+
 function toOrder(request: PartnerRequest, session: PaidSession, collectedCents: number, at: string): Order {
   const intent = session.payment_intent;
   return {
@@ -128,7 +134,7 @@ export async function settleRequest(
   const at = now.toISOString();
   const collectedCents = session.amount_total ?? 0;
   const order = toOrder(request, session, collectedCents, at);
-  let late = false;
+  let late: "canceled" | "expired" | null = null;
   try {
     await saveOrder(order, {
       payments: [{
@@ -137,7 +143,8 @@ export async function settleRequest(
       }],
       within: () => {
         // Read here, so a cancellation from a moment ago counts.
-        late = readSaved(requestId).status === "canceled" || now >= payCutoff(request);
+        late = readSaved(requestId).status === "canceled" ? "canceled" : now >= payCutoff(request) ? "expired" : null;
+        if (late) order.internalNotes = LATE_NOTE[late];
         const { changes } = getDb()
           .prepare(
             `UPDATE partner_requests SET status = 'paid', paid_at = ?, stripe_session_id = ?, updated_at = ?
@@ -152,6 +159,7 @@ export async function settleRequest(
     throw e;
   }
 
+  if (late) logError("partner_request_paid_late", { orderId: order.id, reason: late });
   const attributed = attributeDirectorOrder(order.id, request.homeId, now);
   await effect("email", order.id, () => notifyOrderPaid(order));
   await effect("print", order.id, () => enqueuePrintJob(order));

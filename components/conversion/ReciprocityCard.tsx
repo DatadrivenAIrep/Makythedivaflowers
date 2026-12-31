@@ -7,7 +7,8 @@ import type { Order } from "@/types/order";
 import type { Locale } from "@/types/locale";
 
 type Props = {
-  order: Order;
+  /** Only the lines: all it is given travels to the browser, internal notes too. */
+  order: Pick<Order, "lines">;
   locale: Locale;
   /** The buyer's own code to share. Absent until the order is linked to a customer. */
   referralCode?: string;

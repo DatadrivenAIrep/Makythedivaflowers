@@ -136,7 +136,7 @@ export async function ConfirmationView({ order, locale }: { order: Order; locale
         </section>
       )}
       <section className="mt-8">
-        <ReciprocityCard order={order} locale={locale} referralCode={referralCode} />
+        <ReciprocityCard order={{ lines: order.lines }} locale={locale} referralCode={referralCode} />
       </section>
     </div>
   );
