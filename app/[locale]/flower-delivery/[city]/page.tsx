@@ -32,10 +32,18 @@ export async function generateMetadata({
   const city = getCity(slug);
   if (!city) return {};
   const es = locale === "es";
-  return {
-    title: es
+  // The homepage already owns "Albertson NY Florist" (SITE.metadata), so the
+  // shop's own town leads with delivery instead of competing for the same title.
+  const isHome = city.name === SITE.address.locality;
+  const title = isHome
+    ? es
+      ? `Entrega de Flores en ${city.name}, NY ${city.zips[0]} | Mismo Día | Diva Flowers`
+      : `Flower Delivery in ${city.name}, NY ${city.zips[0]} | Same Day | Diva Flowers`
+    : es
       ? `Floristería en ${city.name}, NY | Flores a Domicilio el Mismo Día | Diva Flowers`
-      : `${city.name} NY Florist | Same-Day Flower Delivery | Diva Flowers`,
+      : `${city.name} NY Florist | Same-Day Flower Delivery | Diva Flowers`;
+  return {
+    title,
     description: es
       ? `Entrega de flores el mismo día en ${city.name}, NY (${city.zips.join(", ")}). Floristería local a ${city.driveMinutes} minutos — bodas, condolencias, cumpleaños y aniversarios. Pide antes de las ${SITE.cutoffTime}.`
       : `Same-day flower delivery in ${city.name}, NY (${city.zips.join(", ")}). A local florist ${city.driveMinutes} minutes away — weddings, sympathy, birthdays and anniversaries. Order by ${SITE.cutoffTime}.`,
