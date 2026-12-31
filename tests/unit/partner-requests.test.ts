@@ -1,5 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const createIntent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/stripe-server", () => ({ stripe: { paymentIntents: { create: createIntent } } }));
+
+import { POST as checkoutIntent } from "@/app/api/checkout/intent/route";
 import { PRODUCTS } from "@/data/products";
 import { cartSubtotalCents } from "@/lib/cart-helpers";
 import { closeDb, getDb } from "@/lib/db";
@@ -9,35 +17,47 @@ import { getPartner, setPartnerStatus } from "@/lib/funeral-partners";
 import {
   RequestError, createRequest, getRequest, getRequestByCode, listRequests, payCutoff, priceRequest,
 } from "@/lib/partner-requests";
+import { getOrder } from "@/lib/order-storage";
+import { addPerson, removePerson } from "@/lib/partner-people";
 import { applyPriceOverrides, getAllPriceOverrides, setPriceOverride } from "@/lib/product-prices";
 import { CODE_PATTERN } from "@/lib/short-code";
 import { computeDeliveryCentsForZip, computeOrderTotals } from "@/lib/totals";
 import { requestInputSchema, type RequestInput } from "@/schemas/partner-request";
 import type { CartLine } from "@/types/order";
 import type { Partner } from "@/types/funeral-partner";
-import { MINEOLA, ROSLYN } from "../helpers/funeral-sales";
+import { MINEOLA, ROSLYN, at } from "../helpers/funeral-sales";
 
 /** January 5, 10:00 in New York. */
 const NOW = new Date("2027-01-05T15:00:00.000Z");
 const HOME_PHONE = "5165550110";
+const SENDER_PHONE = "5165550130";
+const ORDER_FILE = path.join(os.tmpdir(), `diva-test-partner-requests-${process.pid}.json`);
 const KEY = "3b241101-e2bb-4255-8caf-4136c566a962";
 const PEACE = { productId: "p-sym-b1-02", variantId: "grand", qty: 2 };
 const HEART = { productId: "p-sym-beloved-heart", variantId: "standing", qty: 1 };
 
 let home: Partner;
 let other: Partner;
+let sender: Record<string, string>;
 
 beforeEach(() => {
   vi.stubEnv("SQLITE_FILE", ":memory:");
+  vi.stubEnv("ORDER_STORAGE_FILE", ORDER_FILE);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at(NOW.toISOString());
   vi.spyOn(console, "log").mockImplementation(() => {});
   runMigrations();
   home = activeHome("Funeraria Uno", ROSLYN);
   other = activeHome("Funeraria Dos", MINEOLA);
+  sender = Object.fromEntries([home, other].map((h) =>
+    [h.id, addPerson(h.id, { name: "Dora Ejemplo", phone: SENDER_PHONE, locale: "es" }).id]));
 });
 afterEach(() => {
   closeDb();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+  fs.rmSync(ORDER_FILE, { force: true });
 });
 
 function activeHome(name: string, address: Partner["address"]): Partner {
@@ -53,7 +73,7 @@ function raw(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 const input = (over: Record<string, unknown> = {}): RequestInput => requestInputSchema.parse(raw(over));
-const create = (over: Record<string, unknown> = {}, now = NOW, h = home) => createRequest(h, "person-1", input(over), now);
+const create = (over: Record<string, unknown> = {}, now = NOW, h = home) => createRequest(h, sender[h.id], input(over), now);
 const newKey = () => crypto.randomUUID();
 const count = (table: string) => (getDb().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
 
@@ -72,7 +92,7 @@ describe("createRequest", () => {
     const { request, created } = create();
     expect(created).toBe(true);
     expect(request).toMatchObject({
-      homeId: home.id, personId: "person-1", state: "waiting", paidAt: null, createdAt: NOW.toISOString(),
+      homeId: home.id, personId: sender[home.id], state: "waiting", paidAt: null, createdAt: NOW.toISOString(),
       payer: { name: "Pablo Ejemplo", phone: "5165550120", locale: "es" },
       lines: [{ kind: "catalog", ...PEACE, addOnIds: [] }, { kind: "catalog", ...HEART, addOnIds: [] }],
       fulfillment: {
@@ -104,6 +124,45 @@ describe("createRequest", () => {
       { en: "Beloved Heart", es: "Corazón Amado", qty: 1, cents: 49_999 },
     ]);
     expect(priceRequest([PEACE, HEART], ROSLYN.zip).totals).toEqual(web);
+  });
+
+  it("da los mismos totales que la orden que guarda el pago de la web", async () => {
+    setPriceOverride(PEACE.productId, PEACE.variantId, 23_457);
+    createIntent.mockResolvedValue({ id: "pi_test", client_secret: "secret_test" });
+    const res = await checkoutIntent(new Request("http://localhost/api/checkout/intent", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        locale: "es",
+        lines: [PEACE, HEART].map((l) => ({ ...l, addOnIds: [] })),
+        form: {
+          contact: { name: "Pablo Ejemplo", email: "pablo@example.com", phone: "5165550120" },
+          delivery: {
+            method: "delivery", recipient: { name: "Rosa Ejemplo", phone: HOME_PHONE },
+            address: ROSLYN, window: { date: "2027-01-08", slot: "midday" },
+          },
+        },
+      }),
+    }));
+    expect(res.status).toBe(200);
+    const order = await getOrder(((await res.json()) as { orderId: string }).orderId);
+    const { request } = create();
+    expect(request.totals).toEqual(order?.totals);
+    expect(createIntent.mock.calls[0][0].amount).toBe(request.totals.totalCents);
+  });
+
+  it("sin teléfono de la funeraria, el de la entrega es el de quien envía", () => {
+    getDb().prepare("UPDATE funeral_homes SET phone = NULL WHERE id = ?").run(home.id);
+    expect(create().request.fulfillment.recipient).toEqual({ name: "Rosa Ejemplo", phone: SENDER_PHONE });
+  });
+
+  it("solo envía una persona con acceso a esa funeraria", () => {
+    const send = (personId: string) => () => createRequest(home, personId, input(), NOW);
+    expect(codeOf(send("nadie"))).toBe("not_found");
+    expect(codeOf(send(sender[other.id]))).toBe("not_found");
+    removePerson(home.id, sender[home.id]);
+    expect(codeOf(send(sender[home.id]))).toBe("not_found");
+    expect(count("partner_requests")).toBe(0);
   });
 
   it("ignora los precios y extras que mande el navegador", () => {
@@ -203,7 +262,8 @@ describe("hora límite", () => {
     ["2027-11-06", "2027-11-06T18:00:00.000Z"],
     ["2027-11-07", "2027-11-07T19:00:00.000Z"],
   ])("el %s a las 14:00 de Nueva York", (date, iso) => {
-    const { request } = create({ date });
+    at(`${date.slice(0, 8)}01T15:00:00.000Z`);
+    const { request } = create({ date }, new Date());
     const cutoff = new Date(iso).getTime();
     expect(payCutoff(request).toISOString()).toBe(iso);
     expect(getRequest(request.id, new Date(cutoff - 60_000))?.state).toBe("waiting");
@@ -212,12 +272,15 @@ describe("hora límite", () => {
   });
 
   it("acierta en las horas pegadas al cambio y da un instante válido en la que no existe", () => {
-    const at = (date: string, time: string) => payCutoff(create({ clientKey: newKey(), date, time }).request).toISOString();
-    expect(at("2027-03-14", "01:59")).toBe("2027-03-14T06:59:00.000Z");
-    expect(at("2027-03-14", "02:30")).toBe("2027-03-14T07:30:00.000Z");
-    expect(at("2027-03-14", "03:00")).toBe("2027-03-14T07:00:00.000Z");
-    expect(at("2027-11-07", "00:30")).toBe("2027-11-07T04:30:00.000Z");
-    expect(at("2027-11-07", "02:00")).toBe("2027-11-07T07:00:00.000Z");
+    const cutoff = (date: string, time: string) => {
+      at(`${date.slice(0, 8)}01T15:00:00.000Z`);
+      return payCutoff(create({ clientKey: newKey(), date, time }, new Date()).request).toISOString();
+    };
+    expect(cutoff("2027-03-14", "01:59")).toBe("2027-03-14T06:59:00.000Z");
+    expect(cutoff("2027-03-14", "02:30")).toBe("2027-03-14T07:30:00.000Z");
+    expect(cutoff("2027-03-14", "03:00")).toBe("2027-03-14T07:00:00.000Z");
+    expect(cutoff("2027-11-07", "00:30")).toBe("2027-11-07T04:30:00.000Z");
+    expect(cutoff("2027-11-07", "02:00")).toBe("2027-11-07T07:00:00.000Z");
   });
 
   it("pagada o cancelada no vence", () => {
@@ -232,18 +295,23 @@ describe("hora límite", () => {
 });
 
 describe("listRequests", () => {
-  it("todas las que esperan, y las demás de los últimos 30 días, solo de esa funeraria", () => {
-    const old = new Date(NOW.getTime() - 31 * 86_400_000);
-    const waitingOld = create({ clientKey: newKey(), date: "2027-02-20" }, old).request;
-    create({ clientKey: newKey(), date: "2026-12-10" }, old);
-    const canceledOld = create({ clientKey: newKey(), date: "2027-02-20" }, old).request;
-    const canceled = create({ clientKey: newKey() }).request;
-    getDb().prepare("UPDATE partner_requests SET status = 'canceled' WHERE id IN (?, ?)").run(canceledOld.id, canceled.id);
-    const expired = create({ clientKey: newKey(), date: "2027-01-05", time: "11:00" }, new Date(NOW.getTime() + 1000)).request;
-    create({ clientKey: newKey() }, NOW, other);
+  it("una terminada queda 30 días desde lo último entre su creación y su entrega", () => {
+    const old = new Date(NOW.getTime() - 40 * 86_400_000);
+    const cancel = (id: string) => getDb().prepare("UPDATE partner_requests SET status = 'canceled' WHERE id = ?").run(id);
+    const made = (over: Record<string, unknown>, when = old, h = home) => create({ clientKey: newKey(), ...over }, when, h).request.id;
+    made({ date: "2026-12-05" });
+    const dueThirtyAgo = made({ date: "2026-12-06" });
+    const waiting = made({ date: "2027-02-20" });
+    const canceledAhead = made({ date: "2027-02-20" });
+    const canceledNow = made({}, NOW);
+    cancel(canceledAhead);
+    cancel(canceledNow);
+    const expired = made({ date: "2027-01-05", time: "11:00" }, new Date(NOW.getTime() + 1000));
+    made({}, NOW, other);
     const list = listRequests(home.id, new Date("2027-01-05T17:00:00.000Z"));
     expect(list.map((r) => [r.id, r.state])).toEqual([
-      [expired.id, "expired"], [canceled.id, "canceled"], [waitingOld.id, "waiting"],
+      [expired, "expired"], [canceledNow, "canceled"], [canceledAhead, "canceled"], [waiting, "waiting"],
+      [dueThirtyAgo, "expired"],
     ]);
   });
 });
@@ -263,5 +331,15 @@ describe("requestInputSchema", () => {
       { address: { ...ROSLYN, street1: "" } }, { address: { ...ROSLYN, placeName: "a".repeat(81) } },
     ];
     for (const over of bad) expect([over, ok(over)]).toEqual([over, false]);
+  });
+
+  it("hasta 180 días adelante, contados en Nueva York", () => {
+    expect(ok({ date: "2027-07-04" })).toBe(true);
+    expect(ok({ date: "2027-07-05" })).toBe(false);
+    expect(ok({ date: "2072-01-08" })).toBe(false);
+    at("2027-01-06T04:30:00.000Z");
+    expect(ok({ date: "2027-07-05" })).toBe(false);
+    at("2027-01-06T05:30:00.000Z");
+    expect(ok({ date: "2027-07-05" })).toBe(true);
   });
 });

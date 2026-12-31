@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { CARD_MESSAGE_MAX } from "@/lib/card-message-fit";
+import { addDaysStr, shopDateStr } from "@/lib/tv-slots";
 import { deliveryAddressSchema } from "@/schemas/checkout";
+
+/** Against a mistyped year. */
+const MAX_DAYS_AHEAD = 180;
 
 const personName = z.string().trim().min(2, "name_too_short").max(80);
 
@@ -24,7 +28,7 @@ export const requestInputSchema = z.object({
   lines: requestLinesSchema,
   recipientName: personName,
   address: deliveryAddressSchema,
-  date: calendarDay,
+  date: calendarDay.refine((s) => s <= addDaysStr(shopDateStr(new Date()), MAX_DAYS_AHEAD), "date_too_far"),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time_invalid"),
   cardMessage: z.string().max(CARD_MESSAGE_MAX, "card_too_long").optional(),
   payerName: personName,

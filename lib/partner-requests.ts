@@ -8,11 +8,12 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
 import { readPartner } from "@/lib/funeral-partners";
+import { readPerson } from "@/lib/partner-people";
 import { partnerPhone10 } from "@/lib/partner-phone";
 import { applyPriceOverrides, getAllPriceOverrides } from "@/lib/product-prices";
 import { generateCode } from "@/lib/short-code";
 import { computeDeliveryCentsForZip, computeOrderTotals } from "@/lib/totals";
-import { parseHhmm, shopDateStr, shopMinutesOfDay, slotForTime } from "@/lib/tv-slots";
+import { addDaysStr, parseHhmm, shopDateStr, shopMinutesOfDay, slotForTime } from "@/lib/tv-slots";
 import type { RequestInput, RequestLine } from "@/schemas/partner-request";
 import type { Partner } from "@/types/funeral-partner";
 import type { CartLine, CatalogCartLine, OrderFulfillment, OrderTotals } from "@/types/order";
@@ -51,7 +52,6 @@ type Row = {
   id: string; code: string; home_id: string; person_id: string;
   payer_name: string; payer_phone: string; locale: "en" | "es";
   lines_json: string; titles_json: string; totals_json: string; fulfillment_json: string;
-  window_date: string; window_time: string;
   status: "waiting" | "paid" | "canceled"; order_id: string; paid_at: string | null; created_at: string;
 };
 
@@ -63,14 +63,15 @@ function shopInstant(date: string, time: string): Date {
 }
 
 function toRequest(r: Row, now: Date): PartnerRequest {
-  const late = r.status === "waiting" && now >= shopInstant(r.window_date, r.window_time);
+  const fulfillment = JSON.parse(r.fulfillment_json) as PartnerRequest["fulfillment"];
+  const late = r.status === "waiting" && now >= payCutoff({ fulfillment });
   return {
     id: r.id, code: r.code, homeId: r.home_id, personId: r.person_id,
     payer: { name: r.payer_name, phone: r.payer_phone, locale: r.locale },
     lines: JSON.parse(r.lines_json) as CartLine[],
     titles: JSON.parse(r.titles_json) as RequestTitle[],
     totals: JSON.parse(r.totals_json) as OrderTotals,
-    fulfillment: JSON.parse(r.fulfillment_json) as PartnerRequest["fulfillment"],
+    fulfillment,
     state: late ? "expired" : r.status,
     orderId: r.order_id, createdAt: r.created_at, paidAt: r.paid_at,
   };
@@ -135,6 +136,8 @@ export function createRequest(
     }
     const current = readPartner(home.id);
     if (current?.status !== "active") throw new RequestError("not_active");
+    const sender = readPerson(home.id, personId);
+    if (!sender) throw new RequestError("not_found");
     const phone = partnerPhone10(input.payerPhone);
     if (!phone) throw new RequestError("phone_invalid");
     if (now >= shopInstant(input.date, input.time)) throw new RequestError("past_time");
@@ -147,7 +150,7 @@ export function createRequest(
     const cardMessage = input.cardMessage?.trim();
     const fulfillment: PartnerRequest["fulfillment"] = {
       method: "delivery",
-      recipient: { name: input.recipientName, phone: current.phone ?? "" },
+      recipient: { name: input.recipientName, phone: current.phone ?? sender.phone },
       address: input.address,
       window: { date: input.date, slot: slotForTime(input.time), time: input.time },
       ...(cardMessage ? { cardMessage } : {}),
@@ -181,22 +184,28 @@ export function getRequestByCode(code: string, now: Date = new Date()): PartnerR
   return row ? toRequest(row, now) : null;
 }
 
-/** Every one still waiting, and the rest of the last 30 days, newest first. */
+/**
+ * Newest first, each one until 30 days after the later of its creation and its
+ * delivery day. One still waiting is always due today or later, so it is in.
+ */
 export function listRequests(homeId: string, now: Date = new Date()): PartnerRequest[] {
   runMigrations();
-  const since = new Date(now.getTime() - LIST_DAYS * DAY_MS).toISOString();
   const rows = getDb()
     .prepare(
-      `SELECT * FROM partner_requests WHERE home_id = ? AND (created_at >= ? OR status = 'waiting')
+      `SELECT * FROM partner_requests WHERE home_id = ? AND (created_at >= ? OR window_date >= ?)
         ORDER BY created_at DESC, rowid DESC`,
     )
-    .all(homeId, since) as Row[];
-  return rows.map((r) => toRequest(r, now)).filter((r) => r.state === "waiting" || r.createdAt >= since);
+    .all(
+      homeId,
+      new Date(now.getTime() - LIST_DAYS * DAY_MS).toISOString(),
+      addDaysStr(shopDateStr(now), -LIST_DAYS),
+    ) as Row[];
+  return rows.map((r) => toRequest(r, now));
 }
 
 /** The agreed delivery time: from then on the link stops charging. */
-export function payCutoff(r: PartnerRequest): Date {
+export function payCutoff(r: Pick<PartnerRequest, "fulfillment">): Date {
   const { date, time } = r.fulfillment.window;
-  if (!time) throw new Error(`partner request ${r.id} has no delivery time`);
+  if (!time) throw new Error("partner request without a delivery time");
   return shopInstant(date, time);
 }

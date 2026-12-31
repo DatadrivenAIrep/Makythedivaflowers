@@ -36,6 +36,14 @@ export function listPeople(homeId: string): PartnerPerson[] {
   return rows.map(toPerson);
 }
 
+/** Someone who still has access to this home. Never migrates: the caller must have. */
+export function readPerson(homeId: string, personId: string): PartnerPerson | null {
+  const row = getDb()
+    .prepare("SELECT * FROM funeral_home_people WHERE id = ? AND home_id = ? AND removed_at IS NULL")
+    .get(personId, homeId) as Row | undefined;
+  return row ? toPerson(row) : null;
+}
+
 export function addPerson(
   homeId: string,
   input: { name: string; phone: string; locale: PartnerPerson["locale"] },
