@@ -8,6 +8,8 @@ import StaleNotice from "./StaleNotice";
 export type Ask = {
   title: string;
   confirm: string;
+  /** For when «Cancel» could be read as the action itself. */
+  dismiss?: string;
   body: React.ReactNode;
   run: () => Promise<unknown>;
   danger?: boolean;
@@ -21,7 +23,7 @@ export default function ConfirmDialog({ ask, busy, stale = false, onReload, onCl
     <Modal title={ask.title} closeLabel={t("close")} onClose={onClose} dismissible={!busy} footer={
       <div className="flex flex-wrap justify-end gap-2">
         {stale && onReload && <StaleNotice onReload={onReload} />}
-        <AdminButton disabled={busy} onClick={onClose}>{t("cancel")}</AdminButton>
+        <AdminButton disabled={busy} onClick={onClose}>{ask.dismiss ?? t("cancel")}</AdminButton>
         {/* It closes after one try: what came of it shows where it was asked. */}
         <AdminButton variant={ask.danger ? "dangerSolid" : "primary"} disabled={busy || stale} onClick={() => void ask.run()}>{ask.confirm}</AdminButton>
       </div>

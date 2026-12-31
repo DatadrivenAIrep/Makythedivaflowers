@@ -7,7 +7,7 @@ import { getPartnerDetail } from "@/lib/funeral-partner-overview";
 import { PartnerError } from "@/lib/funeral-partners";
 import { NoticeError } from "@/lib/partner-notices";
 import { PeopleError } from "@/lib/partner-people";
-import { RequestError } from "@/lib/partner-requests";
+import { RequestError, getRequest, type PartnerRequest } from "@/lib/partner-requests";
 import { ReferralError } from "@/lib/referral-storage";
 import { shopDateStr } from "@/lib/tv-slots";
 
@@ -38,6 +38,12 @@ export function domainError(e: unknown): Response {
     e.code === "person_not_found" ||
     ((e instanceof PartnerError || e instanceof PeopleError) && e.code === "partner_not_found");
   return errorResponse(e.code, missing ? 404 : 409);
+}
+
+/** Another home's request answers like one that does not exist. */
+export function requestOf(homeId: string, requestId: string): PartnerRequest | null {
+  const request = getRequest(requestId);
+  return request?.homeId === homeId ? request : null;
 }
 
 /** `extra` tells what the request did, beside the home as it now is. */

@@ -11,7 +11,7 @@ import Result, { type Outcome } from "@/components/admin/ui/Result";
 import { money } from "@/components/admin/ui/money";
 import type { Adjustment, MonthView } from "@/lib/commission-ledger";
 import type { CommissionStatement, Correction } from "@/lib/commission-statements";
-import type { PartnerDetail } from "@/lib/funeral-partner-overview";
+import type { PanelRequest, PartnerDetail } from "@/lib/funeral-partner-overview";
 import type { NoticeResult } from "@/lib/partner-notices";
 import { formatPhoneUS } from "@/lib/format";
 import { formatDateOnly } from "@/lib/format-datetime";
@@ -26,6 +26,7 @@ import MonthCard, { useReason } from "./MonthCard";
 import PartnerStatusTag from "./PartnerStatusTag";
 import PayoutModal from "./PayoutModal";
 import PeopleCard, { type NewPerson } from "./PeopleCard";
+import RequestsCard from "./RequestsCard";
 import StatementsCard from "./StatementsCard";
 import TermsCard, { type StatusAction } from "./TermsCard";
 import { useTermsSentence } from "./TermsFields";
@@ -34,7 +35,7 @@ import { monthName, signedMoney, totalMoney, type Locale } from "./shared";
 
 type Props = { locale: Locale; initial: PartnerDetail };
 /** Which block was pressed: what came of it shows there. */
-type Place = "corrections" | `month:${string}` | "statements" | "people" | "home" | "agreement";
+type Place = "requests" | "corrections" | `month:${string}` | "statements" | "people" | "home" | "agreement";
 /** `refused`: the server said no, so nothing was written. */
 type Result = "done" | "refused" | "unknown";
 
@@ -133,7 +134,7 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         setFlash({ at, ...(typeof said === "string" ? { ok: true, text: said } : said) });
         result = "done";
       } else {
-        const key = await errorKey(res);
+        const key = await errorKey(res, at === "requests" ? "request" : undefined);
         // A server error without a reason may have written it before failing.
         result = res.status >= 500 && key === "error_generic" ? "unknown" : "refused";
         // The general message says the phone can be left empty; a person's cannot.
@@ -272,6 +273,31 @@ export default function PartnerDetailView({ locale, initial }: Props) {
     );
   }
 
+  /** `sent` is about this very press; what the row says is about the last one that went out. */
+  function resendOutcome(fresh: PartnerDetail, name: string): Outcome {
+    const { request, sent, smsOff } = fresh as PartnerDetail & { request: PanelRequest; sent: boolean };
+    if (!sent) return { ok: false, text: t("request_again_no") };
+    if (smsOff) return { ok: false, text: t("request_again_dry_run") };
+    if (request.send.outcome !== "sent") return { ok: false, text: t("request_again_unconfirmed") };
+    return { ok: true, text: t("request_again_sent", { name }) };
+  }
+
+  const resend = (r: PanelRequest) =>
+    act("requests", "POST", `${api}/requests/${r.id}/resend`, undefined, (fresh) => resendOutcome(fresh, r.payerName));
+
+  function askCancelRequest(r: PanelRequest) {
+    confirm(
+      {
+        title: t("request_cancel"),
+        confirm: t("request_cancel_yes"),
+        dismiss: t("request_cancel_no"),
+        danger: true,
+        body: (<><p>{t("request_cancel_about", { name: r.recipientName })}</p><p>{t("request_cancel_silent", { payer: r.payerName })}</p></>),
+      },
+      "requests", "POST", `${api}/requests/${r.id}/cancel`, undefined, t("request_canceled", { name: r.recipientName }),
+    );
+  }
+
   const addPerson = async (person: NewPerson) =>
     (await act("people", "POST", `${api}/people`, person, t("person_added", { name: person.name }))).result === "done";
 
@@ -366,6 +392,9 @@ export default function PartnerDetailView({ locale, initial }: Props) {
         {/* A failed press already says it, with the same button, where it was pressed. */}
         {stale && failure === null && <Notice action={retry}>{t("list_stale")}</Notice>}
         <Result outcome={orphan} className="" />
+
+        <RequestsCard locale={locale} requests={data.requests} active={partner.status === "active"} smsOff={data.smsOff}
+          busy={locked} outcome={outcome("requests")} onResend={(r) => void resend(r)} onCancel={askCancelRequest} />
 
         <CorrectionsNotice locale={locale} corrections={data.corrections} busy={locked} outcome={outcome("corrections")} onResolve={askResolve} />
 

@@ -101,6 +101,17 @@ type ReqRow = { id: string; body: string; created_at: string; payer_phone: strin
 
 type NameForResult = { key: string; name?: string; phone: string; customerId?: string };
 
+function requestPayerName(phone10: string): string | undefined {
+  const row = getDb()
+    .prepare(
+      `SELECT r.payer_name FROM partner_requests r JOIN partner_request_sends s ON s.request_id = r.id
+        WHERE r.payer_phone = ? AND s.status = 'sent' AND s.error IS NULL
+        ORDER BY s.created_at DESC LIMIT 1`,
+    )
+    .get(phone10) as { payer_name: string } | undefined;
+  return row?.payer_name;
+}
+
 /**
  * Resolve an event's grouping key. When it already carries a `customerId`
  * (set at dispatch/webhook time from an exact or fuzzy phone match), key on
@@ -110,6 +121,9 @@ type NameForResult = { key: string; name?: string; phone: string; customerId?: s
  * before falling back to a bare phone key. This folds a phone-keyed event
  * into the matching customer's thread instead of fragmenting it into a
  * second, unnamed conversation.
+ *
+ * Someone who only received the payment link of a funeral home's request is not
+ * a customer yet: they go by the name the home gave.
  *
  * `phoneCache` memoizes the no-customerId branch per `fetchEvents` call so
  * repeated events from the same unlinked phone number only hit the DB once.
@@ -129,7 +143,7 @@ function nameFor(
   const byPhone = getByPhoneUS(phone);
   const resolved: NameForResult = byPhone
     ? { key: byPhone.id, name: byPhone.name, phone: byPhone.phone, customerId: byPhone.id }
-    : { key: cacheKey, phone };
+    : { key: cacheKey, phone, name: requestPayerName(cacheKey) };
   phoneCache.set(cacheKey, resolved);
   return resolved;
 }

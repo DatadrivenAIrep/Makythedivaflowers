@@ -81,7 +81,9 @@ function Referral({ order, referral, state, onChanged }: Props) {
   const offered = (homes ?? []).filter((h) => h.partnerStatus === "active" || h.id === referral?.homeId);
   // A shop with no partners, or still loading, gets no empty box.
   if (!referral && !failedList && offered.length === 0 && !suggested) return null;
-  const unconfirmed = !!referral && state?.confirmedByShop === false;
+  // The director put it together, so nothing is left to confirm, unless the home seems to have paid for it itself.
+  const sentByDirector = referral?.via === "director" && !(referral.buyerLooksLikeHome && !state?.confirmedByShop);
+  const unconfirmed = !!referral && state?.confirmedByShop === false && !sentByDirector;
   // Nobody has said yet, or it could not be read: that is not the same as a saved «No».
   const unanswered = !referral && (!state || !!state.suggestedHomeId);
 
@@ -89,7 +91,7 @@ function Referral({ order, referral, state, onChanged }: Props) {
     <section aria-label={t("title")}>
       <Card className="space-y-3 text-[15px] text-ink">
         <h3 className="font-display text-lg font-medium leading-tight">{t("title")}</h3>
-        {referral && <p className="font-medium [overflow-wrap:anywhere]">{t("referred_by", { name: referral.homeName, via: th(`via_${referral.via}`) })}</p>}
+        {referral && <p className="font-medium [overflow-wrap:anywhere]">{sentByDirector ? t("sent_by_director", { name: referral.homeName }) : t("referred_by", { name: referral.homeName, via: th(`via_${referral.via}`) })}</p>}
         {referral?.buyerLooksLikeHome && !state?.confirmedByShop && <p className={WARNING}>{t("buyer_is_home")}</p>}
         {state?.inStatement && <p className={WARNING}>{t("month_closed")}</p>}
         {unconfirmed && (

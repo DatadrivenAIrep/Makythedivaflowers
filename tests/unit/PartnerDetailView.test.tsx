@@ -3,7 +3,7 @@ import { act, render, screen, fireEvent, waitFor, within } from "@testing-librar
 import { NextIntlClientProvider } from "next-intl";
 import esMessages from "@/messages/es.json";
 import PartnerDetailView from "@/components/admin/funeral-homes/PartnerDetailView";
-import type { PartnerDetail } from "@/lib/funeral-partner-overview";
+import type { PanelRequest, PartnerDetail } from "@/lib/funeral-partner-overview";
 import type { CommissionStatement } from "@/lib/commission-statements";
 import type { MonthLine, MonthView, ReferredOrder } from "@/lib/commission-ledger";
 
@@ -52,7 +52,7 @@ const detail = (over: Partial<PartnerDetail> = {}): PartnerDetail => ({
   months: [month("2027-03")], pending: [], statements: [], corrections: [],
   termsApplyFrom: "2027-04", paidThisYearCents: 0, buyerIsHome: [], people: [],
   portalUrl: "https://x.test/en/partners", portalOpen: true, notices: [], noticeTexts: {},
-  optedOut: [], smsOff: false, textsFrom: "+15165550188", ...over,
+  optedOut: [], smsOff: false, textsFrom: "+15165550188", requests: [], ...over,
 });
 
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
@@ -907,5 +907,157 @@ describe("personas del portal y aviso", () => {
     unmount();
     wrap(ready({ noticeTexts: {}, portalOpen: false }));
     expect(screen.queryByRole("button", { name: /Avisar/ })).toBeNull();
+  });
+});
+
+describe("esperando pago", () => {
+  const LINK = "https://x.test/p/AbCdEfGh";
+  const waiting = (over: Partial<PanelRequest> = {}): PanelRequest => ({
+    id: "r1", code: "AbCdEfGh", soon: null, titles: [{ en: "Standing heart", es: "Corazón de pie", qty: 2 }], totalCents: 27_150,
+    recipientName: "Rosa Ejemplo", dueDate: "2027-03-12", dueTime: "14:00", payerName: "Pablo Ejemplo", payerPhone: "5165550120",
+    state: "waiting", send: { outcome: "sent", resendsLeft: 3, canResendAt: null }, payUrl: LINK,
+    sentAt: "2027-03-10T14:00:00.000Z", sentBy: "Dora Ejemplo", ...over,
+  });
+  const send = (over: Partial<PanelRequest["send"]>) => waiting({ send: { outcome: "sent", resendsLeft: 3, canResendAt: null, ...over } });
+  const paused = { ...detail().partner, status: "paused" as const };
+  const card = () => within(screen.getByRole("region", { name: "Esperando pago" }));
+  const button = (name: RegExp) => card().getByRole("button", { name });
+  const RESEND = /^Reenviar/;
+  const answerWith = (request: PanelRequest, extra: object = {}) => ({ ...detail({ requests: [request] }), request, ...extra });
+
+  it("muestra lo mismo que ve el director", () => {
+    wrap(detail({ requests: [waiting({ soon: "tomorrow" })] }));
+    const row = card().getByRole("listitem");
+    for (const text of ["2 × Corazón de pie", "$271.50", "En memoria de Rosa Ejemplo", "viernes, 12 de marzo", "Paga Pablo Ejemplo · (516) 555-0120", "Lo envió Dora Ejemplo", "Mensaje de texto enviado.", "Mañana"]) {
+      expect(row).toHaveTextContent(text);
+    }
+    expect(button(RESEND)).toHaveTextContent("Reenviar (quedan 3)");
+  });
+
+  it("sin solicitudes no ocupa lugar; canceladas y vencidas quedan aparte y sin botones", () => {
+    const { unmount } = wrap(detail());
+    expect(screen.queryByRole("region", { name: "Esperando pago" })).toBeNull();
+    unmount();
+    wrap(detail({ requests: [waiting({ state: "canceled", payUrl: null }), waiting({ id: "r2", state: "expired", payUrl: null })] }));
+    expect(card().getByText("Ningún pedido espera pago.")).toBeInTheDocument();
+    expect(card().getByText("Cancelados o vencidos (2)")).toBeInTheDocument();
+    expect(card().getByText("Vencido: pasó la hora de entrega sin pago")).toBeInTheDocument();
+    expect(card().queryByRole("button")).toBeNull();
+  });
+
+  it("un doble toque reenvía una vez y dice que salió", async () => {
+    const after = send({ resendsLeft: 2, canResendAt: "2027-03-10T15:02:00.000Z" });
+    const mock = stub(() => json(answerWith(after, { sent: true })));
+    wrap(detail({ requests: [waiting()] }));
+    const resend = button(RESEND);
+    act(() => { resend.click(); resend.click(); });
+    expect(await card().findByRole("status")).toHaveTextContent("Enviamos el link otra vez a Pablo Ejemplo.");
+    expect(writes(mock).map(([url]) => url)).toEqual(["/api/admin/funeral-homes/fh_1/requests/r1/resend"]);
+    expect(button(RESEND)).toBeDisabled();
+    expect(card().getByText(/^Desde las 10:02.* puedes reenviarlo\.$/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["no salió nada esta vez", send({}), false, detail().smsOff, "Esta vez no se envió"],
+    ["sin confirmar", send({ outcome: "unconfirmed" }), true, false, "Es posible que haya llegado"],
+    ["modo prueba", send({}), true, true, "Modo prueba: no salió ningún mensaje."],
+  ])("%s: no dice que se envió", async (_name, after, sent, smsOff, text) => {
+    stub(() => json({ ...answerWith(after, { sent }), smsOff }));
+    wrap(detail({ requests: [waiting()], smsOff }));
+    fireEvent.click(button(RESEND));
+    expect(await card().findByRole("alert")).toHaveTextContent(text);
+    expect(card().queryByText(/Enviamos/)).toBeNull();
+  });
+
+  it("un bloqueo o un fallo también se dice", async () => {
+    stub(() => json(answerWith(send({ outcome: "blocked" }), { sent: false })));
+    wrap(detail({ requests: [waiting()] }));
+    fireEvent.click(button(RESEND));
+    expect(await card().findByRole("alert")).toHaveTextContent("Esta vez no se envió");
+    expect(card().getByRole("listitem")).toHaveTextContent("Este número no recibe nuestros mensajes");
+  });
+
+  it("dice por qué no se puede reenviar: sin reenvíos, demasiado pronto o convenio en pausa", () => {
+    const show = (request: PanelRequest, over: Partial<PartnerDetail> = {}) => wrap(detail({ requests: [request], ...over }));
+    let view = show(send({ resendsLeft: 0 }));
+    expect(button(RESEND)).toBeDisabled();
+    expect(card().getByText(/Ya no quedan reenvíos/)).toBeInTheDocument();
+    view.unmount();
+    view = show(send({ canResendAt: "2027-03-10T14:59:00.000Z" }));
+    expect(button(RESEND)).toBeEnabled();
+    view.unmount();
+    show(waiting(), { partner: paused });
+    expect(button(RESEND)).toBeDisabled();
+    expect(card().getByText(/convenio no está activo/)).toBeInTheDocument();
+    expect(button(/^Copiar link/)).toBeEnabled();
+    expect(button(/^Cancelar pedido/)).toBeEnabled();
+  });
+
+  it("copia el link, y sin portapapeles lo deja seleccionado", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    wrap(detail({ requests: [waiting()] }));
+    fireEvent.click(button(/^Copiar link/));
+    expect(await card().findByText("Link copiado.")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(LINK);
+    writeText.mockRejectedValue(new Error("no"));
+    fireEvent.click(button(/^Copiar link/));
+    const field = await card().findByRole("textbox", { name: "Link de pago" }) as HTMLTextAreaElement;
+    expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(LINK);
+  });
+
+  it("cancelar pide confirmación, y una sola petición", async () => {
+    const gone = waiting({ state: "canceled", payUrl: null });
+    const mock = stub(() => json(answerWith(gone)));
+    wrap(detail({ requests: [waiting()] }));
+    fireEvent.click(button(/^Cancelar pedido/));
+    expect(writes(mock)).toHaveLength(0);
+    expect(dialog()).toHaveTextContent("Rosa Ejemplo");
+    expect(dialog()).toHaveTextContent("No le avisamos a Pablo Ejemplo");
+    expect(within(dialog()).getByRole("button", { name: "Dejarlo" })).toBeInTheDocument();
+    doubleTap("Sí, cancelar el pedido");
+    expect(await card().findByRole("status")).toHaveTextContent("El pedido en memoria de Rosa Ejemplo quedó cancelado.");
+    expect(writes(mock).map(([url]) => url)).toEqual(["/api/admin/funeral-homes/fh_1/requests/r1/cancel"]);
+    expect(card().getByText("Cancelado")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["already_paid", 409, "La familia ya pagó"],
+    ["stripe_unavailable", 503, "No se canceló"],
+  ])("cancelar y %s: lo explica y vuelve a leer", async (error, status, text) => {
+    stub((_, init) => (init?.method ? json({ error }, status) : json(detail())));
+    wrap(detail({ requests: [waiting()] }));
+    fireEvent.click(button(/^Cancelar pedido/));
+    press("Sí, cancelar el pedido");
+    // Paid, it leaves the list, and what happened is still said.
+    expect(await card().findByRole("alert")).toHaveTextContent(text);
+  });
+
+  it("lo que pasó se dice en el pedido que se tocó, y arriba si ya no está en la lista", async () => {
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    const two = [waiting(), waiting({ id: "r2", recipientName: "Luis Ejemplo" })];
+    stub((url) => json(url.endsWith("/resend")
+      ? { ...detail({ requests: two }), request: two[1], sent: true }
+      : { ...detail({ requests: [two[0], { ...two[1], state: "canceled", payUrl: null }] }), request: two[1] }));
+    wrap(detail({ requests: two }));
+    fireEvent.click(button(/^Reenviar.*Luis/));
+    const said = await card().findByRole("status");
+    expect(said.closest("li")).toHaveTextContent("Luis Ejemplo");
+    expect(scrolled).not.toHaveBeenCalled();
+    fireEvent.click(button(/^Cancelar pedido.*Luis/));
+    press("Sí, cancelar el pedido");
+    await waitFor(() => expect(card().getByRole("status")).toHaveTextContent("Luis Ejemplo quedó cancelado"));
+    expect(card().getByRole("status").closest("li")).toBeNull();
+    expect(scrolled).toHaveBeenCalled();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
+  it("avisa que los mensajes están apagados solo si hay alguno esperando", () => {
+    const { unmount } = wrap(detail({ requests: [waiting()], smsOff: true }));
+    expect(card().getByText(/apagados o en modo prueba/)).toBeInTheDocument();
+    unmount();
+    wrap(detail({ requests: [waiting({ state: "canceled", payUrl: null })], smsOff: true }));
+    expect(card().queryByText(/apagados o en modo prueba/)).toBeNull();
   });
 });

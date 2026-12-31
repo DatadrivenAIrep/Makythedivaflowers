@@ -154,6 +154,29 @@ describe("referido en la orden", () => {
     expect(screen.queryByRole("option", { name: "Sin responder" })).toBeNull();
   });
 
+  describe("armado por el director", () => {
+    const director = { ...referral, via: "director" as const };
+    const open = { ...state, confirmedByShop: false };
+
+    it("dice qué funeraria lo envió y no pide confirmar nada", async () => {
+      stub();
+      wrap({ referral: director, state: open });
+      expect(screen.getByText("Roslyn armó este pedido en su portal y le envió el link a la familia. Lleva comisión.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Confirmar/ })).toBeNull();
+      expect(screen.queryByText(/Referido por/)).toBeNull();
+      await screen.findByRole("option", { name: "Mineola" });
+      expect(select()).toHaveValue("fh_1");
+    });
+
+    it("si lo pagó la propia funeraria, la comisión sí espera a Maky", () => {
+      stub();
+      wrap({ referral: { ...director, buyerLooksLikeHome: true }, state: open });
+      expect(screen.getByText(PAID)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Confirmar referido" })).toBeInTheDocument();
+      expect(screen.queryByText(/Lleva comisión\.$/)).toBeNull();
+    });
+  });
+
   it("confirmado por la tienda, ya no pide confirmar la comisión", () => {
     stub();
     wrap({ referral: { ...referral, buyerLooksLikeHome: true } });

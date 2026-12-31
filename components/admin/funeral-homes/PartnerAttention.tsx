@@ -8,6 +8,7 @@ import Notice from "@/components/admin/ui/Notice";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import StatusTag from "@/components/admin/ui/StatusTag";
 import { money } from "@/components/admin/ui/money";
+import { formatClock } from "@/lib/format";
 import { formatDateOnly } from "@/lib/format-datetime";
 import type { Overview } from "@/lib/funeral-partner-overview";
 import { shopDateStr } from "@/lib/tv-slots";
@@ -70,6 +71,23 @@ export default function PartnerAttention({ locale, data, onAnswered, onOpenOrder
 
   return (
     <>
+      {data.unpaidSoon.length > 0 && (
+        <Block title={t("unpaid_soon_title")}>
+          {data.unpaidSoon.map((r) => (
+            <li key={r.requestId} className={ROW}>
+              <div className="min-w-0 flex-[1_1_240px] [overflow-wrap:anywhere]">
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <Link href={href(r.homeId)} className={LINK}>{r.homeName}</Link>
+                  <StatusTag tone={r.soon === "today" ? "urgent" : "attention"}>{t(`request_${r.soon}`)}, {formatClock(r.dueTime, locale)}</StatusTag>
+                </div>
+                <p className="text-mute-600">{t("request_for", { name: r.recipientName })} · {t("request_payer", { name: r.payerName })}</p>
+              </div>
+              <span className="ml-auto whitespace-nowrap text-right font-display text-lg text-ink">{money(r.totalCents)}</span>
+            </li>
+          ))}
+        </Block>
+      )}
+
       {data.possible.length > 0 && (
         <Block title={t("possible_title")}>
           {data.possible.map((p) => {

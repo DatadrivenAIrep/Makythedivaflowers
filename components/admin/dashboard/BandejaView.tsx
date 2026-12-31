@@ -84,7 +84,7 @@ export default function BandejaView({ locale }: { locale: string }) {
 
   const { queue, feed, attention, deliveriesToday, lastUpdated, error, refresh } = useDashboardPolling({ onNewItem });
   // SMS replies get their own card; orders have the pending queue below.
-  const newRequests = (attention?.items ?? []).filter((item) => item.kind === "inquiry" || item.kind === "contact");
+  const newRequests = (attention?.items ?? []).filter((item) => item.kind === "inquiry" || item.kind === "contact" || item.kind === "partner_request");
   const unreadSms = (attention?.items ?? []).filter((item) => item.kind === "sms");
 
   const smsTotal = unreadSmsTotal(attention);
@@ -206,7 +206,7 @@ export default function BandejaView({ locale }: { locale: string }) {
 
             <div className="min-w-0 space-y-4">
               <SmsInboxWidget locale={locale} items={unreadSms} loaded={loaded} />
-              <NewRequests items={newRequests} loaded={loaded} onOpen={setAttnId} />
+              <NewRequests locale={locale} items={newRequests} loaded={loaded} onOpen={setAttnId} />
               <ReceivablesSection locale={locale} version={receivablesVersion} onOpen={(id) => setDrawerOrderId(id)} onTotal={setOwedCents} />
               <ActivityFeed events={feed} loaded={loaded} timeOf={timeOf} onOpen={setDrawerOrderId} />
             </div>

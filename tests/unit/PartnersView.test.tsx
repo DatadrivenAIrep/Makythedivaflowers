@@ -23,9 +23,9 @@ const home: PartnerRow = {
   id: "fh_1", name: "Roslyn Funeral Home",
   address: { street1: "75 Mineola Ave", city: "Roslyn Heights", state: "NY", zip: "11577", country: "US" },
   status: "active", slug: "roslyn", startedOn: "2027-01-01", endedOn: null, w9Received: false, notes: null,
-  monthSalesCents: 620_000, monthCommissionCents: 136_000, pendingCents: 0, dueCents: 45_050,
+  monthSalesCents: 620_000, monthCommissionCents: 136_000, pendingCents: 0, dueCents: 45_050, waitingRequests: 0,
 };
-const EMPTY: Overview = { partners: [], candidates: [], possible: [], undelivered: [], toClose: [], toPay: [] };
+const EMPTY: Overview = { partners: [], candidates: [], possible: [], undelivered: [], toClose: [], toPay: [], unpaidSoon: [] };
 const possible = {
   orderId: "o_maybe", orderNumber: 41, createdAt: "2027-01-30T15:00:00.000Z",
   recipientName: "Familia Pérez", homeId: "fh_1", homeName: "Roslyn Funeral Home",
@@ -79,6 +79,34 @@ describe("lista", () => {
     expect(screen.getByText(/Todavía no hay funerarias asociadas/)).toBeInTheDocument();
     expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
     expect(screen.queryByText(/Este mes/)).toBeNull();
+  });
+});
+
+describe("pedidos sin pagar", () => {
+  const soon = {
+    homeId: "fh_1", homeName: home.name, requestId: "r1", soon: "today" as const, dueTime: "14:00",
+    recipientName: "Rosa Ejemplo", payerName: "Pablo Ejemplo", totalCents: 27_150,
+  };
+
+  it("dice cuántos esperan pago en cada funeraria, y nada donde no hay", () => {
+    wrap({ ...EMPTY, partners: [{ ...home, waitingRequests: 2 }, { ...home, id: "fh_2", name: "Otra", waitingRequests: 1 }, { ...home, id: "fh_3", name: "Tercera" }] });
+    const row = (name: string) => screen.getByRole("link", { name }).closest("tr")!;
+    expect(row(home.name)).toHaveTextContent("2 pedidos esperan pago");
+    expect(row("Otra")).toHaveTextContent("1 pedido espera pago");
+    expect(row("Tercera")).not.toHaveTextContent(/esperan? pago/);
+  });
+
+  it("los de hoy y mañana van primero que cualquier otro aviso", () => {
+    wrap({ ...FULL, unpaidSoon: [soon, { ...soon, requestId: "r2", soon: "tomorrow", dueTime: "09:30" }] });
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Sin pagar, para hoy o mañana");
+    const [today, tomorrow] = within(screen.getByRole("heading", { name: "Sin pagar, para hoy o mañana" }).closest("div")!.parentElement!).getAllByRole("listitem");
+    expect(within(today).getByRole("link", { name: home.name })).toHaveAttribute("href", "/es/admin/funeral-homes/fh_1");
+    expect(today).toHaveTextContent(/Hoy, 2:00\sp\.\s?m\./);
+    expect(today).toHaveTextContent("En memoria de Rosa Ejemplo · Paga Pablo Ejemplo");
+    expect(today).toHaveTextContent("$271.50");
+    expect(today.querySelector("[data-tone]")).toHaveAttribute("data-tone", "urgent");
+    expect(tomorrow).toHaveTextContent(/Mañana, 9:30\sa\.\s?m\./);
+    expect(tomorrow.querySelector("[data-tone]")).toHaveAttribute("data-tone", "attention");
   });
 });
 

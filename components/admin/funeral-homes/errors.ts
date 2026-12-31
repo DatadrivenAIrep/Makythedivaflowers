@@ -10,9 +10,13 @@ const EXPLAINED = [
   "statement_void", "portal_closed", "no_people", "sms_disabled",
 ];
 
+/** What the panel explains about a request that waits for payment. */
+const ABOUT_REQUEST = ["already_paid", "stripe_unavailable", "not_active", "not_waiting", "not_found"];
+
 /** The message key for an answer that was not ok. */
-export async function errorKey(res: Response): Promise<string> {
+export async function errorKey(res: Response, about?: "request"): Promise<string> {
   if (res.status === 401) return "error_session";
   const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+  if (about && error && ABOUT_REQUEST.includes(error)) return `request_error_${error}`;
   return error && EXPLAINED.includes(error) ? `error_${error}` : "error_generic";
 }

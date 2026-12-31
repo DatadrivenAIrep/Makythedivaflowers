@@ -147,6 +147,6 @@ export async function buildTvBoard(now: Date = new Date()): Promise<TvBoardRespo
   const paidEvents = events
     .filter((e) => e.kind === "paid")
     .map((e) => ({ orderId: e.orderId, at: e.at, recipientName: e.recipientName }));
-  const attention = await getAttention();
+  const attention = await getAttention({ partnerRequests: false });
   return { ...data, generatedAt: now.toISOString(), shopDate: today, paidEvents, attention };
 }

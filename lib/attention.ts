@@ -2,9 +2,10 @@ import "server-only";
 import { getPendingQueue } from "@/lib/order-queue";
 import { listUnacknowledged, type Inquiry } from "@/lib/inquiry-storage-db";
 import { listUnreadConversations } from "@/lib/conversation-storage";
+import { dueSoon, waitingRequests } from "@/lib/partner-requests";
 import type { Order } from "@/types/order";
 
-export type AttentionKind = "order" | "inquiry" | "contact" | "sms";
+export type AttentionKind = "order" | "inquiry" | "contact" | "sms" | "partner_request";
 
 export type AttentionItem = {
   kind: AttentionKind;
@@ -16,11 +17,12 @@ export type AttentionItem = {
   preview?: string; // newest unread reply
   count?: number; // unread replies in the conversation
   conversationKey?: string; // opens /admin/messages?c=<key>
+  href?: string; // kind === "partner_request" only: the home's page, without the language
 };
 
 export type AttentionSnapshot = {
-  items: AttentionItem[]; // newest first
-  counts: { orders: number; inquiries: number; contacts: number; sms: number; total: number };
+  items: AttentionItem[]; // unpaid requests by due time, then newest first
+  counts: { orders: number; inquiries: number; contacts: number; sms: number; partnerRequests: number; total: number };
   generatedAt: string;
 };
 
@@ -43,7 +45,25 @@ function inquiryLabel(i: Inquiry): string {
   return `${prefix} · ${i.contactName}`;
 }
 
-export async function getAttention(): Promise<AttentionSnapshot> {
+const SOON_ES = { today: "hoy", tomorrow: "mañana" } as const;
+
+/** What a family has not paid and is due today or tomorrow. */
+function unpaidRequestItems(): AttentionItem[] {
+  const now = new Date();
+  return waitingRequests(now).flatMap((r): AttentionItem[] => {
+    const soon = dueSoon(r, now);
+    return soon ? [{
+      kind: "partner_request",
+      id: `partner_request:${r.id}`,
+      createdAt: r.createdAt,
+      label: `Sin pagar · ${r.homeName} · ${SOON_ES[soon]} ${r.fulfillment.window.time}`,
+      href: `/admin/funeral-homes/${r.homeId}`,
+    }] : [];
+  });
+}
+
+/** The workshop's TV asks without `partnerRequests`: unpaid, they are not work yet. */
+export async function getAttention({ partnerRequests = true } = {}): Promise<AttentionSnapshot> {
   const queue = await getPendingQueue();
   const inquiries = listUnacknowledged(["wedding", "event"]);
   const contacts = listUnacknowledged(["contact"]);
@@ -80,9 +100,13 @@ export async function getAttention(): Promise<AttentionSnapshot> {
     conversationKey: c.key,
   }));
 
+  const requestItems = partnerRequests ? unpaidRequestItems() : [];
+
   const items = [...orderItems, ...inquiryItems, ...contactItems, ...smsItems].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+  // These run out: what is due first goes on top.
+  items.unshift(...requestItems);
 
   return {
     items,
@@ -91,6 +115,7 @@ export async function getAttention(): Promise<AttentionSnapshot> {
       inquiries: inquiryItems.length,
       contacts: contactItems.length,
       sms: smsItems.length,
+      partnerRequests: requestItems.length,
       total: items.length,
     },
     generatedAt: new Date().toISOString(),

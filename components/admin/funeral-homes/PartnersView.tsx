@@ -78,6 +78,7 @@ export default function PartnersView({ locale, initial }: Props) {
                   <tr key={p.id} className="border-b border-admin-line align-top transition-colors last:border-0 hover:bg-admin-soft @3xl:align-middle [&>td]:px-4 [&>td]:py-2.5 @3xl:[&>td]:px-5">
                     <td>
                       <Link href={`/${locale}/admin/funeral-homes/${p.id}`} className="inline-flex min-h-11 min-w-11 items-center font-bold text-ink underline decoration-ink/25 underline-offset-[3px] [overflow-wrap:anywhere] hover:decoration-ink">{p.name}</Link>
+                      {p.waitingRequests > 0 && <p className="mb-1 text-[13px] font-bold text-admin-attention-ink">{t("waiting_count", { count: p.waitingRequests })}</p>}
                       {/* Narrow cards have no room for the other columns. */}
                       <div className="@3xl:hidden">
                         <PartnerStatusTag status={p.status} />

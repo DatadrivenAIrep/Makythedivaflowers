@@ -129,3 +129,15 @@ it("retrying, and marking a card paid, bring «Por cobrar» up to date too", asy
   fireEvent.click(await screen.findByRole("button", { name: "action_mark_paid" }));
   await waitFor(() => expect(stat("receivables")).toHaveTextContent("$402.50"));
 });
+
+it("a funeral home's unpaid order is among the new requests and opens that home", async () => {
+  mockRoutes({
+    "/attention": () => Response.json({ items: [{
+      kind: "partner_request", id: "partner_request:r1", createdAt: "2026-05-25T08:00:00Z",
+      label: "Sin pagar · Funeraria Uno · hoy 14:00", href: "/admin/funeral-homes/fh_1",
+    }], generatedAt: "x" }),
+  });
+  render(<BandejaView locale="es" />);
+  expect(await screen.findByRole("link", { name: "Sin pagar · Funeraria Uno · hoy 14:00" })).toHaveAttribute("href", "/es/admin/funeral-homes/fh_1");
+  expect(screen.queryByText("no_new_requests")).toBeNull();
+});

@@ -13,6 +13,9 @@ import {
 } from "@/lib/funeral-partners";
 import { askedForNoTexts, listNotices, noticeText, type NoticeSummary } from "@/lib/partner-notices";
 import { listPeople, portalOpen } from "@/lib/partner-people";
+import type { SendState } from "@/lib/partner-request-sms";
+import { portalRequest, type PortalRequest } from "@/lib/partner-request-view";
+import { dueSoon, listRequests, waitingRequests, type DueSoon, type PartnerRequest } from "@/lib/partner-requests";
 import { buttonSnippet, referralQrUrl, referralUrl } from "@/lib/referral-link";
 import { siteBaseUrl } from "@/lib/site-url";
 import { ordersBoughtByHome, possibleReferrals, type PossibleReferral } from "@/lib/referral-storage";
@@ -22,6 +25,8 @@ import type { OrderFulfillment } from "@/types/order";
 
 export type PartnerRow = Partner & {
   monthSalesCents: number; monthCommissionCents: number; pendingCents: number; dueCents: number;
+  /** Sent to a family that can still pay. */
+  waitingRequests: number;
 };
 
 export type Overview = {
@@ -33,7 +38,12 @@ export type Overview = {
   undelivered: { homeId: string; homeName: string; orderId: string; orderNumber: number | null; recipientName: string | null; method: OrderFulfillment["method"]; dueDate: string }[];
   toClose: { homeId: string; homeName: string; month: string }[];
   toPay: { homeId: string; homeName: string; statementId: string; number: string; totalCents: number; dueDate: string }[];
+  /** Due today or tomorrow and not paid, the first one due first. */
+  unpaidSoon: { homeId: string; homeName: string; requestId: string; soon: DueSoon; dueTime: string; recipientName: string; payerName: string; totalCents: number }[];
 };
+
+/** What the director sees of a request, plus its id: the panel's routes go by it. */
+export type PanelRequest = Omit<PortalRequest, "repeat"> & { id: string; soon: DueSoon | null };
 
 export type PartnerDetail = {
   partner: Partner;
@@ -64,15 +74,23 @@ export type PartnerDetail = {
   notices: NoticeSummary[];
   /** The exact SMS of each report that can be announced, by its id. */
   noticeTexts: Record<string, { en: string; es: string }>;
+  /** What its directors sent and is not paid, newest first. */
+  requests: PanelRequest[];
 };
 
 const byDueDate = (a: { dueDate: string }, b: { dueDate: string }) => a.dueDate.localeCompare(b.dueDate);
+
+export function panelRequest(r: PartnerRequest, send?: SendState): PanelRequest {
+  const { repeat: _repeat, ...seen } = portalRequest(r, send);
+  return { id: r.id, soon: dueSoon(r), ...seen };
+}
 
 export function getOverview(today: string): Overview {
   const current = monthOf(today);
   const undelivered: Overview["undelivered"] = [];
   const toClose: Overview["toClose"] = [];
   const toPay: Overview["toPay"] = [];
+  const waiting = waitingRequests();
 
   const partners = listPartners().map((partner) => {
     const home = { homeId: partner.id, homeName: partner.name };
@@ -101,6 +119,7 @@ export function getOverview(today: string): Overview {
       monthCommissionCents: thisMonth?.commissionCents ?? 0,
       pendingCents: pendingEstimate(partner.id, today, orders).commissionCents,
       dueCents: open.reduce((sum, s) => sum + s.totalCents, 0),
+      waitingRequests: waiting.filter((r) => r.homeId === partner.id).length,
     };
   });
 
@@ -113,6 +132,13 @@ export function getOverview(today: string): Overview {
     undelivered: undelivered.sort(byDueDate),
     toClose,
     toPay: toPay.sort(byDueDate),
+    unpaidSoon: waiting.flatMap((r) => {
+      const soon = dueSoon(r);
+      return soon ? [{
+        homeId: r.homeId, homeName: r.homeName, requestId: r.id, soon, dueTime: r.fulfillment.window.time ?? "",
+        recipientName: r.fulfillment.recipient.name, payerName: r.payer.name, totalCents: r.totals.totalCents,
+      }] : [];
+    }),
   };
 }
 
@@ -156,5 +182,7 @@ export function getPartnerDetail(id: string, today: string): PartnerDetail | nul
       !open || !slug ? [] : statements.filter((s) => s.status !== "void")
         .map((s) => [s.id, { en: noticeText(s, slug, "en"), es: noticeText(s, slug, "es") }]),
     ),
+    // The paid ones are already among the home's orders.
+    requests: listRequests(id).filter((r) => r.state !== "paid").map((r) => panelRequest(r)),
   };
 }

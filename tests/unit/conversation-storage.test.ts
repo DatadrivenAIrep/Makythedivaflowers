@@ -5,6 +5,7 @@ import { insertMessage, updateMessage } from "@/lib/message-storage";
 import {
   groupConversations,
   listConversations,
+  listUnreadConversations,
   conversationThread,
   type RawEvent,
 } from "@/lib/conversation-storage";
@@ -204,9 +205,25 @@ describe("the payment link of a funeral home's request", () => {
     ]);
   });
 
-  it("joins the thread of a payer who is already a customer", () => {
+  it("names a payer who is not a customer yet, also when they reply", () => {
+    request("5165550120");
+    expect(listConversations().map((c) => [c.key, c.name])).toEqual([["5165550120", "Pablo Ejemplo"]]);
+    getDb().prepare("INSERT INTO inbound_messages (id, from_phone, body, created_at) VALUES ('in1', '+15165550120', 'gracias', ?)").run(at(6));
+    expect(listUnreadConversations().map((c) => c.name)).toEqual(["Pablo Ejemplo"]);
+    expect(listConversations().map((c) => c.name)).toEqual(["Pablo Ejemplo"]);
+  });
+
+  it("does not name anyone after a link that never went out", () => {
+    request("5165550120");
+    getDb().prepare("DELETE FROM partner_request_sends WHERE id = 's5'").run();
+    getDb().prepare("INSERT INTO inbound_messages (id, from_phone, body, created_at) VALUES ('in1', '+15165550120', 'hola', ?)").run(at(6));
+    expect(listConversations().map((c) => c.name)).not.toContain("Pablo Ejemplo");
+  });
+
+  it("joins the thread of a payer who is already a customer, under the customer's name", () => {
     seed();
     request("5168512815");
+    expect(listConversations()[0].name).toBe((getDb().prepare("SELECT name FROM customers WHERE id = 'c1'").get() as { name: string }).name);
     expect(conversationThread("c1").thread.map((m) => m.id)).toContain("s5");
     expect(listConversations()).toHaveLength(1);
   });

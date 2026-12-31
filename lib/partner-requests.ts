@@ -216,6 +216,31 @@ export function listRequests(homeId: string, now: Date = new Date()): PartnerReq
   return rows.map((r) => toRequest(r, now));
 }
 
+/** Every request a family can still pay, the first one due first. */
+export function waitingRequests(now: Date = new Date()): (PartnerRequest & { homeName: string })[] {
+  runMigrations();
+  const rows = getDb()
+    .prepare(
+      `SELECT r.*, h.name AS home_name FROM partner_requests r JOIN funeral_homes h ON h.id = r.home_id
+        WHERE r.status = 'waiting' AND r.window_date >= ?
+        ORDER BY r.window_date, r.window_time, r.created_at`,
+    )
+    .all(shopDateStr(now)) as (Row & { home_name: string })[];
+  return rows
+    .map((r) => ({ ...toRequest(r, now), homeName: r.home_name }))
+    .filter((r) => r.state === "waiting");
+}
+
+export type DueSoon = "today" | "tomorrow";
+
+/** Null when it is for later, or no longer waits for payment. */
+export function dueSoon(r: Pick<PartnerRequest, "state" | "fulfillment">, now: Date = new Date()): DueSoon | null {
+  if (r.state !== "waiting") return null;
+  const today = shopDateStr(now);
+  const { date } = r.fulfillment.window;
+  return date === today ? "today" : date === addDaysStr(today, 1) ? "tomorrow" : null;
+}
+
 /** The agreed delivery time: from then on the link stops charging. */
 export function payCutoff(r: Pick<PartnerRequest, "fulfillment">): Date {
   const { date, time } = r.fulfillment.window;
