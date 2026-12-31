@@ -1,6 +1,7 @@
 import "server-only";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
+import { smsKeyword } from "@/lib/sms-keywords";
 
 export type InboundMessage = {
   id: string;
@@ -54,4 +55,16 @@ export function listInboundMessages(limit = 500): InboundMessage[] {
     .prepare("SELECT * FROM inbound_messages ORDER BY created_at DESC, rowid DESC LIMIT ?")
     .all(limit) as Row[];
   return rows.map(toInbound);
+}
+
+/** Whether the last STOP or START that came from a number, in any of its stored forms, was a STOP. */
+export function lastKeywordIsStop(phones: string[]): boolean {
+  runMigrations();
+  const rows = getDb()
+    .prepare(
+      `SELECT body FROM inbound_messages WHERE from_phone IN (${phones.map(() => "?").join(", ")})
+        ORDER BY created_at DESC, rowid DESC`,
+    )
+    .all(...phones) as { body: string }[];
+  return rows.map((r) => smsKeyword(r.body)).find((k) => k !== null) === "stop";
 }

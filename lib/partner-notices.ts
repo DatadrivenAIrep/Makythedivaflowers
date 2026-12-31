@@ -168,8 +168,8 @@ export function listNotices(homeId: string): NoticeSummary[] {
 }
 
 /**
- * Whether this number asked for no messages. The shop only records a STOP from
- * someone it has as a customer; for the rest, Twilio's last answer tells.
+ * Whether this number asked for no messages: as the shop has it, or by Twilio's
+ * last answer.
  */
 export function askedForNoTexts(phone: string): boolean {
   if (phoneOptedOut(phone)) return true;

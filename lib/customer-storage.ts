@@ -1,6 +1,7 @@
 import "server-only";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
+import { lastKeywordIsStop } from "@/lib/inbound-storage";
 import {
   atRiskCutoffIso,
   metricsFromAggregate,
@@ -109,13 +110,18 @@ export function getByPhoneUS(phone: string): Customer | null {
   return row ? rowToCustomer(row) : null;
 }
 
-/** True when any customer saved with this number asked for no messages: the same one can be there with and without its 1. */
+/**
+ * True when any customer saved with this number asked for no messages (the same
+ * one can be there with and without its 1), or when its last STOP or START was a
+ * STOP: a family that has not paid yet is not a customer.
+ */
 export function phoneOptedOut(phone: string): boolean {
   runMigrations();
   const candidates = storedForms(phone);
-  return !!getDb()
+  const customer = getDb()
     .prepare(`SELECT 1 FROM customers WHERE messaging_channel = 'none' AND phone IN (${candidates.map(() => "?").join(", ")}) LIMIT 1`)
     .get(...candidates);
+  return !!customer || lastKeywordIsStop(candidates);
 }
 
 export type UpsertInput = {

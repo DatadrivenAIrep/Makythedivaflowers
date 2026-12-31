@@ -3,11 +3,9 @@ import { twilioAuthToken } from "@/lib/twilio-config";
 import { getByPhoneUS, updateCustomer, removeTag, normalizePhone } from "@/lib/customer-storage";
 import { markSmsStopped, clearSmsStopped } from "@/lib/promo-consent";
 import { insertInboundMessage } from "@/lib/inbound-storage";
+import { smsKeyword } from "@/lib/sms-keywords";
 
 export const runtime = "nodejs";
-
-const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "BAJA"]);
-const START_WORDS = new Set(["START", "YES", "UNSTOP", "ALTA"]);
 
 const TWIML_EMPTY = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>";
 
@@ -36,7 +34,7 @@ export async function POST(req: Request): Promise<Response> {
 
     const from = params.From ?? "";
     const body = params.Body ?? "";
-    const keyword = body.trim().toUpperCase();
+    const keyword = smsKeyword(body);
     const customer = from ? getByPhoneUS(from) : null;
 
     // Persist every inbound message for the inbox (STOP/START included).
@@ -49,7 +47,7 @@ export async function POST(req: Request): Promise<Response> {
           customerId: customer?.id,
           body,
           providerSid: params.MessageSid,
-          read: STOP_WORDS.has(keyword) || START_WORDS.has(keyword),
+          read: keyword !== null,
         });
       } catch (e) {
         console.error(
@@ -59,12 +57,12 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     if (customer) {
-      if (STOP_WORDS.has(keyword)) {
+      if (keyword === "stop") {
         updateCustomer(customer.id, { messagingChannel: "none" });
         removeTag(customer.id, "sms-marketing");
         markSmsStopped(customer.id);
         console.log(JSON.stringify({ event: "sms_opt_out", customerId: customer.id }));
-      } else if (START_WORDS.has(keyword)) {
+      } else if (keyword === "start") {
         // START never re-adds the sms-marketing tag; the customer opts in again themselves.
         clearSmsStopped(customer.id);
         if (customer.messagingChannel === "none") {
