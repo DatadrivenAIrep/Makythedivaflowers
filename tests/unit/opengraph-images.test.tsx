@@ -35,8 +35,8 @@ describe("Open Graph images", () => {
     expect(bytes).toBeGreaterThan(5_000);
   }, 30_000);
 
-  it("renders the Mother's Day card", async () => {
-    const res = await MothersDayOgImage();
+  it.each(["en", "es"])("renders the Mother's Day card (%s)", async (locale) => {
+    const res = await MothersDayOgImage({ params: Promise.resolve({ locale }) });
     const { type, bytes } = await renderOg(res as unknown as Response);
     expect(type).toBe("image/png");
     expect(bytes).toBeGreaterThan(5_000);
