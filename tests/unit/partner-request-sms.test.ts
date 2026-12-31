@@ -76,6 +76,7 @@ describe("el texto", () => {
   it.each([
     ["O’Brien & Sons – Roslyn", "O'Brien & Sons - Roslyn"],
     ["Casa  “Søren”™ `Uno`", "Casa \"Soren\" 'Uno'"],
+    ["Uno · Dos «Tres» ´Cuatro´", "Uno Dos \"Tres\" 'Cuatro'"],
     ["A".repeat(39) + " Bcd", "A".repeat(39)],
     ["A".repeat(60), "A".repeat(40)],
   ])("%s", (name, plain) => {

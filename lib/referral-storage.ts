@@ -94,9 +94,9 @@ export function claimReferralFromCookie(orderId: string, cookieHeader: string | 
 /**
  * An order the home's director put together. Never throws, and never replaces a
  * mark, a «No» from the shop included. It counts even if the agreement ended
- * before the family paid.
+ * before the family paid. False when it could not be saved.
  */
-export function attributeDirectorOrder(orderId: string, homeId: string, now: Date = new Date()): void {
+export function attributeDirectorOrder(orderId: string, homeId: string, now: Date = new Date()): boolean {
   try {
     runMigrations();
     const at = now.toISOString();
@@ -107,8 +107,10 @@ export function attributeDirectorOrder(orderId: string, homeId: string, now: Dat
          ON CONFLICT(order_id) DO NOTHING`,
       )
       .run(orderId, homeId, at, at);
+    return true;
   } catch (e) {
     console.error(JSON.stringify({ event: "referral_director_failed", orderId, error: String(e) }));
+    return false;
   }
 }
 

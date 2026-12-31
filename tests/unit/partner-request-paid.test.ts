@@ -17,6 +17,10 @@ vi.mock("@/lib/on-web-order-paid", async (orig) => {
   const actual = await orig<typeof import("@/lib/on-web-order-paid")>();
   return { onWebOrderPaid: vi.fn(actual.onWebOrderPaid) };
 });
+vi.mock("@/lib/promo-rewards", async (orig) => {
+  const actual = await orig<typeof import("@/lib/promo-rewards")>();
+  return { rewardsOnOrderPaid: vi.fn(actual.rewardsOnOrderPaid) };
+});
 vi.mock("@/lib/order-storage", async (orig) => {
   const actual = await orig<typeof import("@/lib/order-storage")>();
   const saveOrder: typeof actual.saveOrder = async (...args) => {
@@ -43,7 +47,8 @@ import { settleRequest, type PaidSession } from "@/lib/partner-request-paid";
 import { getRequest, type PartnerRequest } from "@/lib/partner-requests";
 import { enqueuePrintJob } from "@/lib/print-queue";
 import { buildSheetHtml } from "@/lib/print-render-html";
-import { setPriceOverride } from "@/lib/product-prices";
+import { getPricedProducts, setPriceOverride } from "@/lib/product-prices";
+import { rewardsOnOrderPaid } from "@/lib/promo-rewards";
 import { repeatOrderPayload } from "@/lib/repeat-order";
 import { getReferral, possibleReferrals, setReferral } from "@/lib/referral-storage";
 import { at } from "../helpers/funeral-sales";
@@ -72,6 +77,7 @@ beforeEach(() => {
   mocks.beforeSave.mockReset();
   vi.mocked(enqueuePrintJob).mockClear();
   vi.mocked(onWebOrderPaid).mockClear();
+  vi.mocked(rewardsOnOrderPaid).mockClear();
   runMigrations();
   request = sentRequest();
   at(PAID_AT.toISOString());
@@ -211,6 +217,30 @@ describe("la orden", () => {
     }
   });
 
+  it("si un precio cambió en el panel después de enviar, los renglones suman lo cobrado", async () => {
+    const peace = { productId: "p-sym-b1-02", variantId: "grand", qty: 1 };
+    at(NOW.toISOString());
+    request = sentRequest({ lines: [{ ...HEART, qty: 2 }, peace] });
+    at(PAID_AT.toISOString());
+    const [{ es: title, cents }] = request.titles;
+    setPriceOverride(HEART.productId, HEART.variantId, cents / 2 + 5_000);
+    await settle();
+    const order = (await getOrder(request.orderId))!;
+    expect(order.lines).toEqual([
+      { kind: "custom", title, priceCents: cents / 2, qty: 2 },
+      { kind: "catalog", ...peace, addOnIds: [] },
+    ]);
+    const { subtotalCents } = request.totals;
+    const emailed = [...__buildBody(order).matchAll(/^\d+× .* — \$([\d.,]+)$/gm)]
+      .map(([, amount]) => Math.round(Number(amount.replace(",", "")) * 100));
+    expect(emailed).toHaveLength(2);
+    expect(emailed[0] + emailed[1]).toBe(subtotalCents);
+    const invoiced = buildInvoiceModel(order, { products: getPricedProducts() }).lines;
+    expect(invoiced.reduce((sum, l) => sum + l.amountCents!, 0)).toBe(subtotalCents);
+    const { order: edited } = await editOrder(order.id, { cardMessage: "Otro mensaje" }, "maky");
+    expect(edited.totals).toEqual(request.totals);
+  });
+
   it("si Stripe cobró otra cantidad, se anota lo cobrado y Maky se entera", async () => {
     const cents = request.totals.totalCents - 1_000;
     expect(await settle({ amount_total: cents })).toBe("created");
@@ -294,6 +324,9 @@ describe("lo que sigue, cada cosa por su lado", () => {
     expect(count("order_referrals")).toBe(broken === "referral" ? 0 : 1);
     expect(textsTo(PAYER)).toHaveLength(broken === "crm" ? 0 : 1);
     expect(log).toHaveBeenCalledTimes(1);
+    const { orderNumber } = (await getOrder(request.orderId))!;
+    const unsaved = `No se pudo anotar la comision de Funeraria Penaranda en el pedido #${orderNumber}. Marquela en el detalle del pedido.`;
+    expect(toOwner().filter((t) => t.includes("comision"))).toEqual(broken === "referral" ? [unsaved] : []);
 
     if (broken === "referral") repair();
     expect(await settle()).toBe("already");
@@ -319,6 +352,7 @@ describe("cliente y avisos", () => {
     expect(listTagsFor(customer.id)).toEqual([]);
     expect((await getOrder(request.orderId))?.customerId).toBe(customer.id);
     expect(count("loyalty_sync")).toBe(0);
+    expect(rewardsOnOrderPaid).not.toHaveBeenCalled();
   });
 
   it.each([PAYER, `1${PAYER}`])("con STOP guardado como %s: sigue sin mensajes y no recibe confirmación", async (phone) => {

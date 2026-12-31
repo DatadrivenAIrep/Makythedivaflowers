@@ -108,7 +108,7 @@ describe("pedido armado por el director", () => {
     const a = partner();
     const b = partner("Otra", MINEOLA);
     await order("o1", { source: "funeral-home" });
-    attributeDirectorOrder("o1", a.id, NOW);
+    expect(attributeDirectorOrder("o1", a.id, NOW)).toBe(true);
     const first = getReferral("o1");
     expect(first).toEqual({ homeId: a.id, homeName: NAME, via: "director", actor: "director", at: NOW.toISOString() });
     expect(referralState("o1").confirmedByShop).toBe(false);
@@ -136,7 +136,7 @@ describe("pedido armado por el director", () => {
     const a = partner();
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     getDb().exec("DROP TABLE order_referrals");
-    expect(() => attributeDirectorOrder("o1", a.id, NOW)).not.toThrow();
+    expect(attributeDirectorOrder("o1", a.id, NOW)).toBe(false);
     expect(JSON.parse(log.mock.calls[0][0] as string)).toMatchObject({ event: "referral_director_failed", orderId: "o1" });
   });
 

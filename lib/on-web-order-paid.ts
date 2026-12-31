@@ -87,7 +87,7 @@ export async function onWebOrderPaid(orderId: string): Promise<void> {
     const when = windowLabel(order, "es");
     if (fromFuneralHome) {
       const home = requestHomeName(order.id) ?? "una funeraria";
-      await notifyOwner(plainSms(`Nuevo pedido de ${home} ${num} · ${total} · entrega ${when}`));
+      await notifyOwner(plainSms(`Nuevo pedido de ${home} ${num} - ${total} - entrega ${when.replace("·", "-")}`));
       return;
     }
     await notifyOwner(`Nueva orden web ${num} · ${total} · entrega ${when}. — Diva Flowers`);

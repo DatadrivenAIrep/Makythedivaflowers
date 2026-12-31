@@ -1,16 +1,16 @@
 // The family paid what a funeral director put together: it becomes a paid order, once.
 import "server-only";
 import type Stripe from "stripe";
-import { PRODUCTS } from "@/data/products";
 import { resolveCartLine } from "@/lib/cart-helpers";
 import { getDb } from "@/lib/db";
 import { notifyOwner } from "@/lib/notify-owner";
 import { onWebOrderPaid } from "@/lib/on-web-order-paid";
 import { notifyOrderPaid } from "@/lib/order-notifications";
 import { getOrder, saveOrder } from "@/lib/order-storage";
-import { getRequest, payCutoff, type PartnerRequest } from "@/lib/partner-requests";
+import { getRequest, payCutoff, requestHomeName, type PartnerRequest } from "@/lib/partner-requests";
 import { errorCode } from "@/lib/partner-sms";
 import { enqueuePrintJob } from "@/lib/print-queue";
+import { getPricedProducts } from "@/lib/product-prices";
 import { attributeDirectorOrder } from "@/lib/referral-storage";
 import { plainSms } from "@/lib/sms-plain";
 import type { CartLine, Order } from "@/types/order";
@@ -38,14 +38,17 @@ function logError(event: string, detail: Record<string, unknown>): void {
 }
 
 /**
- * A piece taken off the catalog since it was sent would be missing from the
- * sheet, the email and the invoice: it goes in as one written by the shop, in
+ * The sheet, the email, the invoice and an edit read each piece from today's
+ * catalog. One taken off since it was sent would be missing, and one with a new
+ * price would not add up to what was paid: they go in as written by the shop, in
  * Spanish like those, at the price the family saw.
  */
 function linesToMake({ lines, titles }: PartnerRequest): CartLine[] {
+  const products = getPricedProducts();
   return lines.map((line, i) => {
-    if (line.kind === "custom" || resolveCartLine(line, PRODUCTS)) return line;
-    return { kind: "custom", title: titles[i].es, priceCents: titles[i].cents / line.qty, qty: line.qty };
+    const { es: title, cents } = titles[i];
+    if (line.kind === "custom" || resolveCartLine(line, products)?.lineTotalCents === cents) return line;
+    return { kind: "custom", title, priceCents: cents / line.qty, qty: line.qty };
   });
 }
 
@@ -149,15 +152,20 @@ export async function settleRequest(
     throw e;
   }
 
-  attributeDirectorOrder(order.id, request.homeId, now);
+  const attributed = attributeDirectorOrder(order.id, request.homeId, now);
   await effect("email", order.id, () => notifyOrderPaid(order));
   await effect("print", order.id, () => enqueuePrintJob(order));
   await effect("crm", order.id, () => onWebOrderPaid(order.id));
 
   const num = numberOf(order, order.id);
+  if (!attributed) {
+    await effect("commission_notice", order.id, () => tellOwner(
+      `No se pudo anotar la comision de ${requestHomeName(order.id) ?? "la funeraria"} en el pedido ${num}. Marquela en el detalle del pedido.`,
+    ));
+  }
   if (late) {
     await tellOwner(
-      `Pago recibido de un pedido cancelado o vencido: ${num} · ${money(collectedCents)}. Revise si se entrega o se devuelve.`,
+      `Pago recibido de un pedido cancelado o vencido: ${num} - ${money(collectedCents)}. Revise si se entrega o se devuelve.`,
     );
   }
   if (collectedCents !== order.totals.totalCents) {

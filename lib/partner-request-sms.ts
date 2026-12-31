@@ -7,6 +7,7 @@ import { withTransaction } from "@/lib/db-tx";
 import { readPartner } from "@/lib/funeral-partners";
 import { RequestError, getRequest } from "@/lib/partner-requests";
 import { TEST_MODE, errorCode, textPerson } from "@/lib/partner-sms";
+import { plainSms } from "@/lib/sms-plain";
 import { siteBaseUrl } from "@/lib/site-url";
 import { twilioDryRun, twilioSmsEnabled } from "@/lib/twilio-config";
 
@@ -31,23 +32,8 @@ export function requestUrl(code: string): string {
   return `${siteBaseUrl()}/p/${code}`;
 }
 
-/** One character outside these doubles what the SMS costs. */
-function plainName(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u2018\u2019`\u00b4]/g, "'")
-    .replace(/[\u201c\u201d\u00ab\u00bb]/g, '"')
-    .replace(/[\u2010-\u2015]/g, "-")
-    .replace(/ø/g, "o").replace(/Ø/g, "O")
-    .replace(/[^\x20-\x7e\s]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, NAME_MAX)
-    .trim();
-}
-
 export function requestText(homeName: string, code: string, locale: "en" | "es"): string {
-  const home = plainName(homeName);
+  const home = plainSms(homeName).slice(0, NAME_MAX).trim();
   const url = requestUrl(code);
   return locale === "es"
     ? `Maky The Diva Flowers: ${home || "La funeraria"} preparo un pedido de flores para usted. Reviselo y pague aqui: ${url} Preguntas? 516 484 3456. Responda STOP para no recibir mas.`
