@@ -11,9 +11,17 @@ import { commissionMoney, monthName } from "@/lib/commission-format";
 import type { PortalSummary } from "@/lib/partner-portal-view";
 import type { Locale } from "@/types/locale";
 
-type Props = { locale: Locale; slug: string; initial: PortalSummary; loadedAt: string; canShare: boolean };
+type Props = {
+  locale: Locale;
+  slug: string;
+  initial: PortalSummary;
+  loadedAt: string;
+  canShare: boolean;
+  /** What the home sent and is not paid yet. */
+  unpaid?: React.ReactNode;
+};
 
-export function PortalHome({ locale, slug, initial, loadedAt, canShare }: Props) {
+export function PortalHome({ locale, slug, initial, loadedAt, canShare, unpaid }: Props) {
   const t = useTranslations("partner_portal.home");
   const tOrders = useTranslations("partner_portal.orders");
   const { data, stale, updatedAt } = usePortalData(`/api/partners/${slug}/summary`, initial, loadedAt);
@@ -41,6 +49,7 @@ export function PortalHome({ locale, slug, initial, loadedAt, canShare }: Props)
   return (
     <>
       <PortalStale locale={locale} stale={stale} updatedAt={updatedAt} />
+      {unpaid}
       <h1 className={PORTAL_H1}>{t("title")}</h1>
       <dl className="mt-6 border-y border-ink/10 md:mt-8 md:grid md:grid-cols-3 md:gap-x-8">
         {figures.map(({ label, amount, about, also }) => (

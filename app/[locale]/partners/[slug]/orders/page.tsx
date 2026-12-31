@@ -1,6 +1,8 @@
 import { PortalOrders } from "@/components/partners/PortalOrders";
+import { PortalWaiting } from "@/components/partners/PortalWaiting";
 import { portalPageTitle, requirePortal, type PortalPageProps } from "@/lib/partner-page";
 import { portalOrders } from "@/lib/partner-portal-view";
+import { portalRequests } from "@/lib/partner-request-view";
 import { portalOrderFilter } from "@/schemas/partner-portal";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +20,7 @@ export default async function PortalOrdersPage({ params, searchParams }: Props) 
     month: portalOrderFilter.shape.month.safeParse(query.month).data,
     status: portalOrderFilter.shape.status.safeParse(query.status).data,
   };
+  const active = home.status === "active";
   const loadedAt = new Date().toISOString();
   return (
     <PortalOrders
@@ -26,7 +29,8 @@ export default async function PortalOrdersPage({ params, searchParams }: Props) 
       filter={filter}
       initial={portalOrders(home, today, filter)}
       loadedAt={loadedAt}
-      canShare={home.status === "active"}
+      canShare={active}
+      unpaid={<PortalWaiting locale={locale} slug={slug} active={active} initial={{ requests: portalRequests(home.id) }} loadedAt={loadedAt} />}
     />
   );
 }

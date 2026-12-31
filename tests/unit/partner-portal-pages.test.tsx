@@ -44,6 +44,7 @@ const home = await import("@/app/[locale]/partners/[slug]/page");
 const ordersPage = await import("@/app/[locale]/partners/[slug]/orders/page");
 const reportsPage = await import("@/app/[locale]/partners/[slug]/reports/page");
 const linkPage = await import("@/app/[locale]/partners/[slug]/link/page");
+const newPage = await import("@/app/[locale]/partners/[slug]/new/page");
 const restPage = await import("@/app/[locale]/partners/[slug]/[...rest]/page");
 const PortalNotFound = (await import("@/app/[locale]/partners/[slug]/not-found")).default;
 const robots = (await import("@/app/robots")).default;
@@ -209,6 +210,45 @@ describe("las cuatro páginas", () => {
     setPartnerStatus(a, "paused", "2027-01-05");
     expect(text(draw(await open(linkPage, A), "en"))).not.toContain("Copy link");
     expect(text(draw(await open(home, A), "en"))).not.toContain("Share your link");
+  });
+});
+
+describe("Nuevo pedido", () => {
+  const open = (slug: string) => newPage.default({ params: Promise.resolve({ locale: "en" as const, slug }) });
+
+  it("comprueba el acceso y recuerda su dirección; al volver del acceso se llega a ella", async () => {
+    await expect(open(A)).rejects.toThrow(`REDIRECT /en/partners?next=${encodeURIComponent(`/en/partners/${A}/new`)}`);
+    person(a);
+    signedIn();
+    await expect(open(B)).rejects.toThrow("NOT_FOUND");
+    await expect(openSignIn(`/en/partners/${A}/new`)).rejects.toThrow(`REDIRECT /en/partners/${A}/new`);
+  });
+
+  it("al navegador solo van el catálogo y la dirección de la funeraria", async () => {
+    person(a);
+    signedIn();
+    const { props } = (await open(A)) as React.ReactElement<Record<string, unknown>>;
+    expect(props.address).toEqual({ placeName: "Roslyn Heights Funeral Home", street1: "75 Mineola Ave", street2: "", city: "Roslyn Heights", zip: "11577" });
+    expect(Object.keys(props).sort()).toEqual(["address", "initial", "loadedAt", "locale", "slug"]);
+    expect(Object.keys(props.initial as object)).toEqual(["items"]);
+    for (const secret of [NOTES, a, PHONE]) expect(JSON.stringify(props)).not.toContain(secret);
+    expect(newPage.dynamic).toBe("force-dynamic");
+    const meta = await newPage.generateMetadata({ params: Promise.resolve({ locale: "es", slug: A }) });
+    expect(meta.title).toMatch(/^Nuevo pedido/);
+  });
+
+  it.each(["paused", "ended"] as const)("con el convenio %s no se ofrece, y la dirección lleva a Inicio", async (status) => {
+    person(a);
+    signedIn();
+    const offers = async () => {
+      const params = Promise.resolve({ locale: "en" as const, slug: A });
+      const pages = [await home.default({ params }), await ordersPage.default({ params, searchParams: Promise.resolve({}) })];
+      return pages.map((node) => draw(node, "en").includes(`/en/partners/${A}/new`));
+    };
+    expect(await offers()).toEqual([true, true]);
+    setPartnerStatus(a, status, "2027-01-05");
+    expect(await offers()).toEqual([false, false]);
+    await expect(open(A)).rejects.toThrow(new RegExp(`^REDIRECT /en/partners/${A}$`));
   });
 });
 

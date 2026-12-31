@@ -36,7 +36,7 @@ export async function requirePortal(
 export type PortalPageProps = { params: Promise<{ locale: Locale; slug: string }> };
 
 /** Its own title for each section: it is what a screen reader hears on arriving. The layout says noindex. */
-export async function portalPageTitle(locale: Locale, section: "home" | "orders" | "reports" | "link"): Promise<Metadata> {
+export async function portalPageTitle(locale: Locale, section: "home" | "new" | "orders" | "reports" | "link"): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: "partner_portal" });
   return { title: `${t(`frame.${section}`)} · ${t("meta_title")} — ${SITE.merchantName}` };
 }

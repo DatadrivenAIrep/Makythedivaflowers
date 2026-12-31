@@ -23,6 +23,8 @@ type Props = {
   initial: Data;
   loadedAt: string;
   canShare: boolean;
+  /** What the home sent and is not paid yet. */
+  unpaid?: React.ReactNode;
 };
 
 const STATUSES = ["scheduled", "delivered", "void"] as const;
@@ -32,7 +34,7 @@ function queryOf({ month, status }: PortalOrderFilter): string {
   return query && `?${query}`;
 }
 
-export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare }: Props) {
+export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare, unpaid }: Props) {
   const t = useTranslations("partner_portal.orders");
   const tWait = useTranslations("partner_portal.sign_in");
   const router = useRouter();
@@ -72,6 +74,7 @@ export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare
     <>
       <PortalStale locale={locale} stale={stale} updatedAt={updatedAt} />
       <h1 ref={headingRef} tabIndex={-1} className={PORTAL_H1}>{t("title")}</h1>
+      {unpaid && <div className="mt-6">{unpaid}</div>}
       <p className="mt-4 max-w-prose text-base leading-relaxed text-ink/75">{t("about")}</p>
       <div className="mb-6 mt-6 grid gap-4 min-[480px]:grid-cols-2 md:max-w-xl">
         <Filter label={t("month")} value={chosen.month ?? ""} onChange={(month) => change({ ...chosen, month: month || undefined })}>

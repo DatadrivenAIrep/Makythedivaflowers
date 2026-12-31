@@ -9,6 +9,7 @@ import { PortalLanguage } from "@/components/partners/PortalLanguage";
 import { SelectInput } from "@/components/ui/form/SelectInput";
 import { SITE } from "@/data/site";
 import { cn } from "@/lib/cn";
+import { clearDrafts } from "@/lib/partner-order-draft";
 import type { Locale } from "@/types/locale";
 
 type Home = { slug: string; name: string };
@@ -142,6 +143,7 @@ function SignOut({ locale, buttonRef, onFailed }: SignOutProps) {
       inFlight.current = false;
       return onFailed(true);
     }
+    clearDrafts();
     router.replace(`/${locale}/partners`);
     router.refresh();
   }
