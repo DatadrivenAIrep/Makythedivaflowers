@@ -3,6 +3,7 @@ import { upsertOnOrder } from "@/lib/customer-storage";
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { addFuneralHome } from "@/lib/funeral-homes";
+import * as partners from "@/lib/funeral-partners";
 import { setPartnerStatus } from "@/lib/funeral-partners";
 import { insertInboundMessage } from "@/lib/inbound-storage";
 import { insertMessage, updateMessage } from "@/lib/message-storage";
@@ -265,19 +266,20 @@ describe("a funeral home's chat", () => {
     say("Del portal", 2);
     const last = say("Otra del portal", 3);
     const partner = { homeId: mine.homeId, canReply: true };
+    const homes = [{ name: "Funeraria Uno", key: threadKey(mine) }];
     expect(listConversations()).toEqual([
       { key: threadKey(mine), name: "Dora Ejemplo · Funeraria Uno", phone: PHONE, lastAt: T(3).toISOString(),
         lastPreview: "Otra del portal", lastDirection: "in", count: 2, unread: 2, partner },
       { key: customer.id, name: "Dora Clienta", phone: PHONE, customerId: customer.id, lastAt: T(1).toISOString(),
-        lastPreview: "Mi pedido personal", lastDirection: "in", count: 1, unread: 1, homes: ["Funeraria Uno"] },
+        lastPreview: "Mi pedido personal", lastDirection: "in", count: 1, unread: 1, homes },
     ]);
     expect(listUnreadConversations()).toEqual([
       { key: threadKey(mine), name: "Dora Ejemplo · Funeraria Uno", phone: PHONE, unread: 2, lastAt: T(3).toISOString(),
         lastPreview: "Otra del portal", lastId: last, partner },
-      expect.objectContaining({ key: customer.id, unread: 1, homes: ["Funeraria Uno"] }),
+      expect.objectContaining({ key: customer.id, unread: 1, homes }),
     ]);
     expect(conversationThread(customer.id).thread.map((m) => m.text)).toEqual(["Mi pedido personal"]);
-    expect(conversationThread(customer.id).conversation?.homes).toEqual(["Funeraria Uno"]);
+    expect(conversationThread(customer.id).conversation?.homes).toEqual(homes);
 
     expect(markConversationRead(customer.id)).toBe(1);
     expect(listUnreadConversations().map((c) => c.key)).toEqual([threadKey(mine)]);
@@ -292,7 +294,9 @@ describe("a funeral home's chat", () => {
     say("Del portal", 1);
     inbound("Contesto por SMS", 2);
     const normal = listConversations().find((c) => c.key === PHONE);
-    expect(normal).toMatchObject({ lastPreview: "Contesto por SMS", count: 1, homes: ["Funeraria Dos", "Funeraria Uno"] });
+    expect(normal).toMatchObject({ lastPreview: "Contesto por SMS", count: 1, homes: [
+      { name: "Funeraria Dos", key: threadKey({ homeId: other, phone: PHONE }) }, { name: "Funeraria Uno", key: threadKey(mine) },
+    ] });
     expect(conversationThread(threadKey(mine)).thread.map((m) => m.text)).toEqual(["Del portal"]);
   });
 
@@ -333,8 +337,39 @@ describe("a funeral home's chat", () => {
     expect(listUnreadConversations()).toMatchObject([{ unread: 1, lastPreview: "Dos" }]);
   });
 
-  it("an unknown thread is null and empty", () => {
-    expect(conversationThread(threadKey(mine))).toEqual({ conversation: null, thread: [] });
+  it("someone nobody has written to yet opens as an empty conversation, and is not in the list", () => {
+    const { conversation, thread } = conversationThread(threadKey(mine));
+    expect(conversation).toMatchObject({
+      key: threadKey(mine), name: "Dora Ejemplo · Funeraria Uno", phone: PHONE, count: 0, unread: 0,
+      partner: { homeId: mine.homeId, canReply: true },
+    });
+    expect(thread).toEqual([]);
+    expect(listConversations()).toEqual([]);
+    expect(listUnreadConversations()).toEqual([]);
+    // Once the portal closes they are still on the home's card, but take no reply.
+    setPartnerStatus(mine.homeId, "ended", "2027-01-05");
+    vi.setSystemTime(new Date("2028-01-05T15:00:00Z"));
+    expect(conversationThread(threadKey(mine)).conversation?.partner?.canReply).toBe(false);
+  });
+
+  it("a number or a home nobody knows, or someone removed without a word, is null and empty", () => {
+    removePerson(mine.homeId, person);
+    for (const key of [threadKey(mine), threadKey({ ...mine, phone: "5165550199" }), `partner:fh_nope:${PHONE}`, `partner:${mine.homeId}:12`, "partner:"]) {
+      expect(conversationThread(key)).toEqual({ conversation: null, thread: [] });
+    }
+  });
+
+  it("opening one thread reads only that one, and each row's home once", () => {
+    const other = { homeId: home("Funeraria Dos"), phone: PHONE };
+    addPerson(other.homeId, { name: "Dora E.", phone: PHONE, locale: "es" });
+    say("Hola", 1);
+    say("Otra", 2, "home", other);
+    const readPartner = vi.spyOn(partners, "readPartner");
+    expect(conversationThread(threadKey(mine)).conversation?.lastPreview).toBe("Hola");
+    expect(readPartner.mock.calls).toEqual([[mine.homeId]]);
+    readPartner.mockClear();
+    listUnreadConversations();
+    expect(readPartner.mock.calls.map(([id]) => id).sort()).toEqual([mine.homeId, other.homeId].sort());
   });
 
   it("a chat that cannot be read leaves the customers alone and logs only a code", () => {
@@ -343,7 +378,7 @@ describe("a funeral home's chat", () => {
     const unread = listUnreadConversations().filter((c) => !c.partner);
     getDb().exec("DROP TABLE partner_messages");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(listConversations()).toMatchObject([{ key: PHONE, homes: ["Funeraria Uno"] }]);
+    expect(listConversations()).toMatchObject([{ key: PHONE, homes: [{ name: "Funeraria Uno" }] }]);
     expect(listUnreadConversations()).toEqual(unread);
     expect(conversationThread(PHONE).thread).toHaveLength(1);
     expect(conversationThread(threadKey(mine))).toEqual({ conversation: null, thread: [] });

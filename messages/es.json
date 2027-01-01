@@ -1866,7 +1866,8 @@
     "sms_widget_empty": "Sin mensajes nuevos",
     "sms_widget_view_all": "Ver todos",
     "sms_widget_more": "+{count} conversaciones más",
-    "sms_unread_badge": "{count} SMS sin leer"
+    "sms_unread_badge": "{count} SMS sin leer",
+    "sms_widget_partner": "Funeraria"
   },
   "admin_customers": {
     "title": "Clientes",
@@ -2540,7 +2541,8 @@
     "request_error_stripe_unavailable": "No se canceló: no pudimos comprobar si la familia está pagando ahora. Intenta en unos minutos.",
     "request_error_not_active": "El convenio no está activo y el mensaje no se envió. Puedes copiar el link.",
     "request_error_not_waiting": "Este pedido ya no espera pago, así que el mensaje no se envió.",
-    "request_error_not_found": "Ese pedido ya no está en esta funeraria. La pantalla se actualizó."
+    "request_error_not_found": "Ese pedido ya no está en esta funeraria. La pantalla se actualizó.",
+    "person_messages": "Mensajes"
   },
   "admin_metrics": {
     "title": "Métricas",
@@ -2866,7 +2868,35 @@
     "conversation": "Conversación",
     "dir_in": "Recibido:",
     "dir_out": "Enviado:",
-    "photo": "Ver la foto"
+    "photo": "Ver la foto",
+    "partner_tag": "Funeraria",
+    "partner_home": "Ver la funeraria",
+    "partner_open": "Ver su chat del portal",
+    "partner_empty": "Aún no hay mensajes. Escríbele tú primero.",
+    "about": "Sobre {order}",
+    "new_messages": "Mensajes nuevos",
+    "no_access": "Esta persona ya no tiene acceso al portal.",
+    "reply_sending": "Enviando…",
+    "reply_sent": "Enviado por SMS",
+    "reply_skipped": "No recibe SMS",
+    "reply_failed": "SMS falló",
+    "reply_unknown": "Sin confirmar",
+    "reply_off": "SMS apagado",
+    "reply_test": "Modo de prueba: no se envió",
+    "reply_label": "Tu respuesta",
+    "reply_placeholder": "Escribe aquí",
+    "reply_send": "Enviar",
+    "reply_note": "Se guarda en el portal y se envía por SMS.",
+    "reply_cut": "El SMS lleva solo las primeras {count} letras y el link para leer el resto.",
+    "reply_left": "{count, plural, =0 {No quedan letras} one {Queda # letra} other {Quedan # letras}}",
+    "reply_over": "{count, plural, one {Te pasas por # letra} other {Te pasas por # letras}}. Acorta el mensaje o envíalo en dos.",
+    "reply_unsent": "Sin enviar:",
+    "reply_error_session": "Tu sesión terminó y el mensaje no se envió. Lo que escribiste sigue aquí: entra otra vez y toca «Enviar».",
+    "reply_error_too_long": "El mensaje es muy largo y no se envió. Acórtalo o envíalo en dos.",
+    "reply_error_unknown": "No pudimos confirmar que el mensaje salió. Revisa tu conexión y toca «Enviar» otra vez: no llegará dos veces.",
+    "stale": "No podemos ver si hay mensajes nuevos. Lo seguimos intentando.",
+    "stale_session": "Tu sesión terminó y no vemos los mensajes nuevos. Lo que escribes sigue aquí.",
+    "sign_in": "Entrar otra vez"
   },
   "admin_promos": {
     "title": "Códigos promocionales",

@@ -3,15 +3,18 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { normalizePhone, getCustomerById, getByPhoneUS } from "@/lib/customer-storage";
 import { formatPhoneUS } from "@/lib/format";
-import { listThreads, markThreadRead, parseThreadKey, readShopThread, threadKey, type Thread, type ThreadSummary } from "@/lib/partner-chat";
-import { homeNamesByPhone, partnerPhone10 } from "@/lib/partner-people";
+import {
+  listThreads, markThreadRead, parseThreadKey, readShopThread, readThreadSummary, threadKey, type Thread, type ThreadSummary,
+} from "@/lib/partner-chat";
+import { homesByPhone, partnerPhone10 } from "@/lib/partner-people";
 import { errorCode } from "@/lib/partner-sms";
 import { shopDateStr } from "@/lib/tv-slots";
+import type { Partner } from "@/types/funeral-partner";
 
 /** What a conversation has to do with partner funeral homes. */
 type PartnerInfo = {
-  /** Homes whose portal this number gets into, on an ordinary conversation. */
-  homes?: string[];
+  /** Homes whose portal this number gets into, on an ordinary conversation. `key`: their thread in that portal. */
+  homes?: { name: string; key: string }[];
   /** Only on a thread of the portal's chat. */
   partner?: { homeId: string; canReply: boolean };
 };
@@ -41,6 +44,7 @@ export type Conversation = PartnerInfo & {
   name: string;
   phone: string;
   customerId?: string;
+  /** Both empty when nobody has written yet: only a thread of the portal opens like that. */
   lastAt: string;
   lastPreview: string;
   lastDirection: "in" | "out";
@@ -267,9 +271,10 @@ function partnerRead<T>(read: () => T, fallback: T): T {
 
 function withHomes<C extends Conversation | UnreadConversation>(conversations: C[]): C[] {
   if (conversations.length === 0) return conversations;
-  const names = partnerRead(() => homeNamesByPhone(shopDateStr(new Date())), new Map<string, string[]>());
+  const byPhone = partnerRead(() => homesByPhone(shopDateStr(new Date())), new Map<string, Partner[]>());
   return conversations.map((c) => {
-    const homes = names.get(partnerPhone10(c.phone) ?? "");
+    const phone = partnerPhone10(c.phone) ?? "";
+    const homes = byPhone.get(phone)?.map((h) => ({ name: h.name, key: threadKey({ homeId: h.id, phone }) }));
     return homes ? { ...c, homes } : c;
   });
 }
@@ -277,26 +282,27 @@ function withHomes<C extends Conversation | UnreadConversation>(conversations: C
 const newestFirst = (a: { lastAt: string }, b: { lastAt: string }) =>
   a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0;
 
-const fromThread = ({ thread, name, canReply, unread, last }: ThreadSummary) => ({
-  key: threadKey(thread), name, phone: thread.phone, unread, lastAt: last.at, lastPreview: last.body,
+type AnyThread = NonNullable<ReturnType<typeof readThreadSummary>>;
+
+const fromThread = ({ thread, name, canReply, unread, last }: AnyThread) => ({
+  key: threadKey(thread), name, phone: thread.phone, unread, lastAt: last?.at ?? "", lastPreview: last?.body ?? "",
   partner: { homeId: thread.homeId, canReply },
 });
 
-function partnerConversations(): Conversation[] {
-  return listThreads().map((t) => ({
-    ...fromThread(t), count: t.count, lastDirection: t.last.author === "home" ? "in" : "out",
-  }));
-}
+const toConversation = (t: AnyThread): Conversation => ({
+  ...fromThread(t), count: t.count, lastDirection: t.last?.author === "home" ? "in" : "out",
+});
 
 export function listConversations(limit = 500): Conversation[] {
   runMigrations();
   const ordinary = withHomes(groupConversations(fetchEvents(limit)));
-  return [...ordinary, ...partnerRead(partnerConversations, [])].sort(newestFirst);
+  return [...ordinary, ...partnerRead(() => listThreads().map(toConversation), [])].sort(newestFirst);
 }
 
-function partnerThread(key: string, t: Thread): { conversation: Conversation | null; thread: ThreadMessage[] } {
+function partnerThread(t: Thread): { conversation: Conversation | null; thread: ThreadMessage[] } {
+  const summary = readThreadSummary(t);
   return {
-    conversation: partnerConversations().find((c) => c.key === key) ?? null,
+    conversation: summary && toConversation(summary),
     thread: readShopThread(t).map(({ id, author, body, about, at, sms, dryRun }) => ({
       id, direction: author === "home" ? "in" : "out", kind: "partner", text: body, at,
       ...(about && { about }), ...(sms && { status: sms }), ...(dryRun && { dryRun }),
@@ -307,7 +313,7 @@ function partnerThread(key: string, t: Thread): { conversation: Conversation | n
 export function conversationThread(key: string): { conversation: Conversation | null; thread: ThreadMessage[] } {
   runMigrations();
   const portal = parseThreadKey(key);
-  if (portal) return partnerRead(() => partnerThread(key, portal), { conversation: null, thread: [] });
+  if (portal) return partnerRead(() => partnerThread(portal), { conversation: null, thread: [] });
   const events = fetchEvents(2000).filter((e) => e.key === key);
   const conversation = withHomes(groupConversations(events))[0] ?? null;
   const thread = events

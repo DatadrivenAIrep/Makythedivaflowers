@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowDown, Phone } from "@phosphor-icons/react/dist/ssr";
+import { withSent } from "@/components/chat/log";
+import { useChatSend } from "@/components/chat/useChatSend";
 import { ChatBox, type SendProblem } from "@/components/partners/ChatBox";
 import { ChatLog } from "@/components/partners/ChatLog";
 import { PORTAL_BUTTON, PORTAL_H1 } from "@/components/partners/styles";
@@ -12,16 +14,12 @@ import { usePortalExit } from "@/components/partners/usePortalExit";
 import { usePortalRead } from "@/components/partners/usePortalRead";
 import { SITE } from "@/data/site";
 import { cn } from "@/lib/cn";
-import { ask } from "@/lib/partner-ask";
 import type { ChatMessage } from "@/lib/partner-chat";
-import {
-  EMPTY_CHAT_DRAFT, MESSAGE_MAX, aboutFromHash, afterSent, attemptFor, hasArrived, readChatDraft, saveChatDraft, type ChatDraft,
-} from "@/lib/partner-chat-draft";
+import { aboutFromHash, readChatDraft, saveChatDraft } from "@/lib/partner-chat-draft";
 import { DRAFTS_CLEARED } from "@/lib/partner-order-draft";
 import type { Locale } from "@/types/locale";
 
 const EVERY_MS = 15_000;
-const GIVE_UP_MS = 30_000;
 
 type Props = {
   locale: Locale;
@@ -33,12 +31,6 @@ type Props = {
   /** The flowers of each unpaid request, by its code, for the label of one they ask about. */
   titles: Record<string, string>;
 };
-
-/** What was sent from here and a list read a moment earlier does not have yet. */
-function withSent(read: ChatMessage[], sent: ChatMessage[]): ChatMessage[] {
-  const last = read.at(-1)?.at ?? "";
-  return [...read, ...sent.filter((s) => s.at >= last && !read.some((m) => m.id === s.id))];
-}
 
 export function PortalChat({ locale, slug, owner, initial, loadedAt, titles }: Props) {
   const t = useTranslations("partner_portal.chat");
@@ -52,94 +44,43 @@ export function PortalChat({ locale, slug, owner, initial, loadedAt, titles }: P
   const onSeen = usePortalRead(slug, messages);
   const { titleRef, logRef, boxRef, floorRef, hasNew, toEnd } = useChatView(messages, onSeen);
 
-  const [draft, setDraft] = useState(EMPTY_CHAT_DRAFT);
-  const [problem, setProblem] = useState<SendProblem | null>(null);
-  const [sending, setSending] = useState(false);
-  const latest = useRef(draft);
-  const mounted = useRef(true);
-  const inFlight = useRef(false);
   const signedOut = useRef(false);
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
-
-  function hold(next: ChatDraft) {
-    latest.current = next;
-    setDraft(next);
-    if (!signedOut.current) saveChatDraft(slug, owner, next);
-  }
+  const { draft, problem, sending, fieldRef, change, send } = useChatSend<SendProblem>({
+    url: api, author: "home", messages,
+    read: () => readChatDraft(slug, owner),
+    save: (next) => {
+      if (!signedOut.current) saveChatDraft(slug, owner, next);
+    },
+    begin: (kept) => {
+      const about = aboutFromHash(window.location.hash);
+      return about ? { ...kept, about } : kept;
+    },
+    onSent: (body) => {
+      const { message } = body as { message: ChatMessage };
+      toEnd();
+      setSent((all) => [...all.filter((m) => m.id !== message.id), message]);
+    },
+    explain: (answer, attempt) => {
+      const { error } = (answer?.body ?? {}) as { error?: string };
+      // The order, or the key. Nothing was saved with this key, so the next try takes another.
+      if (error === "refused") return { problem: attempt.about ? "error_about" : "error_unknown", newKey: true };
+      if (answer && exit(answer.status)) return null;
+      return { problem: error === "too_long" || error === "rate_limited" ? `error_${error}` : "error_unknown" };
+    },
+  });
 
   useEffect(() => {
-    mounted.current = true;
     const about = aboutFromHash(window.location.hash);
-    const before = readChatDraft(slug, owner) ?? EMPTY_CHAT_DRAFT;
-    hold(about ? { ...before, about } : before);
     if (window.location.hash) window.history.replaceState(null, "", pathname);
     if (about) fieldRef.current?.focus({ preventScroll: true });
     const onCleared = () => {
       signedOut.current = true;
     };
     window.addEventListener(DRAFTS_CLEARED, onCleared);
-    return () => {
-      mounted.current = false;
-      window.removeEventListener(DRAFTS_CLEARED, onCleared);
-    };
-    // Once per visit: later the screen knows more than what was saved.
+    return () => window.removeEventListener(DRAFTS_CLEARED, onCleared);
+    // Once per visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // The answer went to an earlier visit to this page, or was lost on the way.
-  useEffect(() => {
-    const { attempt } = latest.current;
-    if (!attempt || !hasArrived(attempt, messages)) return;
-    setProblem(null);
-    hold(afterSent(latest.current, attempt));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages]);
-
-  function change(next: Partial<ChatDraft>) {
-    setProblem(null);
-    hold({ ...latest.current, ...next });
-  }
-
-  async function send() {
-    if (inFlight.current) return;
-    const body = latest.current.body.trim();
-    if (!body) return fieldRef.current?.focus();
-    if (body.length > MESSAGE_MAX) return;
-    const attempt = attemptFor(latest.current, messages);
-    hold({ ...latest.current, attempt });
-    setProblem(null);
-    setSending(true);
-    inFlight.current = true;
-    const answer = await ask(api, { clientKey: attempt.key, body, ...(attempt.about && { about: attempt.about }) }, GIVE_UP_MS);
-    inFlight.current = false;
-    setSending(false);
-
-    const { message, error } = (answer?.body ?? {}) as { message?: ChatMessage; error?: string };
-    if (message) {
-      if (!mounted.current) {
-        // Gone to another page, or signed out: then nothing is kept to change.
-        const kept = readChatDraft(slug, owner);
-        if (kept) saveChatDraft(slug, owner, afterSent(kept, attempt));
-        return;
-      }
-      // Elsewhere by now, such as on another button, the focus is theirs.
-      const field = fieldRef.current;
-      const at = document.activeElement;
-      const isHere = at === field || (at instanceof HTMLButtonElement && at.type === "submit" && at.form === field?.form);
-      hold(afterSent(latest.current, attempt));
-      toEnd();
-      setSent((all) => [...all.filter((m) => m.id !== message.id), message]);
-      if (isHere) field?.focus({ preventScroll: true });
-      return;
-    }
-    if (error === "refused") {
-      // The order, or the key. Nothing was saved with this key, so the next try takes another.
-      if (mounted.current) hold({ ...latest.current, attempt: null });
-      return setProblem(attempt.about ? "error_about" : "error_unknown");
-    }
-    if (answer && exit(answer.status)) return;
-    setProblem(error === "too_long" || error === "rate_limited" ? `error_${error}` : "error_unknown");
-  }
 
   const aboutName = draft.about
     && ("orderNumber" in draft.about ? `#${draft.about.orderNumber}` : titles[draft.about.requestCode] ?? t("an_order"));

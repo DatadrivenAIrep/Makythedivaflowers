@@ -116,8 +116,8 @@ export function portalOpen(p: Partner, today: string): boolean {
   return p.status === "ended" && !!p.endedOn && today <= portalLastDay(p.endedOn);
 }
 
-/** The names of the homes each number gets into today. */
-export function homeNamesByPhone(today: string): Map<string, string[]> {
+/** The homes each number gets into today, by name. */
+export function homesByPhone(today: string): Map<string, Partner[]> {
   runMigrations();
   const rows = getDb()
     .prepare(
@@ -125,12 +125,12 @@ export function homeNamesByPhone(today: string): Map<string, string[]> {
         WHERE p.removed_at IS NULL ORDER BY h.name COLLATE NOCASE`,
     )
     .all() as { phone: string; id: string }[];
-  const names = new Map<string, string[]>();
+  const homes = new Map<string, Partner[]>();
   for (const { phone, id } of rows) {
     const home = readPartner(id) as Partner;
-    if (portalOpen(home, today)) names.set(phone, [...(names.get(phone) ?? []), home.name]);
+    if (portalOpen(home, today)) homes.set(phone, [...(homes.get(phone) ?? []), home]);
   }
-  return names;
+  return homes;
 }
 
 /** The homes this number gets into today, by name. */

@@ -6,11 +6,17 @@ import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Avatar from "@/components/admin/ui/Avatar";
 import PageHeading from "@/components/admin/ui/PageHeading";
 import { whatsappHref } from "@/lib/format";
+import { parseThreadKey } from "@/lib/partner-thread";
 import { SMS_READ_EVENT } from "@/components/admin/dashboard/useUnreadSmsCount";
 import ConversationContext from "./ConversationContext";
 import ConversationList from "./ConversationList";
 import ConversationThread from "./ConversationThread";
+import PartnerChat, { type Stale } from "./PartnerChat";
 import type { Conversation, ThreadMessage } from "@/lib/conversation-storage";
+
+const REFRESH_MS = 15_000;
+/** Below the time between refreshes: a line that never answers must end up saying so. */
+const GIVE_UP_MS = 12_000;
 
 export default function MessagesInbox({ locale }: { locale: string }) {
   const t = useTranslations("admin_messages");
@@ -25,6 +31,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
   const [thread, setThread] = useState<ThreadMessage[]>([]);
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadFailed, setThreadFailed] = useState(false);
+  const [stale, setStale] = useState<Stale | null>(null);
 
   // Only the newest list request may write state: a slow first load must not
   // land after a mark-read and bring the unread dot back.
@@ -82,7 +89,9 @@ export default function MessagesInbox({ locale }: { locale: string }) {
     setThreadLoading(true);
     setThreadFailed(false);
     setThread([]);
-    if (unread > 0) markRead(key);
+    setStale(null);
+    // A funeral home's thread is marked by what is seen of it, once it is on the screen.
+    if (unread > 0 && !parseThreadKey(key)) markRead(key);
     (async () => {
       try {
         const res = await fetch(`/api/admin/messages/${encodeURIComponent(key)}`);
@@ -98,6 +107,53 @@ export default function MessagesInbox({ locale }: { locale: string }) {
       }
     })();
   }, [markRead]);
+
+  // Only a funeral home's thread is answered from here, so only it is kept up to date while open.
+  const openThread = selectedKey && parseThreadKey(selectedKey) ? selectedKey : null;
+  const refreshThread = useCallback(async () => {
+    if (!openThread) return;
+    const seq = ++threadSeqRef.current;
+    const mine = new AbortController();
+    const giveUp = setTimeout(() => mine.abort(), GIVE_UP_MS);
+    let why: Stale = "offline";
+    try {
+      const res = await fetch(`/api/admin/messages/${encodeURIComponent(openThread)}`, { signal: mine.signal, cache: "no-store" });
+      if (res.status === 401) why = "session";
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (seq !== threadSeqRef.current) return;
+      if (data.conversation) setSelectedConv(data.conversation);
+      setThread(data.thread ?? []);
+      setThreadFailed(false);
+      setStale(null);
+    } catch {
+      if (seq === threadSeqRef.current) setStale(why);
+    } finally {
+      clearTimeout(giveUp);
+    }
+  }, [openThread]);
+
+  useEffect(() => {
+    // While it loads, that answer is the one to wait for.
+    if (!openThread || threadLoading) return;
+    const update = () => {
+      if (document.visibilityState === "visible") void refreshThread();
+    };
+    const timer = setInterval(update, REFRESH_MS);
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("online", update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("online", update);
+    };
+  }, [openThread, threadLoading, refreshThread]);
+
+  const onChatChanged = useCallback((what: "read" | "sent") => {
+    loadSeqRef.current++; // whatever list load is in flight predates this
+    if (what === "read") window.dispatchEvent(new Event(SMS_READ_EVENT));
+    void loadList();
+  }, [loadList]);
 
   // Deep link from the dashboard widget: /admin/messages?c=<key>. Opening it
   // marks it read even before the list has loaded.
@@ -122,7 +178,8 @@ export default function MessagesInbox({ locale }: { locale: string }) {
     <div className="mx-auto max-w-[1152px] pt-2 sm:pt-4">
       <PageHeading title={t("title")} description={t("intro")} />
 
-      <div className="mt-5 flex h-[calc(100dvh-16.5rem)] min-h-[420px] overflow-hidden rounded-admin-card border border-admin-line bg-white shadow-admin-card">
+      <div className="mt-5 flex h-[calc(100dvh-16.5rem)] min-h-[420px] overflow-hidden rounded-admin-card border border-admin-line bg-white shadow-admin-card [[data-keyboard]_&]:fixed [[data-keyboard]_&]:inset-x-0 [[data-keyboard]_&]:bottom-(--keyboard) [[data-keyboard]_&]:top-(--view-top) [[data-keyboard]_&]:z-40 [[data-keyboard]_&]:mt-0 [[data-keyboard]_&]:h-auto [[data-keyboard]_&]:min-h-0 [[data-keyboard]_&]:rounded-none">
+        {/* With the keyboard of a phone or a tablet open (see useKeyboard), all of it fits in what is left. */}
         {/* On phones it's one or the other: the list, or the open conversation. */}
         <div className={`w-full flex-col border-admin-line md:flex md:w-[300px] md:shrink-0 md:border-r ${selectedKey ? "hidden" : "flex"}`}>
           <ConversationList conversations={filtered} selectedKey={selectedKey} loaded={loaded} failed={listFailed && !loaded}
@@ -139,7 +196,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
                   className="grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-admin-neutral focus-visible:outline-2 focus-visible:outline-rouge md:hidden">
                   <ArrowLeft size={20} weight="bold" />
                 </button>
-                <span className="hidden sm:block"><Avatar name={title} /></span>
+                <span className="hidden sm:block">{/* Of the person, without the funeral home. */}<Avatar name={openThread ? title.split(" · ")[0] : title} /></span>
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-[15px] font-bold text-ink">{title}</h2>
                   {open?.phone && <div className="truncate text-[13px] text-mute-600">{open.phone}</div>}
@@ -153,9 +210,17 @@ export default function MessagesInbox({ locale }: { locale: string }) {
               </div>
               {/* Context sits above the thread on narrow screens and to its right on wide ones. */}
               <div className="flex min-h-0 flex-1 flex-col xl:flex-row-reverse">
-                {open?.phone && <ConversationContext key={open.phone} locale={locale} phone={open.phone} />}
-                <ConversationThread key={selectedKey} thread={thread} loading={threadLoading} failed={threadFailed}
-                  onRetry={() => selectConversation(selectedKey, open?.unread ?? 0)} label={title} locale={locale} />
+                {open?.phone && (
+                  <ConversationContext key={open.phone} locale={locale} phone={open.phone} partner={open.partner} homes={open.homes} onOpen={selectConversation} />
+                )}
+                {openThread ? (
+                  <PartnerChat key={openThread} conversationKey={openThread} canReply={open?.partner?.canReply ?? false}
+                    thread={thread} loading={threadLoading} failed={threadFailed} stale={stale} label={title} locale={locale}
+                    onRetry={() => selectConversation(openThread)} onRefresh={() => void refreshThread()} onChanged={onChatChanged} />
+                ) : (
+                  <ConversationThread key={selectedKey} thread={thread} loading={threadLoading} failed={threadFailed}
+                    onRetry={() => selectConversation(selectedKey, open?.unread ?? 0)} label={title} locale={locale} />
+                )}
               </div>
             </>
           )}

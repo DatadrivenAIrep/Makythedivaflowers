@@ -2,11 +2,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CaretDown, CaretUp, Plus, UserCircle } from "@phosphor-icons/react/dist/ssr";
+import { Buildings, CaretDown, CaretUp, ChatCircleText, Plus, UserCircle } from "@phosphor-icons/react/dist/ssr";
 import { buttonClass } from "@/components/admin/dashboard/AdminButton";
 import { intakeHrefFor } from "@/components/admin/customers/RecipientList";
 import { formatPhoneUS } from "@/lib/format";
 import { relativeTime } from "@/lib/relative-time";
+import type { Conversation } from "@/lib/conversation-storage";
 import type { KnownRecipient, RecipientProfile } from "@/lib/recipient-history";
 
 const RECIPIENTS_SHOWN = 4;
@@ -20,6 +21,18 @@ type Lookup = {
   asRecipient: RecipientProfile | null;
 };
 
+type Props = {
+  locale: string;
+  phone: string;
+  /** On a funeral home's thread. */
+  partner?: Conversation["partner"];
+  /** On an ordinary conversation, the funeral homes this number belongs to. */
+  homes?: Conversation["homes"];
+  onOpen?: (key: string) => void;
+};
+
+const LINK = "flex min-h-11 w-fit max-w-full items-center gap-1.5 text-left text-[15px] font-medium text-rouge underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-rouge";
+
 /** Digits the intake form and the lookup expect: the last 10 of a US number. */
 function phoneDigits(phone: string): string {
   const d = phone.replace(/\D/g, "");
@@ -31,7 +44,7 @@ function phoneDigits(phone: string): string {
  * they send flowers to, and one tap into a new order. A side column on wide
  * screens; a compact bar with expandable details above the thread otherwise.
  */
-export default function ConversationContext({ locale, phone }: { locale: string; phone: string }) {
+export default function ConversationContext({ locale, phone, partner, homes, onOpen }: Props) {
   const t = useTranslations("admin_messages");
   const digits = phoneDigits(phone);
   const [data, setData] = useState<Lookup | null>(null);
@@ -99,8 +112,8 @@ export default function ConversationContext({ locale, phone }: { locale: string;
   } else if (asRecipient) {
     title = asRecipient.name || null;
     subtitle = receivedNote;
-  } else if (unknown) {
-    title = t("ctx_new_number");
+  } else if (unknown && !partner) {
+    title = homes ? null : t("ctx_new_number");
     subtitle = t("ctx_new_number_hint");
   }
   // Otherwise: no customer record, but orders placed from this number list recipients below.
@@ -113,10 +126,16 @@ export default function ConversationContext({ locale, phone }: { locale: string;
   return (
     <aside
       aria-label={t("ctx_label")}
-      className="max-h-[45%] shrink-0 overflow-y-auto border-b border-admin-line bg-white xl:max-h-none xl:w-[270px] xl:border-b-0 xl:border-l"
+      // Writing on a phone or a tablet, the room is for the messages.
+      className="max-h-[45%] shrink-0 [[data-keyboard]_&]:max-xl:hidden overflow-y-auto border-b border-admin-line bg-white xl:max-h-none xl:w-[270px] xl:border-b-0 xl:border-l"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3 px-4 py-3 xl:flex-col xl:items-stretch xl:p-4">
         <div className="min-w-0 flex-1">
+          {partner && (
+            <Link href={`/${locale}/admin/funeral-homes/${encodeURIComponent(partner.homeId)}`} className={LINK}>
+              <Buildings size={20} aria-hidden className="shrink-0" /> {t("partner_home")}
+            </Link>
+          )}
           {state === "loading" ? (
             <div className="text-[13px] text-mute-600">{t("ctx_loading")}</div>
           ) : (
@@ -139,6 +158,17 @@ export default function ConversationContext({ locale, phone }: { locale: string;
           )}
         </div>
       </div>
+
+      {homes && (
+        <div className="-mt-2 px-4 pb-1 xl:mt-0 xl:pb-3">
+          {homes.map((h) => (
+            <button key={h.key} type="button" onClick={() => onOpen?.(h.key)} className={LINK}>
+              <ChatCircleText size={20} aria-hidden className="shrink-0" />
+              <span className="min-w-0 py-1 leading-snug"><span className="text-ink">{h.name}.</span> {t("partner_open")}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {hasDetails && (
         <div className={`${open ? "block" : "hidden"} space-y-3 px-4 pb-4 xl:block`}>

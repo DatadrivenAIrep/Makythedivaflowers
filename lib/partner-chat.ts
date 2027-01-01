@@ -11,23 +11,24 @@ import { readPartner } from "@/lib/funeral-partners";
 import { personFor, portalOpen } from "@/lib/partner-people";
 import type { RequestTitle } from "@/lib/partner-requests";
 import { TEST_MODE, errorCode, textPerson, type SmsOutcome } from "@/lib/partner-sms";
+import { SMS_TEXT_MAX, type Thread } from "@/lib/partner-thread";
 import { siteBaseUrl } from "@/lib/site-url";
 import { plainSms } from "@/lib/sms-plain";
 import { shopDateStr } from "@/lib/tv-slots";
 import { twilioDryRun, twilioSmsEnabled } from "@/lib/twilio-config";
+import type { Partner } from "@/types/funeral-partner";
 import type { Locale } from "@/types/locale";
+
+export { parseThreadKey, threadKey, type Thread } from "@/lib/partner-thread";
 
 const MAX_LENGTH = 1_000;
 const MAX_SHOWN = 500;
 const SEND_WINDOW_MS = 15 * 60_000;
 const MAX_PER_WINDOW = 30;
-const SMS_TEXT_MAX = 300;
 const SMS_WAIT_MS = 2 * 60_000;
 
 export type ChatMessage = { id: string; author: "home" | "shop"; body: string; about: string | null; at: string };
 export type About = { orderNumber: number } | { requestCode: string };
-/** `phone` is always the 10 digits. */
-export type Thread = { homeId: string; phone: string };
 type NewMessage = { author: ChatMessage["author"]; body: string; clientKey: string; about?: About };
 
 type ChatErrorCode = "not_found" | "empty" | "too_long" | "rate_limited" | "no_access";
@@ -53,13 +54,6 @@ type Row = {
 const toMessage = (r: Row): ChatMessage => ({
   id: r.id, author: r.author, body: r.body, about: r.about_label, at: r.created_at,
 });
-
-export const threadKey = (t: Thread): string => `partner:${t.homeId}:${t.phone}`;
-
-export function parseThreadKey(key: string): Thread | null {
-  const match = /^partner:([^:]+):(\d{10})$/.exec(key);
-  return match ? { homeId: match[1], phone: match[2] } : null;
-}
 
 function readByKey(clientKey: string): Row | undefined {
   return getDb().prepare("SELECT * FROM partner_messages WHERE client_key = ?").get(clientKey) as Row | undefined;
@@ -191,8 +185,7 @@ export function unreadFor(t: Thread): number {
 }
 
 /** Who reads this thread in the portal today, or null if nobody can any more. */
-function threadAccess(t: Thread, now: Date): { slug: string; locale: Locale } | null {
-  const home = readPartner(t.homeId);
+function threadAccess(t: Thread, home: Partner | null, now: Date): { slug: string; locale: Locale } | null {
   if (!home?.slug || !portalOpen(home, shopDateStr(now))) return null;
   const person = personFor(t.homeId, t.phone);
   return person && { slug: home.slug, locale: person.locale };
@@ -204,35 +197,58 @@ export type ThreadSummary = {
   count: number; unread: number; last: ChatMessage;
 };
 
-/** Every thread, by its newest message; with `unreadOnly`, by the newest one the shop has not read. */
-export function listThreads({ unreadOnly = false } = {}, now: Date = new Date()): ThreadSummary[] {
-  runMigrations();
-  const db = getDb();
-  const rows = db
+type SummaryRow = Row & { count: number; unread: number };
+
+/** The threads of the messages that `where` lets through, each with the newest of them. */
+function summaryRows(where: string, ...params: string[]): SummaryRow[] {
+  return getDb()
     .prepare(
       `SELECT * FROM (
          SELECT *, COUNT(*) OVER thread AS count, SUM(author = 'home' AND read_at IS NULL) OVER thread AS unread,
                 ROW_NUMBER() OVER (PARTITION BY home_id, phone ORDER BY created_at DESC, rowid DESC) AS place
-           FROM partner_messages ${unreadOnly ? "WHERE author = 'home' AND read_at IS NULL" : ""}
+           FROM partner_messages ${where}
          WINDOW thread AS (PARTITION BY home_id, phone)
        ) WHERE place = 1 ORDER BY created_at DESC`,
     )
-    .all() as (Row & { count: number; unread: number })[];
+    .all(...params) as SummaryRow[];
+}
+
+function describeThread(thread: Thread, home: Partner | null, now: Date): Pick<ThreadSummary, "thread" | "name" | "canReply"> {
   // Someone who no longer has access keeps their name here.
-  const nameOf = db.prepare(
-    `SELECT name FROM funeral_home_people WHERE home_id = ? AND phone = ?
-      ORDER BY removed_at IS NULL DESC, removed_at DESC LIMIT 1`,
-  );
-  return rows.map((r) => {
-    const thread = { homeId: r.home_id, phone: r.phone };
-    const person = nameOf.get(r.home_id, r.phone) as { name: string } | undefined;
-    return {
-      thread,
-      name: `${person?.name ?? formatPhoneUS(r.phone)} · ${readPartner(r.home_id)?.name ?? ""}`,
-      canReply: threadAccess(thread, now) !== null,
-      count: r.count, unread: r.unread, last: toMessage(r),
-    };
-  });
+  const person = getDb()
+    .prepare(
+      `SELECT name FROM funeral_home_people WHERE home_id = ? AND phone = ?
+        ORDER BY removed_at IS NULL DESC, removed_at DESC LIMIT 1`,
+    )
+    .get(thread.homeId, thread.phone) as { name: string } | undefined;
+  return {
+    thread,
+    name: `${person?.name ?? formatPhoneUS(thread.phone)} · ${home?.name ?? ""}`,
+    canReply: threadAccess(thread, home, now) !== null,
+  };
+}
+
+function toSummary(r: SummaryRow, now: Date): ThreadSummary {
+  const described = describeThread({ homeId: r.home_id, phone: r.phone }, readPartner(r.home_id), now);
+  return { ...described, count: r.count, unread: r.unread, last: toMessage(r) };
+}
+
+/** Every thread, by its newest message; with `unreadOnly`, by the newest one the shop has not read. */
+export function listThreads({ unreadOnly = false } = {}, now: Date = new Date()): ThreadSummary[] {
+  runMigrations();
+  return summaryRows(unreadOnly ? "WHERE author = 'home' AND read_at IS NULL" : "").map((r) => toSummary(r, now));
+}
+
+/** Only this thread. One of the home's people with no messages yet has an empty one; for anyone else, null. */
+export function readThreadSummary(
+  t: Thread,
+  now: Date = new Date(),
+): ThreadSummary | (Omit<ThreadSummary, "last"> & { last: null }) | null {
+  runMigrations();
+  const [row] = summaryRows("WHERE home_id = ? AND phone = ?", t.homeId, t.phone);
+  if (row) return toSummary(row, now);
+  if (!personFor(t.homeId, t.phone)) return null;
+  return { ...describeThread(t, readPartner(t.homeId), now), count: 0, unread: 0, last: null };
 }
 
 /** `dryRun`: Twilio's test mode was on, so a `sent` reached nobody. */
@@ -279,7 +295,7 @@ export async function replyToThread(
     const at = now ?? new Date();
     const reply = { author: "shop", body: input.body, clientKey: input.clientKey } as const;
     if (readByKey(input.clientKey)) return { message: addMessage(t, reply, at).message, text: null };
-    const access = threadAccess(t, at);
+    const access = threadAccess(t, readPartner(t.homeId), at);
     if (!access) throw new ChatError("no_access");
     const saved = addMessage(t, reply, at).message;
     getDb().prepare("UPDATE partner_messages SET sms_status = ?, sms_error = ? WHERE id = ?")

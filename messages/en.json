@@ -1866,7 +1866,8 @@
     "sms_widget_empty": "No new texts",
     "sms_widget_view_all": "View all",
     "sms_widget_more": "+{count} more conversations",
-    "sms_unread_badge": "{count} unread texts"
+    "sms_unread_badge": "{count} unread texts",
+    "sms_widget_partner": "Funeral home"
   },
   "admin_customers": {
     "title": "Customers",
@@ -2540,7 +2541,8 @@
     "request_error_stripe_unavailable": "It was not canceled: we could not check whether the family is paying right now. Try again in a few minutes.",
     "request_error_not_active": "The agreement is not active and the message was not sent. You can copy the link.",
     "request_error_not_waiting": "This order is no longer waiting for payment, so the message was not sent.",
-    "request_error_not_found": "That order is no longer at this funeral home. The screen was updated."
+    "request_error_not_found": "That order is no longer at this funeral home. The screen was updated.",
+    "person_messages": "Messages"
   },
   "admin_metrics": {
     "title": "Metrics",
@@ -2866,7 +2868,35 @@
     "conversation": "Conversation",
     "dir_in": "Received:",
     "dir_out": "Sent:",
-    "photo": "View the photo"
+    "photo": "View the photo",
+    "partner_tag": "Funeral home",
+    "partner_home": "View the funeral home",
+    "partner_open": "See their portal chat",
+    "partner_empty": "No messages yet. You can write first.",
+    "about": "About {order}",
+    "new_messages": "New messages",
+    "no_access": "This person no longer has access to the portal.",
+    "reply_sending": "Sending…",
+    "reply_sent": "Sent by text",
+    "reply_skipped": "Does not get texts",
+    "reply_failed": "Text failed",
+    "reply_unknown": "Not confirmed",
+    "reply_off": "Texts are off",
+    "reply_test": "Test mode: not sent",
+    "reply_label": "Your reply",
+    "reply_placeholder": "Write here",
+    "reply_send": "Send",
+    "reply_note": "Saved in the portal and sent by text.",
+    "reply_cut": "The text carries only the first {count} characters and the link to read the rest.",
+    "reply_left": "{count, plural, =0 {No characters left} one {# character left} other {# characters left}}",
+    "reply_over": "{count, plural, one {# character over the limit} other {# characters over the limit}}. Shorten the message, or send it in two.",
+    "reply_unsent": "Not sent:",
+    "reply_error_session": "Your session ended and the message was not sent. What you wrote is still here: sign in again and tap “Send”.",
+    "reply_error_too_long": "The message is too long and was not sent. Shorten it, or send it in two.",
+    "reply_error_unknown": "We could not confirm that the message went out. Check your connection and tap “Send” again: it will not arrive twice.",
+    "stale": "We cannot check for new messages. We keep trying.",
+    "stale_session": "Your session ended and we cannot see new messages. What you write stays here.",
+    "sign_in": "Sign in again"
   },
   "admin_promos": {
     "title": "Promo codes",

@@ -30,6 +30,18 @@ it("404s an empty unknown thread", async () => {
   expect(res.status).toBe(404);
 });
 
+it("a key that cannot be decoded is a 404 too", async () => {
+  conversationThreadMock.mockReturnValue({ conversation: null, thread: [] });
+  const res = await threadGet(new Request("http://x"), { params: Promise.resolve({ key: "%" }) });
+  expect(res.status).toBe(404);
+});
+it("returns a conversation nobody has written in yet", async () => {
+  conversationThreadMock.mockReturnValue({ conversation: { key: "partner:fh_1:5165550130" }, thread: [] });
+  const res = await threadGet(new Request("http://x"), { params: Promise.resolve({ key: "partner%3Afh_1%3A5165550130" }) });
+  expect(res.status).toBe(200);
+  expect(conversationThreadMock).toHaveBeenLastCalledWith("partner:fh_1:5165550130");
+});
+
 it("marks a conversation read and reports how many replies changed", async () => {
   markReadMock.mockReset().mockReturnValue(2);
   const res = await readPost(new Request("http://x", { method: "POST" }), {

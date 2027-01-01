@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CheckCircle, CaretRight } from "@phosphor-icons/react/dist/ssr";
 import EmptyState from "@/components/admin/ui/EmptyState";
+import StatusTag from "@/components/admin/ui/StatusTag";
+import { parseThreadKey } from "@/lib/partner-thread";
 import { relativeTime } from "@/lib/relative-time";
 import type { AttentionItem } from "@/lib/attention";
 
@@ -56,10 +58,11 @@ export default function SmsInboxWidget({ locale, items, loaded = true }: { local
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rouge" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[15px] font-bold text-ink">{item.label.replace(/^SMS · /, "")}</span>
+                    <span className="truncate text-[15px] font-bold text-ink">{item.label.replace(/^(SMS|Funeraria) · /, "")}</span>
                     <span className="shrink-0 text-[13px] text-mute-500">{relativeTime(item.createdAt, locale)}</span>
                   </span>
                   <span className="block truncate text-[15px] text-mute-600">{item.preview}</span>
+                  {parseThreadKey(item.conversationKey ?? "") && <span className="mt-1 flex"><StatusTag tone="neutral">{t("sms_widget_partner")}</StatusTag></span>}
                 </span>
                 {(item.count ?? 1) > 1 && (
                   <span className="mt-0.5 shrink-0 rounded-full bg-admin-brand px-2 text-[13px] font-bold text-admin-brand-ink">

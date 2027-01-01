@@ -1,14 +1,11 @@
-import { useLayoutEffect } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "@phosphor-icons/react/dist/ssr";
+import { NEAR_LIMIT, sendOnEnter, useGrowingField } from "@/components/chat/field";
 import { PORTAL_INPUT, PORTAL_PRIMARY } from "@/components/partners/styles";
 import { cn } from "@/lib/cn";
 import { MESSAGE_MAX } from "@/lib/partner-chat-draft";
 
 export type SendProblem = "error_too_long" | "error_rate_limited" | "error_about" | "error_unknown";
-
-/** From here on, it says how much is left. */
-const NEAR_LIMIT = 100;
 
 type Props = {
   fieldRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -22,22 +19,13 @@ type Props = {
   onSend: () => void;
 };
 
-/** On a phone, Enter is the only way to start a new line. */
-const isComputer = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-
 export function ChatBox({ fieldRef, body, aboutName, problem, sending, onBody, onRemoveAbout, onSend }: Props) {
   const t = useTranslations("partner_portal.chat");
   const length = body.trim().length;
   const left = MESSAGE_MAX - length;
   const isLong = left < 0;
 
-  // It grows with the text, up to the height the class allows.
-  useLayoutEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    field.style.height = "auto";
-    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
-  }, [body, fieldRef]);
+  useGrowingField(fieldRef, body);
 
   const described = [aboutName && "chat-about", problem && "chat-problem", left <= NEAR_LIMIT && "chat-left", "chat-enter"];
   return (
@@ -74,11 +62,7 @@ export function ChatBox({ fieldRef, body, aboutName, problem, sending, onBody, o
           placeholder={t("placeholder")}
           value={body}
           onChange={(e) => onBody(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || !isComputer()) return;
-            e.preventDefault();
-            onSend();
-          }}
+          onKeyDown={(e) => sendOnEnter(e, onSend)}
           className={cn(PORTAL_INPUT, "max-h-36 flex-1 resize-none py-2.5 leading-snug placeholder:text-ink/70")}
         />
         <button

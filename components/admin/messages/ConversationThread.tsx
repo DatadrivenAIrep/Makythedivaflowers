@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { WarningCircle } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDown, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Notice from "@/components/admin/ui/Notice";
+import { newestInView } from "@/components/chat/log";
 import { formatDateTime } from "@/lib/format-datetime";
 import type { ThreadMessage } from "@/lib/conversation-storage";
 
@@ -37,6 +38,16 @@ function statusLabel(t: Translator, status: string | undefined): string | null {
   return KNOWN_STATUSES.has(status) ? t(status) : status;
 }
 
+/** What became of the SMS of a reply to a funeral home. */
+const REPLY_STATUSES = new Set(["sending", "sent", "skipped", "failed", "unknown", "off"]);
+
+function replyLabel(t: Translator, { status, dryRun }: ThreadMessage): string | null {
+  if (!status || !REPLY_STATUSES.has(status)) return null;
+  return t(dryRun && status === "sent" ? "reply_test" : `reply_${status}`);
+}
+
+export type ThreadHandle = { toEnd: () => void };
+
 type Props = {
   thread: ThreadMessage[];
   loading: boolean;
@@ -44,19 +55,46 @@ type Props = {
   onRetry: () => void;
   label: string;
   locale: string;
+  ref?: React.Ref<ThreadHandle>;
+  /** For a thread that keeps growing while open: gets the newest message received that is really on the screen. */
+  onSeen?: (id: string) => void;
+  /** What to say when there is nothing in it. */
+  empty?: string;
 };
 
 /** The messages, oldest first, resting on the newest until the reader scrolls up. */
-export default function ConversationThread({ thread, loading, failed, onRetry, label, locale }: Props) {
+export default function ConversationThread({ thread, loading, failed, onRetry, label, locale, ref, onSeen, empty }: Props) {
   const t = useTranslations("admin_messages");
   const boxRef = useRef<HTMLDivElement>(null);
   const atEndRef = useRef(true);
   const lastTopRef = useRef(0);
 
-  function toEnd() {
+  const newest = thread.findLast((m) => m.direction === "in")?.id;
+  const newestRef = useRef(newest);
+  const lastRef = useRef<string | undefined>(undefined);
+  const [hasNew, setHasNew] = useState(false);
+
+  const look = useCallback(() => {
+    const box = boxRef.current;
+    if (!box || !onSeen || document.visibilityState !== "visible") return;
+    const { top, bottom } = box.getBoundingClientRect();
+    const seen = newestInView(box, "home", top, bottom);
+    if (!seen) return;
+    if (seen === newestRef.current) setHasNew(false);
+    onSeen(seen);
+  }, [onSeen]);
+
+  const toEnd = useCallback(() => {
     const box = boxRef.current;
     if (box && atEndRef.current) box.scrollTop = box.scrollHeight;
-  }
+    look();
+  }, [look]);
+
+  const goToEnd = useCallback(() => {
+    atEndRef.current = true;
+    toEnd();
+  }, [toEnd]);
+  useImperativeHandle(ref, () => ({ toEnd: goToEnd }), [goToEnd]);
 
   // Only moving up means someone is reading back: a photo that loads also leaves the end further away.
   function onScroll(e: React.UIEvent<HTMLDivElement>) {
@@ -64,12 +102,28 @@ export default function ConversationThread({ thread, loading, failed, onRetry, l
     if (scrollHeight - scrollTop - clientHeight < 40) atEndRef.current = true;
     else if (scrollTop < lastTopRef.current) atEndRef.current = false;
     lastTopRef.current = scrollTop;
+    look();
   }
 
+  useLayoutEffect(() => {
+    const isNew = newest !== undefined && newest !== newestRef.current;
+    newestRef.current = newest;
+    // Opened, or opened again: at the end. After that, whoever is reading back stays there.
+    if (loading || !onSeen) atEndRef.current = true;
+    else if (isNew && !atEndRef.current) setHasNew(true);
+    const last = thread.at(-1)?.id;
+    const hasGrown = last !== lastRef.current;
+    lastRef.current = last;
+    if (hasGrown || !onSeen) toEnd();
+  }, [thread, newest, loading, onSeen, toEnd]);
+
+  // After the layout: whoever gets `onSeen` has to know the new messages first.
+  useEffect(look, [thread, look]);
+
   useEffect(() => {
-    atEndRef.current = true;
-    toEnd();
-  }, [thread]);
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [look]);
 
   // The customer's details open above the messages on narrow screens and take room from them.
   useEffect(() => {
@@ -77,14 +131,23 @@ export default function ConversationThread({ thread, loading, failed, onRetry, l
     const watcher = new ResizeObserver(toEnd);
     watcher.observe(boxRef.current);
     return () => watcher.disconnect();
-  }, []);
+  }, [toEnd]);
 
   return (
-    <div ref={boxRef} role="region" aria-label={label} aria-busy={loading} tabIndex={0}
-      onScroll={onScroll}
-      className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto bg-admin-soft p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rouge sm:p-5">
-      {failed && <Notice action={<AdminButton onClick={onRetry}>{t("retry")}</AdminButton>}>{t("thread_error")}</Notice>}
-      {!loading && thread.map((msg) => <Bubble key={msg.id} msg={msg} locale={locale} t={t} onImage={toEnd} />)}
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div ref={boxRef} role={onSeen ? "log" : "region"} aria-label={label} aria-busy={loading} tabIndex={0}
+        onScroll={onScroll}
+        className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto bg-admin-soft p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rouge sm:p-5">
+        {failed && <Notice action={<AdminButton onClick={onRetry}>{t("retry")}</AdminButton>}>{t("thread_error")}</Notice>}
+        {!loading && thread.map((msg) => <Bubble key={msg.id} msg={msg} locale={locale} t={t} onImage={toEnd} />)}
+        {!loading && !failed && thread.length === 0 && empty && <p className="py-6 text-center text-[15px] text-mute-600">{empty}</p>}
+      </div>
+      {hasNew && (
+        <AdminButton icon={ArrowDown} onClick={() => { goToEnd(); boxRef.current?.focus({ preventScroll: true }); }}
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap shadow-admin-card">
+          {t("new_messages")}
+        </AdminButton>
+      )}
     </div>
   );
 }
@@ -92,17 +155,19 @@ export default function ConversationThread({ thread, loading, failed, onRetry, l
 function Bubble({ msg, locale, t, onImage }: { msg: ThreadMessage; locale: string; t: Translator; onImage: () => void }) {
   const outbound = msg.direction === "out";
   const text = msg.text || templateLabel(t, msg.template) || "";
-  const failed = msg.kind === "transactional" && msg.status === "failed";
+  const failed = msg.kind !== "campaign" && msg.status === "failed";
 
   let meta: string | null = null;
   if (msg.kind === "campaign") {
     meta = t("campaign");
+  } else if (msg.kind === "partner") {
+    meta = replyLabel(t, msg);
   } else if (msg.kind === "transactional") {
     meta = [templateLabel(t, msg.template), statusLabel(t, msg.status)].filter(Boolean).join(" · ") || null;
   }
 
   return (
-    <div className={`flex ${outbound ? "justify-end" : "justify-start"}`}>
+    <div data-message={msg.id} data-author={outbound ? "shop" : "home"} className={`flex ${outbound ? "justify-end" : "justify-start"}`}>
       <div className={`max-w-[85%] rounded-[18px] border px-4 py-2.5 text-[15px] leading-relaxed text-ink sm:max-w-[78%] ${
         outbound ? `rounded-br-[5px] border-transparent ${msg.kind === "campaign" ? "bg-admin-brand" : "bg-admin-neutral"}` : "rounded-bl-[5px] border-ink/10 bg-white"
       }`}>
@@ -113,6 +178,7 @@ function Bubble({ msg, locale, t, onImage }: { msg: ThreadMessage; locale: strin
             <img src={msg.mediaUrl} alt="" onLoad={onImage} className="max-h-48 rounded-lg object-cover" />
           </a>
         )}
+        {msg.about && <p className="text-[13px] font-medium text-mute-600">{t("about", { order: msg.about })}</p>}
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
         <div className={`mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] ${failed ? "font-medium text-admin-urgent-ink" : "text-mute-600"}`}>
           {failed && <WarningCircle size={15} weight="fill" aria-hidden />}

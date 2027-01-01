@@ -4,6 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, MagnifyingGlass } from "@phosphor-icons/re
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import EmptyState from "@/components/admin/ui/EmptyState";
 import Notice from "@/components/admin/ui/Notice";
+import StatusTag from "@/components/admin/ui/StatusTag";
 import { relativeTime } from "@/lib/relative-time";
 import type { Conversation } from "@/lib/conversation-storage";
 
@@ -55,6 +56,8 @@ export default function ConversationList({ conversations, selectedKey, loaded, f
                 <span className="sr-only">{t(c.lastDirection === "in" ? "dir_in" : "dir_out")}</span>
                 <span className="truncate">{c.lastPreview}</span>
               </span>
+              {c.partner && <span className="mt-0.5"><StatusTag tone="neutral">{t("partner_tag")}</StatusTag></span>}
+              {c.homes && <span className="w-full truncate text-[13px] text-mute-600">{c.homes.map((h) => h.name).join(" · ")}</span>}
             </button>
           );
         })}

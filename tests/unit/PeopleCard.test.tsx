@@ -56,6 +56,14 @@ describe("personas del portal", () => {
     expect(screen.getByLabelText("Nombre de la persona")).toHaveValue("");
   });
 
+  it("cada una lleva a su hilo de mensajes", () => {
+    show();
+    expect(screen.getByRole("link", { name: "Mensajes Ana Director" })).toHaveAttribute(
+      "href", `/es/admin/messages?c=${encodeURIComponent("partner:fh_1:5165550101")}`,
+    );
+    expect(screen.getByRole("link", { name: "Mensajes Bea" })).toBeInTheDocument();
+  });
+
   it("copia el link del portal, también sin personas", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });

@@ -39,6 +39,15 @@ describe("SmsInboxWidget", () => {
     expect(screen.getByTestId("sms-widget-total")).toHaveTextContent("3");
   });
 
+  it("tags a funeral home's thread in the panel's language, and links to it", () => {
+    render(<SmsInboxWidget locale="en" items={[sms(1, { label: "Funeraria · Dora · Alfa", conversationKey: "partner:fh_1:5165550130" }), sms(2)]} />);
+    const [thread, customer] = screen.getAllByRole("link").slice(1);
+    expect(thread).toHaveTextContent("sms_widget_partner");
+    expect(screen.getByText("Dora · Alfa")).toBeInTheDocument();
+    expect(thread).toHaveAttribute("href", "/en/admin/messages?c=partner%3Afh_1%3A5165550130");
+    expect(customer).not.toHaveTextContent("sms_widget_partner");
+  });
+
   it("caps the list at five and says how many more", () => {
     render(<SmsInboxWidget locale="es" items={[1, 2, 3, 4, 5, 6, 7].map((n) => sms(n))} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(5);

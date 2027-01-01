@@ -1,5 +1,7 @@
-/** Sends `body` to one of the portal's routes. Null when nobody knows what became of it. */
-export async function ask(url: string, body: unknown, giveUpMs: number): Promise<{ status: number; body: unknown } | null> {
+export type Answer = { status: number; body: unknown };
+
+/** Sends `body` to one of our routes. Null when nobody knows what became of it. */
+export async function ask(url: string, body: unknown, giveUpMs: number): Promise<Answer | null> {
   const mine = new AbortController();
   const giveUp = setTimeout(() => mine.abort(), giveUpMs);
   try {

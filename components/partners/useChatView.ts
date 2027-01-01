@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { newestInView } from "@/components/chat/log";
+import { useKeyboard } from "@/components/chat/useKeyboard";
 import type { ChatMessage } from "@/lib/partner-chat";
 
 /** This close to the end, they are reading the end. */
 const NEAR_PX = 80;
-/** A keyboard takes more than this; the browser's own bars, less. */
-const KEYBOARD_PX = 120;
-/** With less than this, the menu leaves too little to read. */
-const SHORT_PX = 500;
 
 const edges = (el: Element) => el.getBoundingClientRect();
 const lastShop = (messages: ChatMessage[]) => messages.findLast((m) => m.author === "shop")?.id;
@@ -30,18 +28,11 @@ export function useChatView(messages: ChatMessage[], onSeen: (id: string) => voi
   const look = useCallback(() => {
     const [title, log, box] = [titleRef.current, logRef.current, boxRef.current];
     if (!title || !log || !box) return;
-    const all = [...log.querySelectorAll<HTMLElement>("[data-message]")];
-    const last = all.at(-1);
+    const last = [...log.querySelectorAll("[data-message]")].at(-1);
     const floor = edges(box).top;
     atEnd.current = !last || edges(last).bottom - floor < NEAR_PX;
     if (document.visibilityState !== "visible") return;
-    const ceiling = edges(title).bottom;
-    // By its last line: a message cut by the box has not been read to the end.
-    const seen = all.findLast((el) => {
-      if (el.dataset.author !== "shop") return false;
-      const { bottom } = edges(el);
-      return bottom > ceiling && bottom <= floor + 1;
-    })?.dataset.message;
+    const seen = newestInView(log, "shop", edges(title).bottom, floor);
     if (!seen) return;
     if (seen === newest.current) setHasNew(false);
     onSeen(seen);
@@ -73,55 +64,17 @@ export function useChatView(messages: ChatMessage[], onSeen: (id: string) => voi
     else look();
   }, [messages, settle, look]);
 
+  useKeyboard(boxRef, floorRef, settle);
+
   useEffect(() => {
-    const root = document.documentElement;
-    const view = window.visualViewport;
-    let timer: ReturnType<typeof setTimeout>;
-
-    function measure() {
-      const box = boxRef.current;
-      const floor = floorRef.current;
-      if (!box || !floor) return;
-      // Zoomed in, the visible part is small without any keyboard.
-      const covered = view && view.scale < 1.05 ? edges(floor).bottom - view.height : 0;
-      const isOpen = box.contains(document.activeElement) && (covered > KEYBOARD_PX || window.innerHeight <= SHORT_PX);
-      if (isOpen) {
-        root.dataset.keyboard = "";
-        // Safari also slides the page up under the keyboard: that part is no longer covered.
-        root.style.setProperty("--keyboard", `${Math.max(0, covered - (view?.offsetTop ?? 0))}px`);
-      } else {
-        delete root.dataset.keyboard;
-        root.style.removeProperty("--keyboard");
-      }
-      settle();
-    }
-    /** Not at once: the menu coming back would move the button from under the finger. */
-    const measureSoon = () => {
-      clearTimeout(timer);
-      timer = setTimeout(measure, 250);
-    };
-
     const size = new ResizeObserver(settle);
     if (boxRef.current) size.observe(boxRef.current);
     window.addEventListener("scroll", look, { passive: true });
-    window.addEventListener("resize", measure);
     document.addEventListener("visibilitychange", look);
-    document.addEventListener("focusin", measureSoon);
-    document.addEventListener("focusout", measureSoon);
-    view?.addEventListener("resize", measure);
-    view?.addEventListener("scroll", measure);
     return () => {
-      clearTimeout(timer);
       size.disconnect();
       window.removeEventListener("scroll", look);
-      window.removeEventListener("resize", measure);
       document.removeEventListener("visibilitychange", look);
-      document.removeEventListener("focusin", measureSoon);
-      document.removeEventListener("focusout", measureSoon);
-      view?.removeEventListener("resize", measure);
-      view?.removeEventListener("scroll", measure);
-      delete root.dataset.keyboard;
-      root.style.removeProperty("--keyboard");
     };
   }, [look, settle]);
 

@@ -1,8 +1,9 @@
 "use client";
 import { useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Copy } from "@phosphor-icons/react/dist/ssr";
-import AdminButton from "@/components/admin/dashboard/AdminButton";
+import AdminButton, { buttonClass } from "@/components/admin/dashboard/AdminButton";
 import Card from "@/components/admin/ui/Card";
 import Choices from "@/components/admin/ui/Choices";
 import EmptyState from "@/components/admin/ui/EmptyState";
@@ -12,6 +13,7 @@ import Result, { type Outcome } from "@/components/admin/ui/Result";
 import SectionTitle from "@/components/admin/ui/SectionTitle";
 import { formatPhoneUS } from "@/lib/format";
 import { formatDateOnly } from "@/lib/format-datetime";
+import { threadKey } from "@/lib/partner-thread";
 import type { Partner, PartnerPerson } from "@/types/funeral-partner";
 import type { Locale } from "./shared";
 
@@ -58,13 +60,17 @@ export default function PeopleCard({ locale, partner, people, portalUrl, portalO
         {people.length === 0 ? <EmptyState>{t("people_empty")}</EmptyState> : (
           <ul className="divide-y divide-admin-line text-[15px]">
             {people.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 py-2">
-                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+                <div className="min-w-48 flex-1 [overflow-wrap:anywhere]">
                   <p className="font-bold text-ink">{p.name}</p>
                   <p className="text-mute-600"><span className="whitespace-nowrap">{formatPhoneUS(p.phone)}</span> · {t(`language_${p.locale}`)}</p>
                   {optedOut.includes(p.id) && <p className="text-ink">{t("person_opted_out")} {t("stop_about", { from: textsFrom ? formatPhoneUS(textsFrom) : "none" })}</p>}
                 </div>
-                <AdminButton variant="danger" disabled={busy} aria-label={`${t("remove")} ${p.name}`} onClick={() => onRemove(p)}>{t("remove")}</AdminButton>
+                <div className="flex gap-2">
+                  <Link href={`/${locale}/admin/messages?c=${encodeURIComponent(threadKey({ homeId: partner.id, phone: p.phone }))}`}
+                    aria-label={`${t("person_messages")} ${p.name}`} className={buttonClass("secondary")}>{t("person_messages")}</Link>
+                  <AdminButton variant="danger" disabled={busy} aria-label={`${t("remove")} ${p.name}`} onClick={() => onRemove(p)}>{t("remove")}</AdminButton>
+                </div>
               </li>
             ))}
           </ul>

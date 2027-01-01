@@ -1,5 +1,6 @@
-// The message someone is writing to the shop. Like an order being put together, it lives only
-// in this tab: it stays if the session expires, and clearDrafts takes it away when they sign out.
+// The message someone is writing in a chat, on either side. Like an order being put together, it
+// lives only in this tab: it stays if the session expires. In the portal, clearDrafts takes it
+// away when they sign out.
 import type { About, ChatMessage } from "@/lib/partner-chat";
 
 export const MESSAGE_MAX = 1_000;
@@ -15,21 +16,33 @@ export type ChatAttempt = { key: string; body: string; about: About | null; afte
 
 export const EMPTY_CHAT_DRAFT: ChatDraft = { body: "", about: null, attempt: null };
 
+/** All that a draft needs to know of a message. */
+export type ChatText = Pick<ChatMessage, "id" | "author" | "body">;
+
 /** `owner` comes from the server: colleagues share computers, and a tab outlives a session. */
 const keyOf = (slug: string, owner: string) => `maky-portal-chat-1:${slug}:${owner}`;
 
-export function readChatDraft(slug: string, owner: string): ChatDraft | null {
+export const readChatDraft = (slug: string, owner: string) => readAt(keyOf(slug, owner));
+export const saveChatDraft = (slug: string, owner: string, draft: ChatDraft) => saveAt(keyOf(slug, owner), draft);
+
+/** What the shop is writing, by conversation. Not a `maky-portal-` key: signing out of the portal leaves it. */
+const replyKey = (conversation: string) => `maky-reply-1:${conversation}`;
+
+export const readReplyDraft = (conversation: string) => readAt(replyKey(conversation));
+export const saveReplyDraft = (conversation: string, draft: ChatDraft) => saveAt(replyKey(conversation), draft);
+
+function readAt(key: string): ChatDraft | null {
   try {
-    return JSON.parse(window.sessionStorage.getItem(keyOf(slug, owner)) ?? "null") as ChatDraft | null;
+    return JSON.parse(window.sessionStorage.getItem(key) ?? "null") as ChatDraft | null;
   } catch {
     return null;
   }
 }
 
-export function saveChatDraft(slug: string, owner: string, draft: ChatDraft): void {
+function saveAt(key: string, draft: ChatDraft): void {
   try {
-    if (draft.body === "" && !draft.about) window.sessionStorage.removeItem(keyOf(slug, owner));
-    else window.sessionStorage.setItem(keyOf(slug, owner), JSON.stringify(draft));
+    if (draft.body === "" && !draft.about) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, JSON.stringify(draft));
   } catch {
     // Storage full or forbidden: the screen still holds it.
   }
@@ -37,18 +50,18 @@ export function saveChatDraft(slug: string, owner: string, draft: ChatDraft): vo
 
 const same = (a: About | null, b: About | null) => JSON.stringify(a) === JSON.stringify(b);
 
-export function attemptFor({ body, about, attempt }: ChatDraft, messages: ChatMessage[]): ChatAttempt {
+export function attemptFor({ body, about, attempt }: ChatDraft, messages: { id: string }[]): ChatAttempt {
   const text = body.trim();
   if (attempt && attempt.body === text && same(attempt.about, about)) return attempt;
   return { key: crypto.randomUUID(), body: text, about, after: messages.at(-1)?.id ?? null };
 }
 
 /** Whether the thread has it already, when its answer never reached this screen. */
-export function hasArrived({ body, after }: ChatAttempt, messages: ChatMessage[]): boolean {
+export function hasArrived({ body, after }: ChatAttempt, messages: ChatText[], author: ChatText["author"]): boolean {
   const last = messages.findIndex((m) => m.id === after);
   // Without knowing what is new, an older message with the same words could pass for it.
   if (after !== null && last < 0) return false;
-  return messages.slice(last + 1).some((m) => m.author === "home" && m.body === body);
+  return messages.slice(last + 1).some((m) => m.author === author && m.body === body);
 }
 
 /** What is left to send once `attempt` arrived: all that was written after it. */
