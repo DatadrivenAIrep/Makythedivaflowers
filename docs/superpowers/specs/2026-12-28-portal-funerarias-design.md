@@ -439,6 +439,35 @@ El portal muestra solo lo escrito en ese chat. Un director que también es clien
 sus mensajes personales de pedidos. Si bloqueó los SMS, la respuesta queda en el portal.
 También hay un botón para llamar.
 
+#### Decisiones al construirla: chat (2027-01-01)
+
+Precisan lo anterior; donde no coincidan, vale esto.
+
+1. **La conversación es de un número de celular en una funeraria.** Si sacan a la persona y
+   la vuelven a agregar, conserva su historia. Quien está en dos funerarias tiene una
+   conversación en cada una. Un compañero no ve la de otro.
+2. **Maky se entera en el panel**, con el mismo aviso de los SMS de clientes. No le llega un
+   SMS a su celular.
+3. **El SMS con la respuesta lleva las primeras 300 letras** y siempre el link para leer el
+   resto y contestar en el portal.
+4. **Si la persona contesta ese SMS**, su mensaje llega a su conversación normal en Mensajes,
+   con el nombre de la funeraria y un botón para abrir su chat del portal. No entra al chat.
+5. **Con el convenio en pausa, o hasta 12 meses después de terminado, se puede escribir.**
+   Sin acceso, Maky lee la conversación, pero no puede responder ahí y el panel se lo dice.
+6. **Maky puede escribir primero**, con el botón «Mensajes» de cada persona en la ficha de la
+   funeraria.
+7. **Un mensaje cuenta como leído cuando se ve en la pantalla**, no al abrir la conversación.
+   Si llega uno mientras se lee más arriba, sale «Mensajes nuevos» y sigue sin leer.
+8. **Cada respuesta de Maky dice qué pasó con su SMS:** «Enviado por SMS», «No recibe SMS»,
+   «SMS falló», «Sin confirmar», «SMS apagado» o «Modo de prueba: no se envió». En todos los
+   casos la respuesta queda en el portal.
+9. **El chat abierto busca mensajes nuevos cada 15 segundos.** En las demás pantallas del
+   portal, el número del menú se actualiza al cambiar de página. El SMS avisa mientras tanto.
+10. **Lo que se está escribiendo queda en esa pestaña**, por persona y por conversación,
+    aunque venza la sesión. Un compañero que entre después no lo ve. En el portal se borra al
+    salir.
+11. **El portal y sus SMS tratan de «tú».**
+
 ---
 
 ## Cómo se comprueba
