@@ -465,7 +465,7 @@ describe("preguntar por un pedido", () => {
 
   it("y en cada uno que espera pago, no en los cancelados", () => {
     const requests = [portalRequest(), portalRequest({ code: "Cancelad", state: "canceled" })];
-    inLocale(<PortalWaiting locale="en" slug="alfa" active initial={{ requests }} loadedAt={NOW} />);
+    inLocale(<PortalWaiting locale="en" slug="alfa" owner={DORA} active initial={{ requests }} loadedAt={NOW} />);
     expect(screen.getAllByRole("link", { name: /^Ask about this order/, hidden: true }).map((a) => a.getAttribute("href")))
       .toEqual([`${PAGE}#request=AbCdEfGh`]);
   });

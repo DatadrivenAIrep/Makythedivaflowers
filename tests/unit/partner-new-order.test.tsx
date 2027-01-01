@@ -14,6 +14,9 @@ import { ADDRESS, HEART, PEACE, fakeApi, portalRequest, totalsOf } from "../help
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", async () => (await import("../helpers/portal-api")).navigation(router));
 
+/** Two people of the same funeral home, as the server names them. */
+const DORA = "duena-dora";
+const BETO = "duena-beto";
 type Locale = "en" | "es";
 let api: ReturnType<typeof fakeApi>;
 let user: ReturnType<typeof userEvent.setup>;
@@ -36,10 +39,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function open({ locale = "en" as Locale, items = [HEART, PEACE] as CatalogItem[] } = {}) {
+async function open({ locale = "en" as Locale, owner = DORA, items = [HEART, PEACE] as CatalogItem[] } = {}) {
   const view = render(
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es}>
-      <NewOrder locale={locale} slug="alfa" address={ADDRESS} initial={{ items }} loadedAt={new Date().toISOString()} />
+      <NewOrder locale={locale} slug="alfa" owner={owner} address={ADDRESS} initial={{ items }} loadedAt={new Date().toISOString()} />
     </NextIntlClientProvider>,
   );
   await screen.findByRole("heading", { level: 1 });
@@ -105,13 +108,13 @@ describe("elegir las flores", () => {
 
   it("hasta 10 arreglos distintos y 20 de cada uno", async () => {
     const items = Array.from({ length: 11 }, (_, i) => ({ ...HEART, productId: `p${i}`, name: { en: `Piece ${i}`, es: `Pieza ${i}` } }));
-    saveDraft("alfa", { ...emptyDraft(ADDRESS, "en"), lines: items.slice(0, 10).map((p) => ({ productId: p.productId, variantId: "one", qty: 20 })) });
+    saveDraft("alfa", DORA, { ...emptyDraft(ADDRESS, "en"), lines: items.slice(0, 10).map((p) => ({ productId: p.productId, variantId: "one", qty: 20 })) });
     await open({ items });
     expect(screen.getByRole("button", { name: "Choose: Piece 10" })).toHaveAttribute("aria-disabled", "true");
     await click("Choose: Piece 10");
     await click("One more: Piece 0");
-    expect(readDraft("alfa")!.lines).toHaveLength(10);
-    expect(readDraft("alfa")!.lines[0].qty).toBe(20);
+    expect(readDraft("alfa", DORA)!.lines).toHaveLength(10);
+    expect(readDraft("alfa", DORA)!.lines[0].qty).toBe(20);
     expect(screen.getByText(/up to 10 different arrangements/)).toBeInTheDocument();
   });
 });
@@ -248,7 +251,7 @@ describe("no perder lo escrito", () => {
     expect(screen.getByText("We kept what you had already filled in.")).toBeInTheDocument();
     await click("Start over");
     expect(title()).toHaveTextContent("Flowers");
-    expect(readDraft("alfa")).toBeNull();
+    expect(readDraft("alfa", DORA)).toBeNull();
     expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
   });
 
@@ -260,8 +263,8 @@ describe("no perder lo escrito", () => {
   });
 
   it("salir borra los borradores", async () => {
-    saveDraft("alfa", { ...emptyDraft(ADDRESS, "en"), recipientName: "Rosa Ejemplo" });
-    saveDraft("beta", { ...emptyDraft(ADDRESS, "en"), recipientName: "Rosa Ejemplo" });
+    saveDraft("alfa", DORA, { ...emptyDraft(ADDRESS, "en"), recipientName: "Rosa Ejemplo" });
+    saveDraft("beta", DORA, { ...emptyDraft(ADDRESS, "en"), recipientName: "Rosa Ejemplo" });
     window.sessionStorage.setItem("otra-cosa", "x");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
     render(
@@ -317,7 +320,7 @@ describe("revisar y enviar", () => {
     expect(sendButton()).toHaveTextContent("Sending…");
     await act(async () => arrive({ status: 201, body: { request: portalRequest() } }));
     expect(await screen.findByRole("heading", { name: "We sent the link to Pablo Ejemplo" })).toHaveFocus();
-    expect(readDraft("alfa")).toBeNull();
+    expect(readDraft("alfa", DORA)).toBeNull();
     expect(window.sessionStorage).toHaveLength(0);
   });
 
@@ -329,7 +332,7 @@ describe("revisar y enviar", () => {
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent("We do not know if this order went out.");
       expect(alert).toHaveFocus();
-      expect(readDraft("alfa")).toMatchObject({ recipientName: "Rosa Ejemplo", payerPhone: "516 555 0120" });
+      expect(readDraft("alfa", DORA)).toMatchObject({ recipientName: "Rosa Ejemplo", payerPhone: "516 555 0120" });
       await user.click(sendButton());
       await screen.findByRole("heading", { name: "We sent the link to Pablo Ejemplo" });
       const [first, second] = api.calls("create").map((c) => c.body!);
@@ -403,7 +406,7 @@ describe("revisar y enviar", () => {
     await toReview();
     await user.click(sendButton());
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
-    expect(readDraft("alfa")!.recipientName).toBe("Rosa Ejemplo");
+    expect(readDraft("alfa", DORA)!.recipientName).toBe("Rosa Ejemplo");
   });
 
   it("si la hora pasó mientras revisaba, no llama al servidor", async () => {
@@ -419,11 +422,42 @@ describe("revisar y enviar", () => {
     await toReview();
     await user.click(sendButton());
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/en/partners?next=${encodeURIComponent("/en/partners/alfa/new")}`));
-    expect(readDraft("alfa")!.recipientName).toBe("Rosa Ejemplo");
+    expect(readDraft("alfa", DORA)!.recipientName).toBe("Rosa Ejemplo");
     api.on("create", { status: 404, body: { error: "not_found" } });
     await user.click(sendButton());
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en/partners"));
-    expect(readDraft("alfa")).toBeNull();
+    expect(readDraft("alfa", DORA)).toBeNull();
+  });
+});
+
+describe("de quién es el pedido a medias", () => {
+  it("un compañero en la misma pestaña empieza de cero, y el de ella sigue ahí", async () => {
+    api.on("create", { status: 401, body: { error: "signed_out" } });
+    await toReview();
+    await user.click(sendButton());
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    cleanup();
+    window.history.replaceState(null, "", "/en/partners/alfa/new");
+    await open({ owner: BETO });
+    expect(title()).toHaveTextContent("Flowers");
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    await flowers();
+    expect(field(/^In memory of/)).toHaveValue("");
+    await user.type(field(/^In memory of/), "Otra Persona");
+    cleanup();
+    window.history.replaceState(null, "", "/en/partners/alfa/new");
+    await open();
+    expect(title()).toHaveTextContent("Review the order");
+    expect(screen.getByText("Rosa Ejemplo")).toBeInTheDocument();
+    expect(screen.queryByText("Otra Persona")).toBeNull();
+  });
+
+  it("uno guardado antes de saber de quién era se borra sin mostrarse", async () => {
+    const old = JSON.stringify({ ...emptyDraft(ADDRESS, "en"), recipientName: "Rosa Ejemplo" });
+    for (const slug of ["alfa", "beta"]) window.sessionStorage.setItem(`maky-portal-order-1:${slug}`, old);
+    await open();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("Rosa");
   });
 });
 
@@ -453,7 +487,7 @@ describe("mientras se envía, y después de una duda", () => {
     await back();
     expect(title()).toHaveTextContent("Review the order");
     expect(window.location.search).toBe("?step=review");
-    expect(readDraft("alfa")!.recipientName).toBe("Rosa Ejemplo");
+    expect(readDraft("alfa", DORA)!.recipientName).toBe("Rosa Ejemplo");
     await arrive(made);
     expect(await screen.findByRole("heading", { name: /We sent the link/ })).toBeInTheDocument();
   });
@@ -476,11 +510,11 @@ describe("mientras se envía, y después de una duda", () => {
     await click("Change: Card message");
     await user.type(field(/^Card message/), "!");
     await arrive(made);
-    expect(readDraft("alfa")).toMatchObject({ cardMessage: "With love!", earlier: "sent", attempt: null });
+    expect(readDraft("alfa", DORA)).toMatchObject({ cardMessage: "With love!", earlier: "sent", attempt: null });
     await user.type(field(/^Card message/), "!");
     await click("Continue");
     expect(await screen.findByText(/earlier version of this order was made and is waiting for payment/)).toBeInTheDocument();
-    expect(readDraft("alfa")!.cardMessage).toBe("With love!!");
+    expect(readDraft("alfa", DORA)!.cardMessage).toBe("With love!!");
   });
 
   it("la duda sobre una versión anterior sigue aunque rechacen la nueva", async () => {
@@ -503,7 +537,7 @@ describe("mientras se envía, y después de una duda", () => {
   it("«no se enviará dos veces» solo se promete si el pedido sigue igual", async () => {
     api.on("create", "offline");
     api.on("catalog", { status: 200, body: { items: [HEART] } });
-    saveDraft("alfa", {
+    saveDraft("alfa", DORA, {
       ...emptyDraft(ADDRESS, "en"), step: "review", recipientName: "Rosa Ejemplo", date: "2027-01-08", time: "14:00",
       payerName: "Pablo Ejemplo", payerPhone: "5165550120", consent: true,
       lines: [{ productId: "heart", variantId: "one", qty: 1 }, { productId: "peace", variantId: "small", qty: 1 }],
@@ -536,7 +570,7 @@ describe("mientras se envía, y después de una duda", () => {
   });
 
   it("la dirección y la pantalla dicen el mismo paso", async () => {
-    saveDraft("alfa", { ...emptyDraft(ADDRESS, "en"), step: "delivery", lines: [{ productId: "heart", variantId: "one", qty: 1 }] });
+    saveDraft("alfa", DORA, { ...emptyDraft(ADDRESS, "en"), step: "delivery", lines: [{ productId: "heart", variantId: "one", qty: 1 }] });
     await open();
     expect(title()).toHaveTextContent("Delivery and card");
     expect(window.location.search).toBe("?step=delivery");
@@ -589,7 +623,7 @@ describe("después de enviar", () => {
 
 describe("repetir", () => {
   it("llena todo menos el día, la hora y el permiso, y dice que quitó lo que ya no se vende", async () => {
-    saveDraft("alfa", draftFromRepeat(portalRequest().repeat));
+    saveDraft("alfa", DORA, draftFromRepeat(portalRequest().repeat));
     await open();
     expect(screen.getByText(/copy of the earlier order/)).toBeInTheDocument();
     expect(screen.getByText(/One of the arrangements is no longer for sale/)).toBeInTheDocument();

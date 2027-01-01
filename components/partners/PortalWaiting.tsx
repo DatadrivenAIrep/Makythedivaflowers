@@ -18,6 +18,8 @@ import type { Locale } from "@/types/locale";
 type Props = {
   locale: Locale;
   slug: string;
+  /** Whose half-made order may be in this tab, without saying who. */
+  owner: string;
   /** Only an active home sends orders. Any other still sees and cancels its own. */
   active: boolean;
   initial: { requests: PortalRequest[] };
@@ -35,7 +37,7 @@ type Doing = { what: Said } | { now: Action };
 
 const GIVE_UP_MS = 45_000;
 
-export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props) {
+export function PortalWaiting({ locale, slug, owner, active, initial, loadedAt }: Props) {
   const t = useTranslations("partner_portal.waiting");
   const tFrame = useTranslations("partner_portal.frame");
   const router = useRouter();
@@ -85,12 +87,12 @@ export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props
   }
 
   const hasDraft = () => {
-    const draft = readDraft(slug);
+    const draft = readDraft(slug, owner);
     return draft !== null && isStarted(draft);
   };
 
   function repeat(request: PortalRequest) {
-    saveDraft(slug, draftFromRepeat(request.repeat));
+    saveDraft(slug, owner, draftFromRepeat(request.repeat));
     router.push(newPage);
   }
 

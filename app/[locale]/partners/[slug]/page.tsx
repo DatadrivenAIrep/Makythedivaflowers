@@ -11,7 +11,7 @@ export const generateMetadata = async ({ params }: PortalPageProps) => portalPag
 
 export default async function PortalHomePage({ params }: PortalPageProps) {
   const { locale, slug } = await params;
-  const { home, today, phone, unread } = await requirePortal(locale, slug, `/${locale}/partners/${slug}`);
+  const { home, today, phone, unread, owner } = await requirePortal(locale, slug, `/${locale}/partners/${slug}`);
   const active = home.status === "active";
   const loadedAt = new Date().toISOString();
   return (
@@ -23,7 +23,7 @@ export default async function PortalHomePage({ params }: PortalPageProps) {
         initial={portalSummary(home, today, phone)}
         loadedAt={loadedAt}
         canShare={active}
-        unpaid={<PortalWaiting locale={locale} slug={slug} active={active} initial={{ requests: portalRequests(home.id) }} loadedAt={loadedAt} />}
+        unpaid={<PortalWaiting locale={locale} slug={slug} owner={owner} active={active} initial={{ requests: portalRequests(home.id) }} loadedAt={loadedAt} />}
       />
     </>
   );

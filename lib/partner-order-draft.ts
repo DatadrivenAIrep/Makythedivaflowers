@@ -68,19 +68,30 @@ export function isStarted(d: OrderDraft): boolean {
 
 /** Of everything the portal leaves in this tab: the orders and the chat. */
 const PORTAL_PREFIX = "maky-portal-";
-const PREFIX = `${PORTAL_PREFIX}order-1:`;
+const PREFIX = `${PORTAL_PREFIX}order-2:`;
+/** From before a draft said whose it was: nobody knows who may see it. */
+const OWNERLESS = `${PORTAL_PREFIX}order-1:`;
 
-export function readDraft(slug: string): OrderDraft | null {
+/** `owner` comes from the server: colleagues share computers, and a tab outlives a session. */
+const keyOf = (slug: string, owner: string) => `${PREFIX}${slug}:${owner}`;
+
+function removeAll(prefix: string): void {
+  const { sessionStorage } = window;
+  Object.keys(sessionStorage).filter((k) => k.startsWith(prefix)).forEach((k) => sessionStorage.removeItem(k));
+}
+
+export function readDraft(slug: string, owner: string): OrderDraft | null {
   try {
-    return JSON.parse(window.sessionStorage.getItem(PREFIX + slug) ?? "null") as OrderDraft | null;
+    removeAll(OWNERLESS);
+    return JSON.parse(window.sessionStorage.getItem(keyOf(slug, owner)) ?? "null") as OrderDraft | null;
   } catch {
     return null;
   }
 }
 
-export function saveDraft(slug: string, draft: OrderDraft): void {
+export function saveDraft(slug: string, owner: string, draft: OrderDraft): void {
   try {
-    window.sessionStorage.setItem(PREFIX + slug, JSON.stringify(draft));
+    window.sessionStorage.setItem(keyOf(slug, owner), JSON.stringify(draft));
   } catch {
     // Storage full or forbidden: the screen still holds it.
   }
@@ -89,15 +100,22 @@ export function saveDraft(slug: string, draft: OrderDraft): void {
 /** Told to whatever is still on the screen, so that it does not save again. */
 export const DRAFTS_CLEARED = "maky-portal-cleared";
 
-/** Without `slug`, all that is kept for any funeral home, messages being written included. */
-export function clearDrafts(slug?: string): void {
+export function clearDraft(slug: string, owner: string): void {
   try {
-    const keys = slug === undefined ? Object.keys(window.sessionStorage).filter((k) => k.startsWith(PORTAL_PREFIX)) : [PREFIX + slug];
-    keys.forEach((k) => window.sessionStorage.removeItem(k));
+    window.sessionStorage.removeItem(keyOf(slug, owner));
   } catch {
     // Forbidden: nothing was kept either.
   }
-  if (slug === undefined) window.dispatchEvent(new Event(DRAFTS_CLEARED));
+}
+
+/** All that is kept in this tab, for anyone and any funeral home, messages being written included. */
+export function clearDrafts(): void {
+  try {
+    removeAll(PORTAL_PREFIX);
+  } catch {
+    // Forbidden: nothing was kept either.
+  }
+  window.dispatchEvent(new Event(DRAFTS_CLEARED));
 }
 
 type AddressField = Exclude<keyof DraftAddress, "placeName" | "street2">;

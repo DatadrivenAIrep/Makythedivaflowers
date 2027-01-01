@@ -14,7 +14,7 @@ export const generateMetadata = async ({ params }: PortalPageProps) => portalPag
 
 export default async function PortalOrdersPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
-  const { home, today, unread } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/orders`);
+  const { home, today, unread, owner } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/orders`);
   const query = await searchParams;
   // One by one: a mistyped value is as good as none, and the other still counts.
   const filter = {
@@ -33,7 +33,7 @@ export default async function PortalOrdersPage({ params, searchParams }: Props) 
         initial={portalOrders(home, today, filter)}
         loadedAt={loadedAt}
         canShare={active}
-        unpaid={<PortalWaiting locale={locale} slug={slug} active={active} initial={{ requests: portalRequests(home.id) }} loadedAt={loadedAt} />}
+        unpaid={<PortalWaiting locale={locale} slug={slug} owner={owner} active={active} initial={{ requests: portalRequests(home.id) }} loadedAt={loadedAt} />}
       />
     </>
   );

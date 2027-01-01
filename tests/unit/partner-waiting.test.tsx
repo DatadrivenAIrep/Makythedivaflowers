@@ -28,10 +28,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const DORA = "duena-dora";
 function show(requests: PortalRequest[], { active = true, locale = "en" as "en" | "es" } = {}) {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es}>
-      <PortalWaiting locale={locale} slug="alfa" active={active} initial={{ requests }} loadedAt={new Date().toISOString()} />
+      <PortalWaiting locale={locale} slug="alfa" owner={DORA} active={active} initial={{ requests }} loadedAt={new Date().toISOString()} />
     </NextIntlClientProvider>,
   );
 }
@@ -125,7 +126,7 @@ describe("Esperando pago", () => {
     await user.click(await screen.findByText("Canceled or expired (1)"));
     await user.click(screen.getByRole("button", { name: /^Repeat/ }));
     expect(router.push).toHaveBeenCalledWith("/en/partners/alfa/new");
-    expect(readDraft("alfa")).toMatchObject({ recipientName: "Rosa Ejemplo", date: "", time: "", consent: false, attempt: null, step: "flowers" });
+    expect(readDraft("alfa", DORA)).toMatchObject({ recipientName: "Rosa Ejemplo", date: "", time: "", consent: false, attempt: null, step: "flowers" });
   });
 
   it.each([
@@ -211,19 +212,29 @@ describe("Esperando pago", () => {
   });
 
   it("repetir pregunta antes de borrar un pedido sin terminar", async () => {
-    saveDraft("alfa", { ...emptyDraft(ADDRESS, "en"), recipientName: "Ana Ejemplo" });
+    saveDraft("alfa", DORA, { ...emptyDraft(ADDRESS, "en"), recipientName: "Ana Ejemplo" });
     show([portalRequest({ state: "canceled", payUrl: null })]);
     await user.click(screen.getByText("Canceled or expired (1)"));
     await user.click(screen.getByRole("button", { name: /^Repeat/ }));
     expect(screen.getByText(/You have an unfinished order/)).toHaveFocus();
-    expect(readDraft("alfa")!.recipientName).toBe("Ana Ejemplo");
+    expect(readDraft("alfa", DORA)!.recipientName).toBe("Ana Ejemplo");
     await user.click(screen.getByRole("button", { name: "No, keep mine" }));
     expect(screen.getByRole("button", { name: /^Repeat/ })).toHaveFocus();
     expect(router.push).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /^Repeat/ }));
     await user.click(screen.getByRole("button", { name: "Yes, repeat this one" }));
-    expect(readDraft("alfa")!.recipientName).toBe("Rosa Ejemplo");
+    expect(readDraft("alfa", DORA)!.recipientName).toBe("Rosa Ejemplo");
     expect(router.push).toHaveBeenCalledWith("/en/partners/alfa/new");
+  });
+
+  it("repetir no pregunta por el pedido a medias de un compañero, ni lo toca", async () => {
+    saveDraft("alfa", "duena-beto", { ...emptyDraft(ADDRESS, "en"), recipientName: "Ana Ejemplo" });
+    show([portalRequest({ state: "canceled", payUrl: null })]);
+    await user.click(screen.getByText("Canceled or expired (1)"));
+    await user.click(screen.getByRole("button", { name: /^Repeat/ }));
+    expect(router.push).toHaveBeenCalledWith("/en/partners/alfa/new");
+    expect(readDraft("alfa", "duena-beto")!.recipientName).toBe("Ana Ejemplo");
+    expect(readDraft("alfa", DORA)!.recipientName).toBe("Rosa Ejemplo");
   });
 
   it("a la una, en singular", () => {

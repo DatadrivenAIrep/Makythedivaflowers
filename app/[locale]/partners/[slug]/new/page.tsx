@@ -11,7 +11,7 @@ export const generateMetadata = async ({ params }: PortalPageProps) => portalPag
 
 export default async function PortalNewOrderPage({ params }: PortalPageProps) {
   const { locale, slug } = await params;
-  const { home, unread } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/new`);
+  const { home, unread, owner } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/new`);
   // Paused or ended: Home says so, and nothing can be sent.
   if (home.status !== "active") redirect(`/${locale}/partners/${slug}`);
   const loadedAt = new Date().toISOString();
@@ -19,9 +19,10 @@ export default async function PortalNewOrderPage({ params }: PortalPageProps) {
     <>
       <UnreadNow {...unread} />
       <NewOrder
-        key={slug}
+        key={`${slug} ${owner}`}
         locale={locale}
         slug={slug}
+        owner={owner}
         address={draftAddress(home.address, home.name)}
         initial={{ items: portalCatalog() }}
         loadedAt={loadedAt}

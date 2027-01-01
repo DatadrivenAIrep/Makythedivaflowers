@@ -243,7 +243,7 @@ describe("Nuevo pedido", () => {
     signedIn();
     const { props } = ((await open(A)) as React.ReactElement<{ children: React.ReactElement<Record<string, unknown>>[] }>).props.children[1];
     expect(props.address).toEqual({ placeName: "Roslyn Heights Funeral Home", street1: "75 Mineola Ave", street2: "", city: "Roslyn Heights", zip: "11577" });
-    expect(Object.keys(props).sort()).toEqual(["address", "initial", "loadedAt", "locale", "slug"]);
+    expect(Object.keys(props).sort()).toEqual(["address", "initial", "loadedAt", "locale", "owner", "slug"]);
     expect(Object.keys(props.initial as object)).toEqual(["items"]);
     for (const secret of [NOTES, a, PHONE]) expect(JSON.stringify(props)).not.toContain(secret);
     expect(newPage.dynamic).toBe("force-dynamic");
@@ -351,6 +351,17 @@ describe("de quién es lo escrito a medias", () => {
     const others = [await ownerIn(messagesPage, A, "5165550102"), await ownerIn(messagesPage, B, PHONE)];
     expect(new Set([mine, ...others]).size).toBe(3);
     for (const secret of [PHONE, a]) expect(mine).not.toContain(secret);
+  });
+
+  it("y es la misma donde se hace o se repite un pedido", async () => {
+    person(a);
+    const mine = await ownerIn(messagesPage, A, PHONE);
+    expect(await ownerIn(newPage, A, PHONE)).toBe(mine);
+    const params = Promise.resolve({ locale: "en" as const, slug: A });
+    for (const node of [await home.default({ params }), await ordersPage.default({ params, searchParams: Promise.resolve({}) })]) {
+      const { unpaid } = (node as React.ReactElement<{ children: React.ReactElement<{ unpaid: React.ReactElement<{ owner: string }> }>[] }>).props.children[1].props;
+      expect(unpaid.props.owner).toBe(mine);
+    }
   });
 });
 

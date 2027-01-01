@@ -10,7 +10,7 @@ import { OrderSent } from "@/components/partners/order/OrderSent";
 import { PORTAL_H1, PORTAL_LINK, PORTAL_NOTE } from "@/components/partners/styles";
 import { usePortalData } from "@/components/partners/usePortalData";
 import {
-  ORDER_STEPS, clearDrafts, emptyDraft, furthestStep, isStarted, readDraft, saveDraft, signatureOf,
+  ORDER_STEPS, clearDraft, emptyDraft, furthestStep, isStarted, readDraft, saveDraft, signatureOf,
   type DraftAddress, type OrderAttempt, type OrderDraft, type OrderStep,
 } from "@/lib/partner-order-draft";
 import type { CatalogItem, PortalRequest } from "@/lib/partner-request-view";
@@ -19,6 +19,8 @@ import type { Locale } from "@/types/locale";
 type Props = {
   locale: Locale;
   slug: string;
+  /** Whose order it is, without saying who. */
+  owner: string;
   /** The funeral home's own address, already in place. */
   address: DraftAddress;
   initial: { items: CatalogItem[] };
@@ -26,7 +28,7 @@ type Props = {
 };
 
 /** The step is in the address, so that the browser's Back goes through the order instead of leaving it. */
-export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
+export function NewOrder({ locale, slug, owner, address, initial, loadedAt }: Props) {
   const t = useTranslations("partner_portal.order");
   const tWait = useTranslations("partner_portal.sign_in");
   const pathname = usePathname();
@@ -50,14 +52,14 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
   }, []);
 
   useEffect(() => {
-    const before = readDraft(slug);
+    const before = readDraft(slug, owner);
     hold(before ?? emptyDraft(address, locale));
     if (!before) return;
     if (isStarted(before)) setNote(before.repeated ? "repeated" : "kept");
     if (!window.location.search) setResume(before.step);
     // Once per visit: later the screen knows more than what was saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug]);
+  }, [slug, owner]);
 
   useEffect(() => {
     mounted.current = true;
@@ -69,9 +71,9 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
   function update(change: Partial<OrderDraft>) {
     if (!latest.current) return;
     // A send that this page did not see end, such as before changing language, may have said so meanwhile.
-    const isOut = readDraft(slug)?.earlier === "sent" && latest.current.earlier !== "sent";
+    const isOut = readDraft(slug, owner)?.earlier === "sent" && latest.current.earlier !== "sent";
     const next: OrderDraft = { ...latest.current, ...(isOut && { attempt: null, earlier: "sent" }), ...change };
-    saveDraft(slug, next);
+    saveDraft(slug, owner, next);
     hold(next);
   }
 
@@ -120,7 +122,7 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
 
   function startOver() {
     if (sending) return;
-    clearDrafts(slug);
+    clearDraft(slug, owner);
     hold(emptyDraft(address, locale));
     setNote(null);
     setMissing(false);
@@ -131,27 +133,27 @@ export function NewOrder({ locale, slug, address, initial, loadedAt }: Props) {
 
   /** Answers can arrive after they left or signed out: then nothing is written back. */
   function keepAttempt(attempt: OrderAttempt) {
-    const now = mounted.current ? latest.current : readDraft(slug);
+    const now = mounted.current ? latest.current : readDraft(slug, owner);
     if (!now) return;
     const before = now.attempt;
     const isNew = before?.key !== attempt.key;
     const earlier = now.earlier ?? (isNew && before?.unsure ? "unsure" : null);
     const next = { ...now, attempt, earlier };
-    if (isNew ? mounted.current : readDraft(slug)?.attempt?.key === attempt.key) saveDraft(slug, next);
+    if (isNew ? mounted.current : readDraft(slug, owner)?.attempt?.key === attempt.key) saveDraft(slug, owner, next);
     if (mounted.current) hold(next);
   }
 
   function finish(attempt: OrderAttempt, request: PortalRequest) {
-    const now = mounted.current ? latest.current : readDraft(slug);
+    const now = mounted.current ? latest.current : readDraft(slug, owner);
     if (now?.attempt?.key === attempt.key) {
       if (signatureOf(now, now.lines.filter(forSale)) !== attempt.body) {
         // Changed while it went out: what they wrote is not in the order that was made.
         const kept: OrderDraft = { ...now, attempt: null, earlier: "sent" };
-        saveDraft(slug, kept);
+        saveDraft(slug, owner, kept);
         if (mounted.current) hold(kept);
         return;
       }
-      if (readDraft(slug)?.attempt?.key === attempt.key) clearDrafts(slug);
+      if (readDraft(slug, owner)?.attempt?.key === attempt.key) clearDraft(slug, owner);
     }
     if (!mounted.current) return;
     hold(emptyDraft(address, locale));
