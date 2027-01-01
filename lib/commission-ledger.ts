@@ -139,6 +139,25 @@ export function referredOrders(homeId: string, today: string): ReferredOrder[] {
   return rows.map((r) => toReferredOrder(r, today));
 }
 
+/**
+ * The order behind a number the home sees in its portal: one it referred, or one
+ * a live report of it counted, whoever is credited now. Null for any other.
+ */
+export function portalOrderId(homeId: string, orderNumber: number): string | null {
+  runMigrations();
+  const row = getDb()
+    .prepare(
+      `SELECT o.id FROM orders o JOIN order_referrals r ON r.order_id = o.id
+        WHERE o.order_number = ? AND r.home_id = ? AND ${activeOrderVisibilitySql("o")}
+       UNION ALL
+       SELECT json_extract(l.value, '$.orderId') FROM commission_statements s, json_each(s.lines_json) l
+        WHERE s.home_id = ? AND s.status != 'void' AND json_extract(l.value, '$.orderNumber') = ?
+       LIMIT 1`,
+    )
+    .get(orderNumber, homeId, homeId, orderNumber) as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
 // The functions below take `orders` so a caller that needs several of them reads
 // the home's orders only once.
 

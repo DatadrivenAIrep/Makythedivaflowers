@@ -140,7 +140,7 @@ describe("datos", () => {
 
   it("cada ruta devuelve lo de la vista, y nada de la ficha ni del comprador", async () => {
     const answers = [
-      [summaryGet, portalSummary(home(), "2027-02-01")],
+      [summaryGet, portalSummary(home(), "2027-02-01", PHONE_A)],
       [ordersGet, portalOrders(home(), "2027-02-01", {})],
       [statementsGet, { statements: portalStatements(home()) }],
     ] as const;

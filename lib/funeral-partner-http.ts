@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { CommissionError } from "@/lib/commission-statements";
 import { getPartnerDetail } from "@/lib/funeral-partner-overview";
 import { PartnerError } from "@/lib/funeral-partners";
+import { ChatError } from "@/lib/partner-chat";
 import { NoticeError } from "@/lib/partner-notices";
 import { PeopleError } from "@/lib/partner-people";
 import { RequestError, getRequest, type PartnerRequest } from "@/lib/partner-requests";
@@ -29,6 +30,9 @@ export function domainError(e: unknown): Response {
   // Nobody knows yet whether the family paid.
   if (e instanceof RequestError && e.code === "stripe_unavailable") return errorResponse(e.code, 503);
   if (e instanceof RequestError && e.code === "rate_limited") return errorResponse(e.code, 429);
+  if (e instanceof ChatError) {
+    return errorResponse(e.code, e.code === "not_found" ? 404 : e.code === "rate_limited" ? 429 : 400);
+  }
   if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError || e instanceof NoticeError || e instanceof RequestError)) {
     throw e;
   }

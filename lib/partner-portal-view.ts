@@ -10,6 +10,7 @@ import {
 import { getDb } from "@/lib/db";
 import { deliveryPhotoPath, deliveryPhotoTokens } from "@/lib/delivery-photos";
 import { monthOf, termsFor } from "@/lib/funeral-partners";
+import { unreadFor } from "@/lib/partner-chat";
 import { buttonSnippet, referralUrl } from "@/lib/referral-link";
 import { shopDateStr } from "@/lib/tv-slots";
 import type { Address } from "@/types/address";
@@ -70,6 +71,8 @@ export type PortalSummary = {
   /** Months that are over and not closed yet. */
   inReview: { month: string; totalCents: number; adjustmentsCents: number }[];
   recent: PortalOrder[];
+  /** What the shop wrote to this person, not to the whole home, and is still unread. */
+  unreadMessages: number;
 };
 
 export type PortalOrderFilter = { month?: string; status?: PortalOrder["status"] };
@@ -171,7 +174,7 @@ function toPortalOrders(home: Partner, entries: Entry[]): PortalOrder[] {
   });
 }
 
-export function portalSummary(home: Partner, today: string): PortalSummary {
+export function portalSummary(home: Partner, today: string, phone: string): PortalSummary {
   const account = readAccount(home, today);
   const month = monthOf(today);
   const current = account.months.find((m) => m.month === month);
@@ -187,6 +190,7 @@ export function portalSummary(home: Partner, today: string): PortalSummary {
       .filter((m) => m.month < month && (m.lines.length > 0 || m.adjustments.length > 0))
       .map((m) => ({ month: m.month, totalCents: m.totalCents, adjustmentsCents: m.adjustmentsCents })),
     recent: toPortalOrders(home, entriesOf(home, today, account).slice(0, RECENT)),
+    unreadMessages: unreadFor({ homeId: home.id, phone }),
   };
 }
 

@@ -39,7 +39,7 @@ const order = (over: Partial<PortalOrder> = {}): PortalOrder => ({
   baseCents: 45_000, commissionCents: 9_000, estimated: false, month: "2026-12", report: null, ...over,
 });
 const summary = (over: Partial<PortalSummary> = {}): PortalSummary => ({
-  month: "2026-12", monthCents: 136_000, monthAdjustmentsCents: 0, pendingCents: 18_000, pendingCount: 2, dueCents: 94_050, inReview: [], recent: [order()], ...over,
+  month: "2026-12", monthCents: 136_000, monthAdjustmentsCents: 0, pendingCents: 18_000, pendingCount: 2, dueCents: 94_050, inReview: [], recent: [order()], unreadMessages: 0, ...over,
 });
 const statement = (over: Partial<PortalStatement> = {}): PortalStatement => ({
   id: "st-1", number: "FC-1001", month: "2026-11", orderCount: 3, totalCents: 94_050, status: "open", dueDate: "2026-12-15",
