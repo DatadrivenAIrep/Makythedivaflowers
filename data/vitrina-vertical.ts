@@ -17,6 +17,9 @@ const wall = (light: string, shade: string, niche: string): Wall => ({ light, sh
  * Cover photo → the same arrangement without its background. Keyed by the photo,
  * not the product: when Maky uploads a new cover, its old cutout stops matching
  * and the slide shows her photo instead.
+ *
+ * The white orchid points at the pink one (same piece, one stem): white petals
+ * on a pale backdrop do not cut out cleanly.
  */
 export const CUTOUTS = cutouts as unknown as Record<string, [src: string, width: number, height: number]>;
 
