@@ -6,12 +6,23 @@ import { portalOrderId } from "@/lib/commission-ledger";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { withTransaction } from "@/lib/db-tx";
+import { formatPhoneUS } from "@/lib/format";
+import { readPartner } from "@/lib/funeral-partners";
+import { personFor, portalOpen } from "@/lib/partner-people";
 import type { RequestTitle } from "@/lib/partner-requests";
+import { TEST_MODE, errorCode, textPerson, type SmsOutcome } from "@/lib/partner-sms";
+import { siteBaseUrl } from "@/lib/site-url";
+import { plainSms } from "@/lib/sms-plain";
+import { shopDateStr } from "@/lib/tv-slots";
+import { twilioDryRun, twilioSmsEnabled } from "@/lib/twilio-config";
+import type { Locale } from "@/types/locale";
 
 const MAX_LENGTH = 1_000;
 const MAX_SHOWN = 500;
 const SEND_WINDOW_MS = 15 * 60_000;
 const MAX_PER_WINDOW = 30;
+const SMS_TEXT_MAX = 300;
+const SMS_WAIT_MS = 2 * 60_000;
 
 export type ChatMessage = { id: string; author: "home" | "shop"; body: string; about: string | null; at: string };
 export type About = { orderNumber: number } | { requestCode: string };
@@ -19,7 +30,7 @@ export type About = { orderNumber: number } | { requestCode: string };
 export type Thread = { homeId: string; phone: string };
 type NewMessage = { author: ChatMessage["author"]; body: string; clientKey: string; about?: About };
 
-type ChatErrorCode = "not_found" | "empty" | "too_long" | "rate_limited";
+type ChatErrorCode = "not_found" | "empty" | "too_long" | "rate_limited" | "no_access";
 
 export class ChatError extends Error {
   code: ChatErrorCode;
@@ -30,9 +41,13 @@ export class ChatError extends Error {
   }
 }
 
+/** What became of the text that carries a reply; `off`: the shop has texts turned off. */
+export type ReplySms = SmsOutcome["result"] | "off";
+
 type Row = {
   id: string; home_id: string; phone: string; author: ChatMessage["author"];
   body: string; about_label: string | null; created_at: string;
+  sms_status: ReplySms | "sending" | null; sms_error: string | null;
 };
 
 const toMessage = (r: Row): ChatMessage => ({
@@ -80,7 +95,7 @@ function resolveAbout(t: Thread, about: About | undefined): AboutRow {
 export function addMessage(
   t: Thread,
   m: NewMessage,
-  now: Date = new Date(),
+  now?: Date,
 ): { message: ChatMessage; created: boolean } {
   runMigrations();
   return withTransaction(() => {
@@ -95,7 +110,9 @@ export function addMessage(
     if (!body) throw new ChatError("empty");
     if (body.length > MAX_LENGTH) throw new ChatError("too_long");
     const about = resolveAbout(t, m.about);
-    const message: ChatMessage = { id: randomUUID(), author: m.author, body, about: about.label, at: now.toISOString() };
+    // Read here, once the lock is held: between processes, the time follows the order of saving.
+    const at = (now ?? new Date()).toISOString();
+    const message: ChatMessage = { id: randomUUID(), author: m.author, body, about: about.label, at };
     getDb()
       .prepare(
         `INSERT INTO partner_messages
@@ -111,25 +128,26 @@ export function addMessage(
 export function sendFromHome(
   t: Thread,
   m: Omit<NewMessage, "author">,
-  now: Date = new Date(),
+  now?: Date,
 ): { message: ChatMessage; created: boolean } {
   runMigrations();
   return withTransaction(() => {
+    const at = now ?? new Date();
     if (!readByKey(m.clientKey)) {
       const { n } = getDb()
         .prepare(
           `SELECT COUNT(*) AS n FROM partner_messages
             WHERE home_id = ? AND phone = ? AND author = 'home' AND created_at > ?`,
         )
-        .get(t.homeId, t.phone, new Date(now.getTime() - SEND_WINDOW_MS).toISOString()) as { n: number };
+        .get(t.homeId, t.phone, new Date(at.getTime() - SEND_WINDOW_MS).toISOString()) as { n: number };
       if (n >= MAX_PER_WINDOW) throw new ChatError("rate_limited");
     }
-    return addMessage(t, { ...m, author: "home" }, now);
+    return addMessage(t, { ...m, author: "home" }, at);
   });
 }
 
 /** The last 500, oldest first. */
-export function readThread(t: Thread): ChatMessage[] {
+function readRows(t: Thread): Row[] {
   runMigrations();
   const rows = getDb()
     .prepare(
@@ -137,7 +155,11 @@ export function readThread(t: Thread): ChatMessage[] {
         ORDER BY created_at DESC, rowid DESC LIMIT ${MAX_SHOWN}`,
     )
     .all(t.homeId, t.phone) as Row[];
-  return rows.reverse().map(toMessage);
+  return rows.reverse();
+}
+
+export function readThread(t: Thread): ChatMessage[] {
+  return readRows(t).map(toMessage);
 }
 
 /**
@@ -166,4 +188,119 @@ export function unreadFor(t: Thread): number {
     )
     .get(t.homeId, t.phone) as { n: number };
   return n;
+}
+
+/** Who reads this thread in the portal today, or null if nobody can any more. */
+function threadAccess(t: Thread, now: Date): { slug: string; locale: Locale } | null {
+  const home = readPartner(t.homeId);
+  if (!home?.slug || !portalOpen(home, shopDateStr(now))) return null;
+  const person = personFor(t.homeId, t.phone);
+  return person && { slug: home.slug, locale: person.locale };
+}
+
+export type ThreadSummary = {
+  thread: Thread; name: string; canReply: boolean;
+  /** Of the whole thread, or only of what the home wrote and the shop has not read. */
+  count: number; unread: number; last: ChatMessage;
+};
+
+/** Every thread, by its newest message; with `unreadOnly`, by the newest one the shop has not read. */
+export function listThreads({ unreadOnly = false } = {}, now: Date = new Date()): ThreadSummary[] {
+  runMigrations();
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT * FROM (
+         SELECT *, COUNT(*) OVER thread AS count, SUM(author = 'home' AND read_at IS NULL) OVER thread AS unread,
+                ROW_NUMBER() OVER (PARTITION BY home_id, phone ORDER BY created_at DESC, rowid DESC) AS place
+           FROM partner_messages ${unreadOnly ? "WHERE author = 'home' AND read_at IS NULL" : ""}
+         WINDOW thread AS (PARTITION BY home_id, phone)
+       ) WHERE place = 1 ORDER BY created_at DESC`,
+    )
+    .all() as (Row & { count: number; unread: number })[];
+  // Someone who no longer has access keeps their name here.
+  const nameOf = db.prepare(
+    `SELECT name FROM funeral_home_people WHERE home_id = ? AND phone = ?
+      ORDER BY removed_at IS NULL DESC, removed_at DESC LIMIT 1`,
+  );
+  return rows.map((r) => {
+    const thread = { homeId: r.home_id, phone: r.phone };
+    const person = nameOf.get(r.home_id, r.phone) as { name: string } | undefined;
+    return {
+      thread,
+      name: `${person?.name ?? formatPhoneUS(r.phone)} · ${readPartner(r.home_id)?.name ?? ""}`,
+      canReply: threadAccess(thread, now) !== null,
+      count: r.count, unread: r.unread, last: toMessage(r),
+    };
+  });
+}
+
+/** `dryRun`: Twilio's test mode was on, so a `sent` reached nobody. */
+type SmsState = { sms: ReplySms | "sending" | null; dryRun?: true };
+
+/** One left `sending` is from a server that died midway: nobody knows if it went out. */
+function smsState(r: Row, now: Date): SmsState {
+  const lost = r.sms_status === "sending" && now.getTime() - Date.parse(r.created_at) > SMS_WAIT_MS;
+  return { sms: lost ? "unknown" : r.sms_status, ...(r.sms_error === TEST_MODE && { dryRun: true as const }) };
+}
+
+/** The thread as the shop sees it, with what became of the text of each of its replies. */
+export function readShopThread(t: Thread, now: Date = new Date()): (ChatMessage & SmsState)[] {
+  return readRows(t).map((r) => ({ ...toMessage(r), ...smsState(r, now) }));
+}
+
+function shorten(text: string): string {
+  if (text.length <= SMS_TEXT_MAX) return text;
+  const room = SMS_TEXT_MAX - 3;
+  const space = text.lastIndexOf(" ", room);
+  return `${text.slice(0, space > 0 ? space : room)}...`;
+}
+
+export function replyText(body: string, slug: string, locale: Locale): string {
+  const url = `${siteBaseUrl()}/${locale}/partners/${slug}/messages`;
+  const invite = locale === "es" ? "Responde en el portal:" : "Reply in the portal:";
+  return ["Maky The Diva Flowers:", shorten(plainSms(body)), invite, url].filter(Boolean).join(" ");
+}
+
+/**
+ * Saves the shop's reply and texts it. The row is saved as `sending` before the
+ * text goes out, and only the call that saved it sends: a repeat answers with
+ * what became of the first one, and a server that dies midway never sends twice.
+ */
+export async function replyToThread(
+  t: Thread,
+  input: { body: string; clientKey: string },
+  now?: Date,
+): Promise<{ message: ChatMessage; sms: ReplySms; dryRun?: true }> {
+  runMigrations();
+  const enabled = twilioSmsEnabled();
+  const dryRun = enabled && twilioDryRun();
+  const { message, text } = withTransaction(() => {
+    const at = now ?? new Date();
+    const reply = { author: "shop", body: input.body, clientKey: input.clientKey } as const;
+    if (readByKey(input.clientKey)) return { message: addMessage(t, reply, at).message, text: null };
+    const access = threadAccess(t, at);
+    if (!access) throw new ChatError("no_access");
+    const saved = addMessage(t, reply, at).message;
+    getDb().prepare("UPDATE partner_messages SET sms_status = ?, sms_error = ? WHERE id = ?")
+      .run(enabled ? "sending" : "off", dryRun ? TEST_MODE : null, saved.id);
+    return { message: saved, text: enabled ? replyText(saved.body, access.slug, access.locale) : null };
+  });
+  if (text === null) {
+    const { sms, ...rest } = smsState(readByKey(input.clientKey) as Row, now ?? new Date());
+    return { message, sms: sms === "sending" || !sms ? "unknown" : sms, ...rest };
+  }
+
+  const log = (event: string, error: string) =>
+    console.error(JSON.stringify({ event, messageId: message.id, error }));
+  const { result, error } = await textPerson(t.phone, text, dryRun);
+  if (result === "failed" || result === "unknown") log(`partner_reply_sms_${result}`, error ?? "unknown");
+  try {
+    getDb().prepare("UPDATE partner_messages SET sms_status = ?, sms_error = ? WHERE id = ?")
+      .run(result, dryRun ? TEST_MODE : error ?? null, message.id);
+  } catch (e) {
+    // It stays `sending`: what happened is still told, and a repeat sends nothing.
+    log("partner_reply_sms_not_saved", errorCode(e));
+  }
+  return { message, sms: result, ...(dryRun && { dryRun: true as const }) };
 }

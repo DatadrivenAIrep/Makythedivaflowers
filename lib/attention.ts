@@ -101,13 +101,13 @@ export async function getAttention({ partnerRequests = true } = {}): Promise<Att
     label: inquiryLabel(c),
   }));
 
-  // One item per conversation, id'd on its newest reply so each new text
+  // One item per conversation, a funeral home's chat included, id'd on its newest reply so each new text
   // looks "new" to the pollers and rings again.
   const smsItems: AttentionItem[] = listUnreadConversations().map((c) => ({
     kind: "sms",
     id: `sms:${c.lastId}`,
     createdAt: c.lastAt,
-    label: `SMS · ${c.name}`,
+    label: `${c.partner ? "Funeraria" : "SMS"} · ${c.name}`,
     preview: c.lastPreview,
     count: c.unread,
     conversationKey: c.key,

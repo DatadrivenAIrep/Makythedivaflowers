@@ -145,6 +145,21 @@ describe("guardar", () => {
   });
 });
 
+describe("la hora", () => {
+  it("es la de cuando le tocó guardar, no la de cuando empezó a esperar", () => {
+    const db = getDb();
+    const exec = db.exec.bind(db);
+    const wait = vi.spyOn(db, "exec").mockImplementation((sql) => {
+      if (sql === "BEGIN IMMEDIATE") at("2027-01-05T15:00:04.000Z");
+      return exec(sql);
+    });
+    expect(say("Hola").at).toBe("2027-01-05T15:00:04.000Z");
+    at("2027-01-05T15:00:00.000Z");
+    expect(sendFromHome(mine, { body: "Hola", clientKey: key() }).message.at).toBe("2027-01-05T15:00:04.000Z");
+    wait.mockRestore();
+  });
+});
+
 describe("leer", () => {
   it("cada persona en cada funeraria tiene su hilo", () => {
     say("De A en la primera");

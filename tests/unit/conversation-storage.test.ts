@@ -1,11 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { upsertOnOrder } from "@/lib/customer-storage";
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
+import { addFuneralHome } from "@/lib/funeral-homes";
+import { setPartnerStatus } from "@/lib/funeral-partners";
+import { insertInboundMessage } from "@/lib/inbound-storage";
 import { insertMessage, updateMessage } from "@/lib/message-storage";
+import { addMessage, threadKey, type Thread } from "@/lib/partner-chat";
+import { addPerson, removePerson } from "@/lib/partner-people";
 import {
   groupConversations,
   listConversations,
   listUnreadConversations,
+  markConversationRead,
   conversationThread,
   type RawEvent,
 } from "@/lib/conversation-storage";
@@ -226,5 +233,125 @@ describe("the payment link of a funeral home's request", () => {
     expect(listConversations()[0].name).toBe((getDb().prepare("SELECT name FROM customers WHERE id = 'c1'").get() as { name: string }).name);
     expect(conversationThread("c1").thread.map((m) => m.id)).toContain("s5");
     expect(listConversations()).toHaveLength(1);
+  });
+});
+
+describe("a funeral home's chat", () => {
+  const PHONE = "5165550130";
+  const T = (n: number) => new Date(Date.UTC(2027, 0, 5, 15, n));
+  let mine: Thread;
+  let person: string;
+  const say = (body: string, n: number, author: "home" | "shop" = "home", t = mine) =>
+    addMessage(t, { author, body, clientKey: crypto.randomUUID() }, T(n)).message.id;
+  function home(name: string) {
+    const address = { street1: "1 Main St", city: "Mineola", state: "NY", zip: "11501", country: "US" as const };
+    return setPartnerStatus(addFuneralHome({ name, address }).id, "active", "2027-01-01").id;
+  }
+  function inbound(body: string, n: number, customerId?: string) {
+    vi.setSystemTime(T(n));
+    return insertInboundMessage({ fromPhone: `+1${PHONE}`, customerId, body });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(T(0));
+    mine = { homeId: home("Funeraria Uno"), phone: PHONE };
+    person = addPerson(mine.homeId, { name: "Dora Ejemplo", phone: PHONE, locale: "es" }).id;
+  });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it("a director who is also a customer has two conversations, and reading one leaves the other", () => {
+    const customer = upsertOnOrder({ name: "Dora Clienta", phone: PHONE, orderAt: T(0).toISOString() });
+    inbound("Mi pedido personal", 1, customer.id);
+    say("Del portal", 2);
+    const last = say("Otra del portal", 3);
+    const partner = { homeId: mine.homeId, canReply: true };
+    expect(listConversations()).toEqual([
+      { key: threadKey(mine), name: "Dora Ejemplo · Funeraria Uno", phone: PHONE, lastAt: T(3).toISOString(),
+        lastPreview: "Otra del portal", lastDirection: "in", count: 2, unread: 2, partner },
+      { key: customer.id, name: "Dora Clienta", phone: PHONE, customerId: customer.id, lastAt: T(1).toISOString(),
+        lastPreview: "Mi pedido personal", lastDirection: "in", count: 1, unread: 1, homes: ["Funeraria Uno"] },
+    ]);
+    expect(listUnreadConversations()).toEqual([
+      { key: threadKey(mine), name: "Dora Ejemplo · Funeraria Uno", phone: PHONE, unread: 2, lastAt: T(3).toISOString(),
+        lastPreview: "Otra del portal", lastId: last, partner },
+      expect.objectContaining({ key: customer.id, unread: 1, homes: ["Funeraria Uno"] }),
+    ]);
+    expect(conversationThread(customer.id).thread.map((m) => m.text)).toEqual(["Mi pedido personal"]);
+    expect(conversationThread(customer.id).conversation?.homes).toEqual(["Funeraria Uno"]);
+
+    expect(markConversationRead(customer.id)).toBe(1);
+    expect(listUnreadConversations().map((c) => c.key)).toEqual([threadKey(mine)]);
+    inbound("Otro SMS", 4, customer.id);
+    expect(markConversationRead(threadKey(mine), last)).toBe(2);
+    expect(listUnreadConversations().map((c) => c.key)).toEqual([customer.id]);
+  });
+
+  it("an SMS answer lands in the normal conversation of a number nobody knows, with every home it is in", () => {
+    const other = home("Funeraria Dos");
+    addPerson(other, { name: "Dora E.", phone: PHONE, locale: "es" });
+    say("Del portal", 1);
+    inbound("Contesto por SMS", 2);
+    const normal = listConversations().find((c) => c.key === PHONE);
+    expect(normal).toMatchObject({ lastPreview: "Contesto por SMS", count: 1, homes: ["Funeraria Dos", "Funeraria Uno"] });
+    expect(conversationThread(threadKey(mine)).thread.map((m) => m.text)).toEqual(["Del portal"]);
+  });
+
+  it("shows both sides, what it is about, and nothing of the SMS on what the home wrote", () => {
+    const a = say("Hola", 1);
+    const b = say("Dime", 2, "shop");
+    getDb().prepare("UPDATE partner_messages SET about_label = '#4821' WHERE id = ?").run(a);
+    getDb().prepare("UPDATE partner_messages SET sms_status = 'skipped', sms_error = 'opted_out' WHERE id = ?").run(b);
+    const { conversation, thread } = conversationThread(threadKey(mine));
+    expect(conversation).toMatchObject({ key: threadKey(mine), count: 2, unread: 1, lastDirection: "out", lastPreview: "Dime" });
+    expect(thread).toEqual([
+      { id: a, direction: "in", kind: "partner", text: "Hola", about: "#4821", at: T(1).toISOString() },
+      { id: b, direction: "out", kind: "partner", text: "Dime", status: "skipped", at: T(2).toISOString() },
+    ]);
+  });
+
+  it("without access the thread stays, by name, but takes no reply, and the customer loses the label", () => {
+    say("Hola", 1);
+    inbound("SMS", 2);
+    removePerson(mine.homeId, person);
+    const [normal, thread] = listConversations();
+    expect(thread).toMatchObject({ name: "Dora Ejemplo · Funeraria Uno", partner: { canReply: false } });
+    expect(normal).not.toHaveProperty("homes");
+    // Added again under another name.
+    addPerson(mine.homeId, { name: "Dora Nueva", phone: PHONE, locale: "es" });
+    expect(listConversations()[1]).toMatchObject({ name: "Dora Nueva · Funeraria Uno", partner: { canReply: true } });
+    setPartnerStatus(mine.homeId, "ended", "2027-01-05");
+    expect(listConversations()[1].partner?.canReply).toBe(true);
+    vi.setSystemTime(new Date("2028-01-05T15:00:00Z"));
+    expect(listConversations()[1].partner?.canReply).toBe(false);
+  });
+
+  it("marks up to what was on screen, and nothing without it", () => {
+    const seen = say("Una", 1);
+    say("Dos", 1);
+    expect(markConversationRead(threadKey(mine))).toBe(0);
+    expect(markConversationRead(threadKey(mine), seen)).toBe(1);
+    expect(listUnreadConversations()).toMatchObject([{ unread: 1, lastPreview: "Dos" }]);
+  });
+
+  it("an unknown thread is null and empty", () => {
+    expect(conversationThread(threadKey(mine))).toEqual({ conversation: null, thread: [] });
+  });
+
+  it("a chat that cannot be read leaves the customers alone and logs only a code", () => {
+    say("MENSAJE-PRIVADO", 1);
+    inbound("Un cliente", 2);
+    const unread = listUnreadConversations().filter((c) => !c.partner);
+    getDb().exec("DROP TABLE partner_messages");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(listConversations()).toMatchObject([{ key: PHONE, homes: ["Funeraria Uno"] }]);
+    expect(listUnreadConversations()).toEqual(unread);
+    expect(conversationThread(PHONE).thread).toHaveLength(1);
+    expect(conversationThread(threadKey(mine))).toEqual({ conversation: null, thread: [] });
+    getDb().exec("DROP TABLE funeral_home_people");
+    expect(listConversations().map((c) => c.key)).toEqual([PHONE]);
+    for (const [line] of log.mock.calls) {
+      expect(JSON.parse(line)).toEqual({ event: "partner_chat_read_failed", error: "ERR_SQLITE_ERROR" });
+    }
+    expect(log).toHaveBeenCalled();
   });
 });

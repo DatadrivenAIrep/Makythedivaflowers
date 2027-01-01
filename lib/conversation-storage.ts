@@ -3,14 +3,31 @@ import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { normalizePhone, getCustomerById, getByPhoneUS } from "@/lib/customer-storage";
 import { formatPhoneUS } from "@/lib/format";
+import { listThreads, markThreadRead, parseThreadKey, readShopThread, threadKey, type Thread, type ThreadSummary } from "@/lib/partner-chat";
+import { homeNamesByPhone, partnerPhone10 } from "@/lib/partner-people";
+import { errorCode } from "@/lib/partner-sms";
+import { shopDateStr } from "@/lib/tv-slots";
+
+/** What a conversation has to do with partner funeral homes. */
+type PartnerInfo = {
+  /** Homes whose portal this number gets into, on an ordinary conversation. */
+  homes?: string[];
+  /** Only on a thread of the portal's chat. */
+  partner?: { homeId: string; canReply: boolean };
+};
 
 export type ThreadMessage = {
   id: string;
   direction: "in" | "out";
-  kind: "transactional" | "campaign" | "inbound";
+  kind: "transactional" | "campaign" | "inbound" | "partner";
   text: string;
   template?: string;
+  /** On a reply to a funeral home: sending, sent, skipped, failed, unknown or off, as its SMS went. */
   status?: string;
+  /** That SMS was sent in Twilio's test mode: `sent` reached nobody. */
+  dryRun?: true;
+  /** The order or arrangement a funeral home asks about. */
+  about?: string;
   /** Outbound MMS image, as a same-origin path. */
   mediaUrl?: string;
   at: string;
@@ -19,7 +36,7 @@ export type RawEvent = ThreadMessage & {
   key: string; customerId?: string; phone: string; name?: string;
   unread?: boolean; // inbound only: the shop hasn't opened this reply yet
 };
-export type Conversation = {
+export type Conversation = PartnerInfo & {
   key: string;
   name: string;
   phone: string;
@@ -32,7 +49,7 @@ export type Conversation = {
 };
 
 /** A conversation with customer replies nobody has opened yet. */
-export type UnreadConversation = {
+export type UnreadConversation = PartnerInfo & {
   key: string;
   name: string;
   phone: string;
@@ -238,15 +255,61 @@ function fetchEvents(limit: number): RawEvent[] {
   return events;
 }
 
+/** The funeral homes' chat failing to read must not hide the customers' messages. */
+function partnerRead<T>(read: () => T, fallback: T): T {
+  try {
+    return read();
+  } catch (e) {
+    console.error(JSON.stringify({ event: "partner_chat_read_failed", error: errorCode(e) }));
+    return fallback;
+  }
+}
+
+function withHomes<C extends Conversation | UnreadConversation>(conversations: C[]): C[] {
+  if (conversations.length === 0) return conversations;
+  const names = partnerRead(() => homeNamesByPhone(shopDateStr(new Date())), new Map<string, string[]>());
+  return conversations.map((c) => {
+    const homes = names.get(partnerPhone10(c.phone) ?? "");
+    return homes ? { ...c, homes } : c;
+  });
+}
+
+const newestFirst = (a: { lastAt: string }, b: { lastAt: string }) =>
+  a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0;
+
+const fromThread = ({ thread, name, canReply, unread, last }: ThreadSummary) => ({
+  key: threadKey(thread), name, phone: thread.phone, unread, lastAt: last.at, lastPreview: last.body,
+  partner: { homeId: thread.homeId, canReply },
+});
+
+function partnerConversations(): Conversation[] {
+  return listThreads().map((t) => ({
+    ...fromThread(t), count: t.count, lastDirection: t.last.author === "home" ? "in" : "out",
+  }));
+}
+
 export function listConversations(limit = 500): Conversation[] {
   runMigrations();
-  return groupConversations(fetchEvents(limit));
+  const ordinary = withHomes(groupConversations(fetchEvents(limit)));
+  return [...ordinary, ...partnerRead(partnerConversations, [])].sort(newestFirst);
+}
+
+function partnerThread(key: string, t: Thread): { conversation: Conversation | null; thread: ThreadMessage[] } {
+  return {
+    conversation: partnerConversations().find((c) => c.key === key) ?? null,
+    thread: readShopThread(t).map(({ id, author, body, about, at, sms, dryRun }) => ({
+      id, direction: author === "home" ? "in" : "out", kind: "partner", text: body, at,
+      ...(about && { about }), ...(sms && { status: sms }), ...(dryRun && { dryRun }),
+    })),
+  };
 }
 
 export function conversationThread(key: string): { conversation: Conversation | null; thread: ThreadMessage[] } {
   runMigrations();
+  const portal = parseThreadKey(key);
+  if (portal) return partnerRead(() => partnerThread(key, portal), { conversation: null, thread: [] });
   const events = fetchEvents(2000).filter((e) => e.key === key);
-  const conversation = groupConversations(events)[0] ?? null;
+  const conversation = withHomes(groupConversations(events))[0] ?? null;
   const thread = events
     .map(({ key: _k, customerId: _c, phone: _p, name: _n, unread: _u, ...t }) => t)
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); // chronological
@@ -283,12 +346,21 @@ export function listUnreadConversations(): UnreadConversation[] {
       });
     }
   }
-  return [...map.values()].sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0));
+  const portal = partnerRead(
+    () => listThreads({ unreadOnly: true }).map((t): UnreadConversation => ({ ...fromThread(t), lastId: t.last.id })), [],
+  );
+  return [...withHomes([...map.values()]), ...portal].sort(newestFirst);
 }
 
-/** Mark every unread reply in one conversation as read. Returns how many changed. */
-export function markConversationRead(key: string, now: Date = new Date()): number {
+/**
+ * Mark every unread reply in one conversation as read. Returns how many changed.
+ * A funeral home's thread needs `upTo`, the newest message on screen: one that
+ * arrived after it stays unread. Other conversations ignore it.
+ */
+export function markConversationRead(key: string, upTo?: string, now: Date = new Date()): number {
   runMigrations();
+  const portal = parseThreadKey(key);
+  if (portal) return upTo ? markThreadRead(portal, "shop", upTo, now) : 0;
   const db = getDb();
   const rows = db
     .prepare("SELECT id, customer_id, from_phone FROM inbound_messages WHERE read_at IS NULL")

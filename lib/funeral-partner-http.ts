@@ -31,7 +31,7 @@ export function domainError(e: unknown): Response {
   if (e instanceof RequestError && e.code === "stripe_unavailable") return errorResponse(e.code, 503);
   if (e instanceof RequestError && e.code === "rate_limited") return errorResponse(e.code, 429);
   if (e instanceof ChatError) {
-    return errorResponse(e.code, e.code === "not_found" ? 404 : e.code === "rate_limited" ? 429 : 400);
+    return errorResponse(e.code, { not_found: 404, no_access: 409, rate_limited: 429, empty: 400, too_long: 400 }[e.code]);
   }
   if (!(e instanceof PartnerError || e instanceof ReferralError || e instanceof CommissionError || e instanceof PeopleError || e instanceof NoticeError || e instanceof RequestError)) {
     throw e;

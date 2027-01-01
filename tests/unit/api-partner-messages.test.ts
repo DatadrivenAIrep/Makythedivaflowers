@@ -9,11 +9,14 @@ import { GET as listGet, POST as sendPost } from "@/app/api/partners/[slug]/mess
 import { GET as summaryGet } from "@/app/api/partners/[slug]/summary/route";
 import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
-import { setPartnerStatus } from "@/lib/funeral-partners";
+import { getPartner, setPartnerStatus } from "@/lib/funeral-partners";
 import { PARTNER_SESSION_COOKIE, signPartnerSession } from "@/lib/partner-auth";
 import { addMessage } from "@/lib/partner-chat";
 import { addPerson, removePerson } from "@/lib/partner-people";
-import { MINEOLA, at, order, partner, refer } from "../helpers/funeral-sales";
+import { createRequest } from "@/lib/partner-requests";
+import { requestInputSchema } from "@/schemas/partner-request";
+import { MINEOLA, ROSLYN, at, order, partner, refer } from "../helpers/funeral-sales";
+import { HEART, seenTotal } from "../helpers/partner-request";
 
 const ORDER_FILE = path.join(os.tmpdir(), `diva-test-api-messages-${process.pid}.json`);
 const A = "roslyn-heights-funeral-home";
@@ -24,6 +27,7 @@ const PHONE_B = "5165550102";
 let h: string;
 let other: string;
 let personA: string;
+let personB: string;
 
 beforeEach(() => {
   vi.stubEnv("SQLITE_FILE", ":memory:");
@@ -36,7 +40,7 @@ beforeEach(() => {
   other = partner("Otra Funeraria", MINEOLA);
   personA = addPerson(h, { name: "Directora A", phone: PHONE_A, locale: "en" }).id;
   addPerson(h, { name: "Directora Dos", phone: PHONE_A2, locale: "en" });
-  addPerson(other, { name: "Director B", phone: PHONE_B, locale: "es" });
+  personB = addPerson(other, { name: "Director B", phone: PHONE_B, locale: "es" }).id;
 });
 afterEach(() => {
   closeDb();
@@ -70,6 +74,13 @@ const unread = async (o?: Options) => (await call(summaryGet, "GET", undefined, 
 const fromShop = (body: string, phone = PHONE_A) =>
   addMessage({ homeId: h, phone }, { author: "shop", body, clientKey: crypto.randomUUID() }).message;
 const refused = (status: number, error: string) => ({ status, json: { error } });
+function requestOfOther(): string {
+  const body = {
+    clientKey: crypto.randomUUID(), lines: [HEART], recipientName: "Rosa Ejemplo", address: ROSLYN, date: "2027-01-08", time: "14:00",
+    payerName: "Pablo Ejemplo", payerPhone: "5165550120", payerLocale: "es", consent: true,
+  };
+  return createRequest(getPartner(other)!, personB, requestInputSchema.parse({ ...seenTotal(body), ...body })).request.code;
+}
 const rows = () => (getDb().prepare("SELECT COUNT(*) AS n FROM partner_messages").get() as { n: number }).n;
 
 describe("la puerta", () => {
@@ -118,11 +129,13 @@ describe("escribir", () => {
     for (const secret of ["ord_secreto", clientKey, PHONE_A, h]) expect(text).not.toContain(secret);
   });
 
-  it("un pedido ajeno responde igual que uno inventado", async () => {
+  it("un pedido o una solicitud ajenos responden igual que uno inventado", async () => {
     await order("b1", 10_000);
     await refer("b1", other);
     const { n } = getDb().prepare("SELECT order_number AS n FROM orders").get() as { n: number };
+    const theirs = requestOfOther();
     const answers = await Promise.all([
+      send({ about: { requestCode: theirs } }),
       send({ about: { orderNumber: n } }), send({ about: { orderNumber: 999_999 } }), send({ about: { requestCode: "inventado" } }),
     ]);
     for (const res of answers) expect(res).toEqual({ status: 404, text: '{"error":"not_found"}', json: { error: "not_found" } });

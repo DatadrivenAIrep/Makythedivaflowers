@@ -116,6 +116,23 @@ export function portalOpen(p: Partner, today: string): boolean {
   return p.status === "ended" && !!p.endedOn && today <= portalLastDay(p.endedOn);
 }
 
+/** The names of the homes each number gets into today. */
+export function homeNamesByPhone(today: string): Map<string, string[]> {
+  runMigrations();
+  const rows = getDb()
+    .prepare(
+      `SELECT p.phone, h.id FROM funeral_home_people p JOIN funeral_homes h ON h.id = p.home_id
+        WHERE p.removed_at IS NULL ORDER BY h.name COLLATE NOCASE`,
+    )
+    .all() as { phone: string; id: string }[];
+  const names = new Map<string, string[]>();
+  for (const { phone, id } of rows) {
+    const home = readPartner(id) as Partner;
+    if (portalOpen(home, today)) names.set(phone, [...(names.get(phone) ?? []), home.name]);
+  }
+  return names;
+}
+
 /** The homes this number gets into today, by name. */
 export function homesForPhone(phone: string, today: string): Partner[] {
   const digits = partnerPhone10(phone);

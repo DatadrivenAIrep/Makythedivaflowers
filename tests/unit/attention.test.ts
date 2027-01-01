@@ -6,12 +6,16 @@ import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { createInquiry, acknowledge } from "@/lib/inquiry-storage-db";
 import { getAttention } from "@/lib/attention";
+import { insertInboundMessage } from "@/lib/inbound-storage";
+import { addMessage, threadKey } from "@/lib/partner-chat";
+import { addPerson } from "@/lib/partner-people";
+import { buildTvBoard } from "@/lib/tv-board";
 import { getPartner } from "@/lib/funeral-partners";
 import { settleRequest } from "@/lib/partner-request-paid";
 import { cancelRequest } from "@/lib/partner-request-checkout";
 import { createRequest, type PartnerRequest } from "@/lib/partner-requests";
 import { requestInputSchema } from "@/schemas/partner-request";
-import { ROSLYN } from "../helpers/funeral-sales";
+import { ROSLYN, partner } from "../helpers/funeral-sales";
 import { HEART, NOW, PAYER, paidSession, seenTotal, sentRequest } from "../helpers/partner-request";
 
 vi.mock("@/lib/stripe-server", () => ({ stripe: { checkout: { sessions: {} } } }));
@@ -132,5 +136,49 @@ describe("a funeral home's order that nobody has paid", () => {
     expect(await see("2027-01-08T15:00:00Z")).toHaveLength(1);
     await settleRequest(request.id, paidSession(request));
     expect(await see("2027-01-08T15:00:00Z")).toEqual([]);
+  });
+});
+
+describe("what a funeral home writes in the portal", () => {
+  const PHONE = "5165550130";
+  function start() {
+    const homeId = partner("Funeraria Uno");
+    addPerson(homeId, { name: "Dora Ejemplo", phone: PHONE, locale: "es" });
+    return { homeId, phone: PHONE };
+  }
+
+  it("counts with the SMS, and each new message changes the id so it rings again", async () => {
+    const mine = start();
+    const say = (body: string) => addMessage(mine, { author: "home", body, clientKey: crypto.randomUUID() }).message;
+    insertInboundMessage({ fromPhone: "5165550001", body: "hola" });
+    vi.setSystemTime(new Date("2026-05-25T14:01:00Z"));
+    const first = say("Una");
+    const item = {
+      kind: "sms", createdAt: first.at, label: "Funeraria · Dora Ejemplo · Funeraria Uno", conversationKey: threadKey(mine),
+    };
+    let snap = await getAttention();
+    expect(snap.items[0]).toEqual({ ...item, id: `sms:${first.id}`, preview: "Una", count: 1 });
+    expect(snap.items[1].label).toBe("SMS · (516) 555-0001");
+    expect(snap.counts).toEqual({ orders: 0, inquiries: 0, contacts: 0, sms: 2, partnerRequests: 0, total: 2 });
+
+    const second = say("Dos");
+    addMessage(mine, { author: "shop", body: "Respuesta", clientKey: crypto.randomUUID() });
+    snap = await getAttention();
+    expect(snap.items[0]).toEqual({ ...item, id: `sms:${second.id}`, preview: "Dos", count: 2 });
+    expect(snap.counts.sms).toBe(2);
+
+    // The workshop's TV gets them as it gets an SMS.
+    const { attention } = await buildTvBoard(new Date());
+    expect([attention.items, attention.counts]).toEqual([snap.items, snap.counts]);
+  });
+
+  it("one that cannot be read does not take the customers' SMS with it", async () => {
+    addMessage(start(), { author: "home", body: "MENSAJE-PRIVADO", clientKey: crypto.randomUUID() });
+    insertInboundMessage({ fromPhone: "5165550001", body: "hola" });
+    getDb().exec("DROP TABLE partner_messages");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await getAttention()).counts).toMatchObject({ sms: 1, total: 1 });
+    expect(log.mock.calls).toEqual([[JSON.stringify({ event: "partner_chat_read_failed", error: "ERR_SQLITE_ERROR" })]]);
+    log.mockRestore();
   });
 });
