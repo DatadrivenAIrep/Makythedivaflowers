@@ -91,7 +91,7 @@ export function PortalOrders({ locale, slug, filter, initial, loadedAt, canShare
         </Filter>
       </div>
       {shown.some((o) => o.estimated) && <p className="mb-4 text-base leading-relaxed text-ink/75">{t("estimate_about")}</p>}
-      <PortalOrderList locale={locale} orders={shown} empty={empty} headingRef={headingRef} />
+      <PortalOrderList locale={locale} slug={slug} orders={shown} empty={empty} headingRef={headingRef} />
     </>
   );
 }

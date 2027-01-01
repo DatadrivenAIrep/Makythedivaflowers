@@ -3344,7 +3344,9 @@
       "sign_out_failed": "Tu sesión sigue abierta. Revisa tu conexión e intenta de nuevo.",
       "close_message": "Cerrar este aviso",
       "call": "¿Preguntas? Llámanos al <tel>{phone}</tel>.",
-      "new": "Nuevo pedido"
+      "new": "Nuevo pedido",
+      "messages": "Mensajes",
+      "unread": "{count} sin leer"
     },
     "notice": {
       "paused": "Este convenio está en pausa. Los pedidos nuevos de tu link no suman comisión por ahora.",
@@ -3598,6 +3600,32 @@
       "error_rate_limited": "Has enviado muchos mensajes en pocos minutos. Espera 15 minutos o copia el link.",
       "error_unknown_resend": "No sabemos si el mensaje salió. Revisa tu conexión y mira el estado antes de intentar otra vez.",
       "error_unknown_cancel": "No sabemos si se canceló. Revisa tu conexión e intenta de nuevo."
+    },
+    "chat": {
+      "call": "Llamar a Maky",
+      "log": "Mensajes con Maky",
+      "empty": "Escríbenos por cualquier pedido. Te contestamos aquí y por mensaje de texto.",
+      "maky": "Maky",
+      "you": "Tú",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "about": "Sobre {order}",
+      "an_order": "un pedido",
+      "remove_about": "Quitar «Sobre {order}»",
+      "ask": "Preguntar por este pedido",
+      "new": "Mensajes nuevos",
+      "label": "Tu mensaje",
+      "placeholder": "Escribe aquí",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "enter": "Enter envía. Mayús + Enter hace otro renglón.",
+      "left": "{count, plural, =0 {No quedan letras} one {Queda # letra} other {Quedan # letras}}",
+      "over": "{count, plural, one {Te pasas por # letra} other {Te pasas por # letras}}. Acorta el mensaje o envíalo en dos.",
+      "stale": "No podemos ver si hay mensajes nuevos. Lo seguimos intentando.",
+      "error_too_long": "El mensaje es muy largo y no se envió. Acórtalo o envíalo en dos.",
+      "error_rate_limited": "Has enviado muchos mensajes en pocos minutos y este no salió. Espera 15 minutos, o llámanos.",
+      "error_about": "No encontramos ese pedido y el mensaje no se envió. Quita «Sobre {order}» y envíalo otra vez.",
+      "error_unknown": "No pudimos confirmar que el mensaje salió. Revisa tu conexión y toca «Enviar» otra vez: no llegará dos veces."
     }
   },
   "family_payment": {

@@ -266,7 +266,7 @@ describe("no perder lo escrito", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
     render(
       <NextIntlClientProvider locale="en" messages={en}>
-        <PortalShell locale="en" home={{ slug: "alfa", name: "Alfa" }} homes={[]}>x</PortalShell>
+        <PortalShell unread={{ count: 0, at: "" }} locale="en" home={{ slug: "alfa", name: "Alfa" }} homes={[]}>x</PortalShell>
       </NextIntlClientProvider>,
     );
     await click("Sign out");

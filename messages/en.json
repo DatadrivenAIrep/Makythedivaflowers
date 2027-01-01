@@ -3344,7 +3344,9 @@
       "sign_out_failed": "You are still signed in. Check your connection and try again.",
       "close_message": "Close this message",
       "call": "Questions? Call us at <tel>{phone}</tel>.",
-      "new": "New order"
+      "new": "New order",
+      "messages": "Messages",
+      "unread": "{count} unread"
     },
     "notice": {
       "paused": "This agreement is paused. New orders from your link are not credited right now.",
@@ -3598,6 +3600,32 @@
       "error_rate_limited": "You have sent many messages in a few minutes. Wait 15 minutes, or copy the link.",
       "error_unknown_resend": "We do not know if the text went out. Check your connection and look at the status before you try again.",
       "error_unknown_cancel": "We do not know if it was canceled. Check your connection and try again."
+    },
+    "chat": {
+      "call": "Call Maky",
+      "log": "Messages with Maky",
+      "empty": "Write to us about any order. We answer here and by text message.",
+      "maky": "Maky",
+      "you": "You",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "about": "About {order}",
+      "an_order": "an order",
+      "remove_about": "Remove “About {order}”",
+      "ask": "Ask about this order",
+      "new": "New messages",
+      "label": "Your message",
+      "placeholder": "Write here",
+      "send": "Send",
+      "sending": "Sending…",
+      "enter": "Enter sends. Shift + Enter starts a new line.",
+      "left": "{count, plural, =0 {No characters left} one {# character left} other {# characters left}}",
+      "over": "{count, plural, one {# character over the limit} other {# characters over the limit}}. Shorten the message, or send it in two.",
+      "stale": "We cannot check for new messages. We keep trying.",
+      "error_too_long": "The message is too long and was not sent. Shorten it, or send it in two.",
+      "error_rate_limited": "You have sent many messages in a few minutes and this one did not go out. Wait 15 minutes, or call us.",
+      "error_about": "We could not find that order, so the message was not sent. Remove “About {order}” and send it again.",
+      "error_unknown": "We could not confirm that the message went out. Check your connection and tap “Send” again: it will not arrive twice."
     }
   },
   "family_payment": {

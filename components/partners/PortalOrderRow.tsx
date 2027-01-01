@@ -1,5 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
+import { AskAbout } from "@/components/partners/AskAbout";
 import { ImageSquare } from "@phosphor-icons/react/dist/ssr";
 import type { OpenPhoto } from "@/components/partners/PortalPhoto";
 import { cn } from "@/lib/cn";
@@ -8,9 +9,9 @@ import { formatDateOnly } from "@/lib/format-datetime";
 import type { PortalOrder } from "@/lib/partner-portal-view";
 import type { Locale } from "@/types/locale";
 
-type Props = { locale: Locale; order: PortalOrder; onPhoto: (photo: OpenPhoto) => void };
+type Props = { locale: Locale; slug: string; order: PortalOrder; onPhoto: (photo: OpenPhoto) => void };
 
-export function PortalOrderRow({ locale, order, onPhoto }: Props) {
+export function PortalOrderRow({ locale, slug, order, onPhoto }: Props) {
   const t = useTranslations("partner_portal.orders");
   const tPhoto = useTranslations("partner_portal.photo");
   const title = order.title[locale];
@@ -33,12 +34,13 @@ export function PortalOrderRow({ locale, order, onPhoto }: Props) {
             type="button"
             aria-label={`${tPhoto("open")}: ${title}`}
             onClick={(e) => onPhoto({ url: photoUrl, title, opener: e.currentTarget })}
-            className="inline-flex min-h-11 items-center gap-2 text-ink underline underline-offset-4"
+            className="mr-6 inline-flex min-h-11 items-center gap-2 text-ink underline underline-offset-4"
           >
             <ImageSquare aria-hidden size={20} weight="light" />
             {tPhoto("open")}
           </button>
         )}
+        {order.number !== null && <AskAbout locale={locale} slug={slug} about={{ orderNumber: order.number }} name={`#${order.number}`} />}
       </div>
       <div className="col-start-2 row-start-1 whitespace-nowrap text-right md:col-start-3">
         <p className={cn("text-lg font-medium leading-snug", order.status === "void" && "font-normal text-ink/75")}>

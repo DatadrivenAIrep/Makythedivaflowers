@@ -1,5 +1,6 @@
 import { PortalOrders } from "@/components/partners/PortalOrders";
 import { PortalWaiting } from "@/components/partners/PortalWaiting";
+import { UnreadNow } from "@/components/partners/unread";
 import { portalPageTitle, requirePortal, type PortalPageProps } from "@/lib/partner-page";
 import { portalOrders } from "@/lib/partner-portal-view";
 import { portalRequests } from "@/lib/partner-request-view";
@@ -13,7 +14,7 @@ export const generateMetadata = async ({ params }: PortalPageProps) => portalPag
 
 export default async function PortalOrdersPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
-  const { home, today } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/orders`);
+  const { home, today, unread } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/orders`);
   const query = await searchParams;
   // One by one: a mistyped value is as good as none, and the other still counts.
   const filter = {
@@ -23,14 +24,17 @@ export default async function PortalOrdersPage({ params, searchParams }: Props) 
   const active = home.status === "active";
   const loadedAt = new Date().toISOString();
   return (
-    <PortalOrders
-      locale={locale}
-      slug={slug}
-      filter={filter}
-      initial={portalOrders(home, today, filter)}
-      loadedAt={loadedAt}
-      canShare={active}
-      unpaid={<PortalWaiting locale={locale} slug={slug} active={active} initial={{ requests: portalRequests(home.id) }} loadedAt={loadedAt} />}
-    />
+    <>
+      <UnreadNow {...unread} />
+      <PortalOrders
+        locale={locale}
+        slug={slug}
+        filter={filter}
+        initial={portalOrders(home, today, filter)}
+        loadedAt={loadedAt}
+        canShare={active}
+        unpaid={<PortalWaiting locale={locale} slug={slug} active={active} initial={{ requests: portalRequests(home.id) }} loadedAt={loadedAt} />}
+      />
+    </>
   );
 }

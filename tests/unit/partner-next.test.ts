@@ -4,7 +4,7 @@ import { safePartnerNext } from "@/lib/partner-next";
 describe("safePartnerNext", () => {
   it.each([
     "/en/partners/roslyn-heights", "/es/partners/roslyn-heights",
-    "/en/partners/a1/orders", "/es/partners/a1/reports", "/en/partners/a1/link", "/es/partners/a1/new",
+    "/en/partners/a1/orders", "/es/partners/a1/reports", "/en/partners/a1/link", "/es/partners/a1/new", "/es/partners/a1/messages",
   ])("acepta %s", (next) => {
     expect(safePartnerNext(next)).toBe(next);
   });

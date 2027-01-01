@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { AskAbout } from "@/components/partners/AskAbout";
 import { CopyLink } from "@/components/partners/order/CopyLink";
 import { PORTAL_BUTTON, PORTAL_H2, PORTAL_LINK, PORTAL_PRIMARY } from "@/components/partners/styles";
 import { usePortalData } from "@/components/partners/usePortalData";
@@ -116,6 +117,7 @@ export function PortalWaiting({ locale, slug, active, initial, loadedAt }: Props
                 <WaitingRow
                   key={r.code}
                   locale={locale}
+                  slug={slug}
                   request={r}
                   active={active}
                   loadedAt={loadedAt}
@@ -233,6 +235,7 @@ function useHasCome(at: string | null, loadedAt: string): boolean {
 
 type RowProps = {
   locale: Locale;
+  slug: string;
   request: PortalRequest;
   active: boolean;
   loadedAt: string;
@@ -240,7 +243,7 @@ type RowProps = {
   onAct: (action: Action) => void;
 };
 
-function WaitingRow({ locale, request: r, active, loadedAt, doing, onAct }: RowProps) {
+function WaitingRow({ locale, slug, request: r, active, loadedAt, doing, onAct }: RowProps) {
   const t = useTranslations("partner_portal.waiting");
   const { asking, ask, buttonRef, questionRef } = useAsk();
   const { outcome, resendsLeft, canResendAt } = r.send;
@@ -292,6 +295,7 @@ function WaitingRow({ locale, request: r, active, loadedAt, doing, onAct }: RowP
             {t("cancel")}
           </button>
         )}
+        <AskAbout locale={locale} slug={slug} about={{ requestCode: r.code }} name={t("for", { name: r.recipientName })} />
       </div>
       {reason && <p id={reasonId} className="mt-2 text-base leading-relaxed text-ink/75">{reason}</p>}
       <div role="status">{doing && <p className="mt-2 text-base font-medium leading-relaxed">{t("what" in doing ? doing.what : "working")}</p>}</div>

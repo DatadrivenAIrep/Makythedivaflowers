@@ -66,7 +66,9 @@ export function isStarted(d: OrderDraft): boolean {
   return d.lines.length > 0 || [d.recipientName, d.date, d.time, d.cardMessage, d.payerName, d.payerPhone].some((s) => s !== "");
 }
 
-const PREFIX = "maky-portal-order-1:";
+/** Of everything the portal leaves in this tab: the orders and the chat. */
+const PORTAL_PREFIX = "maky-portal-";
+const PREFIX = `${PORTAL_PREFIX}order-1:`;
 
 export function readDraft(slug: string): OrderDraft | null {
   try {
@@ -84,10 +86,10 @@ export function saveDraft(slug: string, draft: OrderDraft): void {
   }
 }
 
-/** Without `slug`, those of every funeral home. */
+/** Without `slug`, all that is kept for any funeral home, messages being written included. */
 export function clearDrafts(slug?: string): void {
   try {
-    const keys = slug === undefined ? Object.keys(window.sessionStorage).filter((k) => k.startsWith(PREFIX)) : [PREFIX + slug];
+    const keys = slug === undefined ? Object.keys(window.sessionStorage).filter((k) => k.startsWith(PORTAL_PREFIX)) : [PREFIX + slug];
     keys.forEach((k) => window.sessionStorage.removeItem(k));
   } catch {
     // Forbidden: nothing was kept either.

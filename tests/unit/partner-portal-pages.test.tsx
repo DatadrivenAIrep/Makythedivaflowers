@@ -12,6 +12,7 @@ import { closeDb, getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
 import { setPartnerStatus } from "@/lib/funeral-partners";
 import { PARTNER_SESSION_COOKIE, signPartnerSession } from "@/lib/partner-auth";
+import { addMessage, markThreadRead } from "@/lib/partner-chat";
 import { addPerson, removePerson } from "@/lib/partner-people";
 import { SESSION_COOKIE, signSession } from "@/lib/admin-auth";
 import { BUYER, MINEOLA, at, buyerNamed, order, partner, refer } from "../helpers/funeral-sales";
@@ -45,6 +46,7 @@ const ordersPage = await import("@/app/[locale]/partners/[slug]/orders/page");
 const reportsPage = await import("@/app/[locale]/partners/[slug]/reports/page");
 const linkPage = await import("@/app/[locale]/partners/[slug]/link/page");
 const newPage = await import("@/app/[locale]/partners/[slug]/new/page");
+const messagesPage = await import("@/app/[locale]/partners/[slug]/messages/page");
 const restPage = await import("@/app/[locale]/partners/[slug]/[...rest]/page");
 const PortalNotFound = (await import("@/app/[locale]/partners/[slug]/not-found")).default;
 const robots = (await import("@/app/robots")).default;
@@ -155,9 +157,9 @@ describe("la puerta de cada página", () => {
   });
 });
 
-describe("las cuatro páginas", () => {
+describe("las cinco páginas", () => {
   type Query = Record<string, string | string[]>;
-  const PAGES = [["", home], ["/orders", ordersPage], ["/reports", reportsPage], ["/link", linkPage]] as const;
+  const PAGES = [["", home], ["/orders", ordersPage], ["/reports", reportsPage], ["/link", linkPage], ["/messages", messagesPage]] as const;
   const open = (page: (typeof PAGES)[number][1], slug: string, locale: Locale = "en", query: Query = {}) =>
     page.default({ params: Promise.resolve({ locale, slug }), searchParams: Promise.resolve(query) });
 
@@ -187,7 +189,7 @@ describe("las cuatro páginas", () => {
       expect(page.dynamic).toBe("force-dynamic");
       titles.add((await page.generateMetadata({ params: Promise.resolve({ locale: "en", slug: A }) })).title);
     }
-    expect(titles.size).toBe(4);
+    expect(titles.size).toBe(5);
   });
 
   it("Pedidos lee los filtros de la dirección y pasa por alto los que no valen", async () => {
@@ -227,7 +229,7 @@ describe("Nuevo pedido", () => {
   it("al navegador solo van el catálogo y la dirección de la funeraria", async () => {
     person(a);
     signedIn();
-    const { props } = (await open(A)) as React.ReactElement<Record<string, unknown>>;
+    const { props } = ((await open(A)) as React.ReactElement<{ children: React.ReactElement<Record<string, unknown>>[] }>).props.children[1];
     expect(props.address).toEqual({ placeName: "Roslyn Heights Funeral Home", street1: "75 Mineola Ave", street2: "", city: "Roslyn Heights", zip: "11577" });
     expect(Object.keys(props).sort()).toEqual(["address", "initial", "loadedAt", "locale", "slug"]);
     expect(Object.keys(props.initial as object)).toEqual(["items"]);
@@ -249,6 +251,52 @@ describe("Nuevo pedido", () => {
     setPartnerStatus(a, status, "2027-01-05");
     expect(await offers()).toEqual([false, false]);
     await expect(open(A)).rejects.toThrow(new RegExp(`^REDIRECT /en/partners/${A}$`));
+  });
+});
+
+describe("Mensajes", () => {
+  const open = (slug: string, locale: Locale = "en") => messagesPage.default({ params: Promise.resolve({ locale, slug }) });
+  const thread = (homeId: string, phone = PHONE) => ({ homeId, phone });
+  const say = (homeId: string, body: string, author: "home" | "shop" = "shop", phone = PHONE) =>
+    addMessage(thread(homeId, phone), { author, body, clientKey: crypto.randomUUID() }).message;
+  const unreadIn = (html: string) => text(html).match(/Messages , (\d+) unread/)?.[1] ?? null;
+
+  it("muestra solo el hilo de esa persona en esa funeraria; al volver del acceso se llega a ella", async () => {
+    await expect(open(A)).rejects.toThrow(`REDIRECT /en/partners?next=${encodeURIComponent(`/en/partners/${A}/messages`)}`);
+    person(a);
+    person(b);
+    signedIn();
+    say(a, "para la directora");
+    say(a, "para un compañero", "shop", "5165550102");
+    say(b, "en la otra funeraria");
+    const html = draw(await open(A), "en");
+    expect(html).toContain("para la directora");
+    expect(html).not.toMatch(/compañero|otra funeraria/);
+    await expect(openSignIn(`/en/partners/${A}/messages`)).rejects.toThrow(`REDIRECT /en/partners/${A}/messages`);
+  });
+
+  it("en pausa también se puede escribir", async () => {
+    person(a);
+    signedIn();
+    setPartnerStatus(a, "paused", "2027-01-05");
+    expect(draw(await open(A, "es"), "es")).toContain("<textarea");
+  });
+
+  it("el marco y cada página llevan el número de no leídos de esa persona", async () => {
+    person(a);
+    signedIn();
+    say(a, "uno");
+    const last = say(a, "dos");
+    say(a, "de la directora", "home");
+    expect(unreadIn(await openFrame(A))).toBe("2");
+    const params = Promise.resolve({ locale: "en" as const, slug: A });
+    const searchParams = Promise.resolve({});
+    for (const page of [home, ordersPage, reportsPage, linkPage, newPage, messagesPage]) {
+      const node = await page.default({ params, searchParams });
+      expect(JSON.stringify(node)).toContain('"count":2');
+    }
+    markThreadRead(thread(a), "home", last.id);
+    expect(unreadIn(await openFrame(A))).toBeNull();
   });
 });
 

@@ -3,9 +3,10 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CaretDown, FileText, FlowerTulip, House, LinkSimple, X } from "@phosphor-icons/react/dist/ssr";
+import { CaretDown, ChatCircleText, FileText, FlowerTulip, House, LinkSimple, X } from "@phosphor-icons/react/dist/ssr";
 import { PortalBrand } from "@/components/partners/PortalBrand";
 import { PortalLanguage } from "@/components/partners/PortalLanguage";
+import { UnreadContext, useUnread, type Unread } from "@/components/partners/unread";
 import { SelectInput } from "@/components/ui/form/SelectInput";
 import { SITE } from "@/data/site";
 import { cn } from "@/lib/cn";
@@ -13,27 +14,38 @@ import { clearDrafts } from "@/lib/partner-order-draft";
 import type { Locale } from "@/types/locale";
 
 type Home = { slug: string; name: string };
-type Props = { locale: Locale; home: Home; homes: Home[]; children: React.ReactNode };
+type Props = { locale: Locale; home: Home; homes: Home[]; unread: Unread; children: React.ReactNode };
 
 const SECTIONS = [
   { key: "home", path: "", Icon: House },
   { key: "orders", path: "/orders", Icon: FlowerTulip },
   { key: "reports", path: "/reports", Icon: FileText },
   { key: "link", path: "/link", Icon: LinkSimple },
+  { key: "messages", path: "/messages", Icon: ChatCircleText },
 ] as const;
 
 /** Every page's frame. A client component: `home` and `homes` end up in the page's HTML, so name and slug only. */
-export function PortalShell({ locale, home, homes, children }: Props) {
+export function PortalShell({ locale, home, homes, unread, children }: Props) {
   const t = useTranslations("partner_portal.frame");
   const pathname = usePathname();
   const router = useRouter();
   const base = `/${locale}/partners/${home.slug}`;
   const [stillIn, setStillIn] = useState(false);
   const signOutRef = useRef<HTMLButtonElement>(null);
+  const { count, context } = useUnread(unread);
+  /** It fills the screen, ends in its own box and already offers to call. */
+  const isChat = pathname === `${base}/messages`;
 
   return (
-    <div lang={locale} className="min-h-[100dvh] bg-bone pb-[calc(env(safe-area-inset-bottom)+5rem)] text-ink md:pb-0">
-      <header className="mx-auto max-w-5xl px-5 pb-5 pt-3 sm:px-6">
+    <div
+      lang={locale}
+      className={cn(
+        "min-h-[100dvh] bg-bone pb-[calc(env(safe-area-inset-bottom)+5rem)] text-ink md:pb-0",
+        // `data-keyboard` comes from the chat: the keyboard of a phone leaves no room for the menu.
+        isChat && "flex flex-col pb-[calc(env(safe-area-inset-bottom)+4rem)] [[data-keyboard]_&]:pb-(--keyboard)",
+      )}
+    >
+      <header className="mx-auto w-full max-w-5xl px-5 pb-5 pt-3 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <Link href={base} className="-ml-1 inline-flex min-h-11 items-center">
             <PortalBrand />
@@ -83,7 +95,7 @@ export function PortalShell({ locale, home, homes, children }: Props) {
       <nav
         aria-label={t("sections")}
         data-bottom-bar
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-bone pb-[env(safe-area-inset-bottom)] md:static md:border-b md:pb-0"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-bone pb-[env(safe-area-inset-bottom)] [[data-keyboard]_&]:max-md:hidden md:static md:border-b md:pb-0"
       >
         <ul className="mx-auto flex max-w-5xl md:gap-8 md:px-6">
           {SECTIONS.map(({ key, path, Icon }) => {
@@ -98,8 +110,18 @@ export function PortalShell({ locale, home, homes, children }: Props) {
                     current ? "border-rouge font-medium text-ink" : "border-transparent text-ink/70 hover:text-ink",
                   )}
                 >
-                  <Icon aria-hidden size={22} weight={current ? "regular" : "light"} />
-                  {t(key)}
+                  <span className={cn("relative", key === "messages" && count > 0 && "md:mr-2")}>
+                    <Icon aria-hidden size={22} weight={current ? "regular" : "light"} />
+                    {key === "messages" && count > 0 && (
+                      <span aria-hidden className="absolute -top-1.5 left-3 min-w-5 rounded-full bg-rouge px-1 text-center text-xs font-medium leading-5 text-bone">
+                        {count > 99 ? "99+" : count}
+                      </span>
+                    )}
+                  </span>
+                  <span>
+                    {t(key)}
+                    {key === "messages" && count > 0 && <span className="sr-only">, {t("unread", { count })}</span>}
+                  </span>
                 </Link>
               </li>
             );
@@ -107,18 +129,22 @@ export function PortalShell({ locale, home, homes, children }: Props) {
         </ul>
       </nav>
 
-      <main className="mx-auto max-w-5xl px-5 py-6 sm:px-6 md:py-10">{children}</main>
+      <main className={cn("mx-auto w-full max-w-5xl px-5 py-6 sm:px-6 md:py-10", isChat && "flex flex-1 flex-col py-0 md:py-0")}>
+        <UnreadContext value={context}>{children}</UnreadContext>
+      </main>
 
-      <footer className="mx-auto max-w-5xl px-5 pb-6 text-base text-ink/75 sm:px-6">
-        {t.rich("call", {
-          phone: SITE.phoneDisplay,
-          tel: (chunks) => (
-            <a href={SITE.phoneHref} className="inline-flex min-h-11 items-center whitespace-nowrap text-ink underline underline-offset-4">
-              {chunks}
-            </a>
-          ),
-        })}
-      </footer>
+      {!isChat && (
+        <footer className="mx-auto max-w-5xl px-5 pb-6 text-base text-ink/75 sm:px-6">
+          {t.rich("call", {
+            phone: SITE.phoneDisplay,
+            tel: (chunks) => (
+              <a href={SITE.phoneHref} className="inline-flex min-h-11 items-center whitespace-nowrap text-ink underline underline-offset-4">
+                {chunks}
+              </a>
+            ),
+          })}
+        </footer>
+      )}
     </div>
   );
 }

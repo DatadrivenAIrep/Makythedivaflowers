@@ -31,7 +31,7 @@ afterEach(() => vi.unstubAllGlobals());
 function show(homes = [A], locale: "en" | "es" = "en") {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es}>
-      <PortalShell locale={locale} home={A} homes={homes}><p>contenido</p></PortalShell>
+      <PortalShell locale={locale} home={A} homes={homes} unread={{ count: 0, at: "2027-01-05T15:00:00.000Z" }}><p>contenido</p></PortalShell>
     </NextIntlClientProvider>,
   );
 }
@@ -46,7 +46,7 @@ describe("PortalShell", () => {
   });
 
   it.each([
-    ["", "Home"], ["/orders", "Orders"], ["/reports", "Reports"], ["/link", "My link"],
+    ["", "Home"], ["/orders", "Orders"], ["/reports", "Reports"], ["/link", "My link"], ["/messages", "Messages"],
   ])("marca solo la sección abierta (%s)", (section, label) => {
     nav.pathname = `/en/partners/alfa${section}`;
     show();
@@ -54,6 +54,7 @@ describe("PortalShell", () => {
     expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
       ["Home", "/en/partners/alfa"], ["Orders", "/en/partners/alfa/orders"],
       ["Reports", "/en/partners/alfa/reports"], ["My link", "/en/partners/alfa/link"],
+      ["Messages", "/en/partners/alfa/messages"],
     ]);
     expect(links.filter((l) => l.getAttribute("aria-current") === "page").map((l) => l.textContent)).toEqual([label]);
   });
@@ -84,7 +85,7 @@ describe("PortalShell", () => {
     show([A], "es");
     expect(screen.getByRole("link", { name: "English" })).toHaveAttribute("href", "/en/partners/alfa");
     expect(within(screen.getByRole("navigation")).getAllByRole("link").map((l) => l.textContent))
-      .toEqual(["Inicio", "Pedidos", "Reportes", "Mi link"]);
+      .toEqual(["Inicio", "Pedidos", "Reportes", "Mi link", "Mensajes"]);
   });
 
   it("«Salir» cierra la sesión y lleva al acceso", async () => {

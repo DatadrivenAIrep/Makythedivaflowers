@@ -45,6 +45,7 @@ export function fakeApi() {
     url.endsWith("/catalog") ? "catalog"
     : url.endsWith("/resend") ? "resend"
     : url.endsWith("/cancel") ? "cancel"
+    : url.endsWith("/read") ? "read"
     : method === "GET" ? "list"
     : body && "quote" in body ? "quote" : "create";
   const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {

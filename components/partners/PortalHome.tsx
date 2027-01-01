@@ -77,6 +77,7 @@ export function PortalHome({ locale, slug, initial, loadedAt, canShare, unpaid }
         <h2 id="recent-orders" ref={headingRef} tabIndex={-1} className={`${PORTAL_H2} mb-4`}>{t("recent")}</h2>
         <PortalOrderList
           locale={locale}
+          slug={slug}
           orders={data.recent}
           empty={<PortalNoOrders locale={locale} slug={slug} canShare={canShare} />}
           headingRef={headingRef}

@@ -4,7 +4,7 @@ import { PortalShell } from "@/components/partners/PortalShell";
 import { SITE } from "@/data/site";
 import { formatDateOnly } from "@/lib/format-datetime";
 import { portalAccess } from "@/lib/partner-auth";
-import { signedInPartnerPhone } from "@/lib/partner-page";
+import { signedInPartnerPhone, unreadNow } from "@/lib/partner-page";
 import { portalLastDay } from "@/lib/partner-people";
 import { shopDateStr } from "@/lib/tv-slots";
 import type { Partner } from "@/types/funeral-partner";
@@ -28,7 +28,7 @@ export default async function PortalLayout({ children, params }: Props) {
 
   const notice = await agreementNotice(access.home, locale as Locale);
   return (
-    <PortalShell locale={locale as Locale} home={{ slug, name: access.home.name }} homes={access.homes}>
+    <PortalShell locale={locale as Locale} home={{ slug, name: access.home.name }} homes={access.homes} unread={unreadNow(access.home.id, access.phone)}>
       {notice && (
         <p className="mb-8 rounded-2xl bg-mute-100 px-5 py-4 text-base leading-relaxed text-mute-700">{notice}</p>
       )}
