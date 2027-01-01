@@ -34,7 +34,7 @@ Designer's Choice no tiene foto propia (su portada es el logo), así que su nich
 
 Para que corran parejos en el PC de la tienda: 30 cuadros por segundo (el monitor va a 60), menos de 1.5 Mbps y, los que van de fondo, 12 segundos o más para que no reinicien a la vista. Solo se reproduce el de la pantalla que se ve.
 
-`studio-30.mp4` sale de `public/story/behind-the-scenes-loop.mp4` sin la toma del centro blanco visto desde arriba, que viene cortada a saltos en el original.
+`studio-30.mp4` sale de `public/story/behind-the-scenes-loop.mp4` sin las tomas de hortensias (movidas o quemadas) ni la del centro blanco visto desde arriba, que viene cortada a saltos en el original.
 
 ## Fotos recortadas
 

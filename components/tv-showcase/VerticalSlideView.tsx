@@ -109,12 +109,12 @@ function Niche({ piece, film = null, role = "current" }: { piece: ScenePiece; fi
 }
 
 /** Wall with a tall arched window and the counter below it. */
-function Window({ top, children }: { top: number; children: ReactNode }) {
+function Window({ top, film = false, children }: { top: number; film?: boolean; children: ReactNode }) {
   return (
     <>
-      <div className={s.wall} />
+      <div className={cx(s.wall, film && s.wallPlain)} />
       <div className={cx(s.arch, s.archTall)}><div className={s.archInner}>{children}</div></div>
-      <div className={s.leaves} style={{ opacity: 0.45 }} />
+      {!film && <div className={s.leaves} style={{ opacity: 0.45 }} />}
       <div className={s.counterTop} style={{ top }} />
     </>
   );
@@ -465,7 +465,7 @@ function Subscriptions({ slide }: { slide: Of<"subscriptions"> }) {
 function Delivery({ slide, role }: { slide: Of<"delivery">; role: Role }) {
   return (
     <>
-      <Window top={1190}><LoopingFilm name="studio" role={role} /></Window>
+      <Window top={1190} film><LoopingFilm name="studio" role={role} /></Window>
       <div className={s.counter} style={{ top: 1282 }}>
         <div className={s.split}>
           <div className={s.rise}>
