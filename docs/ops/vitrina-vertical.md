@@ -30,6 +30,12 @@ El bloque de Sympathy va siempre al final. Sus piezas salen aunque en la TV est�
 
 Designer's Choice no tiene foto propia (su portada es el logo), así que su nicho muestra el video de Maky en la nevera (`HERO_FILM_BY_SLUG`).
 
+## Videos
+
+Para que corran parejos en el PC de la tienda: 30 cuadros por segundo (el monitor va a 60), menos de 1.5 Mbps y, los que van de fondo, 12 segundos o más para que no reinicien a la vista. Solo se reproduce el de la pantalla que se ve.
+
+`studio-30.mp4` sale de `public/story/behind-the-scenes-loop.mp4` sin la toma del centro blanco visto desde arriba, que viene cortada a saltos en el original.
+
 ## Fotos recortadas
 
 `data/vitrina-cutouts.json` une cada foto de portada con su versión sin fondo (`public/vitrina/cut`, WebP con transparencia, hasta 960 × 1040). Un producto sin recorte sale con su foto completa dentro del nicho, pero no puede ir en una repisa.

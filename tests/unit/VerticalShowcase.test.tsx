@@ -45,6 +45,39 @@ describe("VerticalShowcase", () => {
     expect(current().dataset.kind).toBe("club");
   });
 
+  it("plays a background video only while its slide shows", () => {
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue(undefined);
+    const delivery = slides.find((s) => s.kind === "delivery")!;
+    render(<VerticalShowcase slides={[slides[0], delivery, slides[1], slides[2]]} />);
+    expect(play).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(VERTICAL_SLIDE_MS); });
+    expect(play).toHaveBeenCalledTimes(1);
+    pause.mockClear();
+    act(() => { vi.advanceTimersByTime(VERTICAL_SLIDE_MS); });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(pause).toHaveBeenCalled();
+  });
+
+  it("reads the Google widget inside its shadow root, then removes it", () => {
+    const maky = slides.find((s) => s.kind === "maky")!;
+    const { container } = render(<VerticalShowcase slides={[maky]} />);
+    const mount = container.querySelector("[class^=elfsight-app]")!;
+    mount.innerHTML = "<div></div>";
+    mount.firstElementChild!.attachShadow({ mode: "open" }).innerHTML =
+      '<div><div role="img" aria-label="Rating: 4.9 out of 5"></div><div>(180)</div></div>'
+      + '<div><div><a aria-label="Review by Ana"><span>Ana</span></a><div role="img" aria-label="Rating: 5.0 out of 5"></div><p>Absolutely stunning flowers!!!</p></div></div>';
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(current().textContent).toContain("180 reviews");
+    expect(container.querySelector("[class^=elfsight-app]")).toBeNull();
+    localStorage.clear();
+  });
+
+  it("removes the widget when it cannot be read", () => {
+    const { container } = render(<VerticalShowcase slides={slides.slice(0, 1)} />);
+    act(() => { vi.advanceTimersByTime(40_000); });
+    expect(container.querySelector("[class^=elfsight-app]")).toBeNull();
+  });
+
   it("moves on from a film that never plays", () => {
     const film = slides.find((s) => s.kind === "film")!;
     render(<VerticalShowcase slides={[film, slides[1], slides[2]]} />);
