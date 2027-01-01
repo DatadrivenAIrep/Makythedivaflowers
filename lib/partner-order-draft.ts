@@ -86,6 +86,9 @@ export function saveDraft(slug: string, draft: OrderDraft): void {
   }
 }
 
+/** Told to whatever is still on the screen, so that it does not save again. */
+export const DRAFTS_CLEARED = "maky-portal-cleared";
+
 /** Without `slug`, all that is kept for any funeral home, messages being written included. */
 export function clearDrafts(slug?: string): void {
   try {
@@ -94,6 +97,7 @@ export function clearDrafts(slug?: string): void {
   } catch {
     // Forbidden: nothing was kept either.
   }
+  if (slug === undefined) window.dispatchEvent(new Event(DRAFTS_CLEARED));
 }
 
 type AddressField = Exclude<keyof DraftAddress, "placeName" | "street2">;

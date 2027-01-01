@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { AskAbout } from "@/components/partners/AskAbout";
 import { ImageSquare } from "@phosphor-icons/react/dist/ssr";
+import { AskAbout } from "@/components/partners/AskAbout";
 import type { OpenPhoto } from "@/components/partners/PortalPhoto";
 import { cn } from "@/lib/cn";
 import { commissionMoney } from "@/lib/commission-format";

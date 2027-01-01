@@ -14,7 +14,7 @@ const CODE_TTL_MS = 10 * 60_000;
 const MAX_CODE_ATTEMPTS = 5;
 
 /** Its own key per purpose, so no admin or customer token verifies here, nor the reverse. */
-function keyFor(purpose: "session" | "code"): Buffer {
+function keyFor(purpose: "session" | "code" | "draft"): Buffer {
   const secret = process.env.INTAKE_SESSION_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error("INTAKE_SESSION_SECRET missing or too short (need ≥ 32 chars)");
@@ -30,6 +30,11 @@ export function requirePartnerSecret(): void {
 /** Bound to the phone: a hash copied to another row is useless. */
 function hashCode(phone: string, code: string): Buffer {
   return crypto.createHmac("sha256", keyFor("code")).update(`${phone}:${code}`).digest();
+}
+
+/** A mark for what this person leaves half written in a browser: always the same, and it tells nothing about them. */
+export function draftOwner(homeId: string, phone: string): string {
+  return crypto.createHmac("sha256", keyFor("draft")).update(`${homeId}:${phone}`).digest("base64url");
 }
 
 /** null when this number gets into no home today. */

@@ -24,6 +24,7 @@ export function useChatView(messages: ChatMessage[], onSeen: (id: string) => voi
   const floorRef = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const newest = useRef(lastShop(messages));
+  const last = useRef(messages.at(-1)?.id);
   const [hasNew, setHasNew] = useState(false);
 
   const look = useCallback(() => {
@@ -65,8 +66,12 @@ export function useChatView(messages: ChatMessage[], onSeen: (id: string) => voi
     const isNew = id !== newest.current;
     newest.current = id;
     if (isNew && !atEnd.current) setHasNew(true);
-    settle();
-  }, [messages, settle]);
+    const end = messages.at(-1)?.id;
+    const hasGrown = end !== last.current;
+    last.current = end;
+    if (hasGrown) settle();
+    else look();
+  }, [messages, settle, look]);
 
   useEffect(() => {
     const root = document.documentElement;

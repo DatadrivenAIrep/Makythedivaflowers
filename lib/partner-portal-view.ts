@@ -11,6 +11,7 @@ import { getDb } from "@/lib/db";
 import { deliveryPhotoPath, deliveryPhotoTokens } from "@/lib/delivery-photos";
 import { monthOf, termsFor } from "@/lib/funeral-partners";
 import { unreadFor } from "@/lib/partner-chat";
+import { errorCode } from "@/lib/partner-sms";
 import { buttonSnippet, referralUrl } from "@/lib/referral-link";
 import { shopDateStr } from "@/lib/tv-slots";
 import type { Address } from "@/types/address";
@@ -174,6 +175,16 @@ function toPortalOrders(home: Partner, entries: Entry[]): PortalOrder[] {
   });
 }
 
+/** What the shop wrote to this person and is still unread. It is only a number in the menu: no page goes down for it. */
+export function unreadCount(homeId: string, phone: string): number {
+  try {
+    return unreadFor({ homeId, phone });
+  } catch (e) {
+    console.error(JSON.stringify({ event: "partner_unread_failed", error: errorCode(e) }));
+    return 0;
+  }
+}
+
 export function portalSummary(home: Partner, today: string, phone: string): PortalSummary {
   const account = readAccount(home, today);
   const month = monthOf(today);
@@ -190,7 +201,7 @@ export function portalSummary(home: Partner, today: string, phone: string): Port
       .filter((m) => m.month < month && (m.lines.length > 0 || m.adjustments.length > 0))
       .map((m) => ({ month: m.month, totalCents: m.totalCents, adjustmentsCents: m.adjustmentsCents })),
     recent: toPortalOrders(home, entriesOf(home, today, account).slice(0, RECENT)),
-    unreadMessages: unreadFor({ homeId: home.id, phone }),
+    unreadMessages: unreadCount(home.id, phone),
   };
 }
 

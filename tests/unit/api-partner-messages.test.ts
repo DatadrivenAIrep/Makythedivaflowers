@@ -138,8 +138,15 @@ describe("escribir", () => {
       send({ about: { requestCode: theirs } }),
       send({ about: { orderNumber: n } }), send({ about: { orderNumber: 999_999 } }), send({ about: { requestCode: "inventado" } }),
     ]);
-    for (const res of answers) expect(res).toEqual({ status: 404, text: '{"error":"not_found"}', json: { error: "not_found" } });
+    for (const res of answers) expect(res).toEqual({ status: 409, text: '{"error":"refused"}', json: { error: "refused" } });
     expect(rows()).toBe(0);
+  });
+
+  it("la clave de un compañero se rechaza, sin confundirse con no tener acceso", async () => {
+    const clientKey = crypto.randomUUID();
+    await send({ clientKey });
+    expect(await send({ clientKey }, { phone: PHONE_A2 })).toMatchObject(refused(409, "refused"));
+    expect(rows()).toBe(1);
   });
 
   it("400 con un cuerpo raro, vacío o largo", async () => {

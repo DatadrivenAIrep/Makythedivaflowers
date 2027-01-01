@@ -8,8 +8,8 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { Unread } from "@/components/partners/unread";
 import { SITE } from "@/data/site";
-import { unreadFor } from "@/lib/partner-chat";
-import { PARTNER_SESSION_COOKIE, partnerPhoneFromToken, portalAccess, type PortalAccess } from "@/lib/partner-auth";
+import { PARTNER_SESSION_COOKIE, draftOwner, partnerPhoneFromToken, portalAccess, type PortalAccess } from "@/lib/partner-auth";
+import { unreadCount } from "@/lib/partner-portal-view";
 import { shopDateStr } from "@/lib/tv-slots";
 import { locales, type Locale } from "@/types/locale";
 
@@ -19,26 +19,27 @@ export async function signedInPartnerPhone(): Promise<string | null> {
 
 /** What the shop wrote to this person and is still unread, and when that was counted. */
 export function unreadNow(homeId: string, phone: string): Unread {
-  return { count: unreadFor({ homeId, phone }), at: new Date().toISOString() };
+  return { count: unreadCount(homeId, phone), at: new Date().toISOString() };
 }
 
 /**
  * `path` is the page's own full path, to come back to after signing in. `home`
  * is the whole partner record: never pass it to a client component. `unread` is
  * for UnreadNow: the menu lives in the layout, which keeps an old number.
+ * `owner` is for the screens that keep something half written in the browser.
  */
 export async function requirePortal(
   locale: string,
   slug: string,
   path: string,
-): Promise<Extract<PortalAccess, { ok: true }> & { today: string; unread: Unread }> {
+): Promise<Extract<PortalAccess, { ok: true }> & { today: string; unread: Unread; owner: string }> {
   // `[locale]` takes any first segment.
   if (!hasLocale(locales, locale)) notFound();
   const today = shopDateStr(new Date());
   const access = portalAccess(await signedInPartnerPhone(), slug, today);
   if (access.ok) {
     const unread = unreadNow(access.home.id, access.phone);
-    return { ...access, today, unread };
+    return { ...access, today, unread, owner: draftOwner(access.home.id, access.phone) };
   }
   if (access.reason === "not_found") notFound();
   redirect(`/${locale}/partners?next=${encodeURIComponent(path)}`);

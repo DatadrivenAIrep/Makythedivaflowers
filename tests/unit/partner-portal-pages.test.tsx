@@ -27,6 +27,17 @@ vi.mock("next-intl/server", async () => {
       createTranslator({ locale, messages: locale === "en" ? en : es, namespace }),
   };
 });
+const unreadFails = vi.hoisted(() => ({ now: false }));
+vi.mock("@/lib/partner-chat", async (load) => {
+  const real = await load<typeof import("@/lib/partner-chat")>();
+  return {
+    ...real,
+    unreadFor: (...args: Parameters<typeof real.unreadFor>) => {
+      if (unreadFails.now) throw Object.assign(new Error("MENSAJE-PRIVADO"), { code: "ERR_SQLITE_ERROR" });
+      return real.unreadFor(...args);
+    },
+  };
+});
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined) }),
@@ -68,6 +79,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   at("2027-01-05T15:00:00.000Z");
   jar.clear();
+  unreadFails.now = false;
   runMigrations();
   a = partner("Roslyn Heights Funeral Home");
   b = partner("Otra Funeraria", MINEOLA);
@@ -297,6 +309,48 @@ describe("Mensajes", () => {
     }
     markThreadRead(thread(a), "home", last.id);
     expect(unreadIn(await openFrame(A))).toBeNull();
+  });
+});
+
+describe("si no se pueden contar los no leídos", () => {
+  it("el marco y las páginas salen igual, sin número, y el registro solo lleva el código", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    person(a);
+    signedIn();
+    unreadFails.now = true;
+    const html = await openFrame(A);
+    expect(text(html)).toContain("Roslyn Heights Funeral Home");
+    expect(text(html)).not.toContain("unread");
+    const params = Promise.resolve({ locale: "en" as const, slug: A });
+    for (const page of [home, ordersPage, reportsPage, linkPage, newPage, messagesPage]) {
+      const node = await page.default({ params, searchParams: Promise.resolve({}) });
+      expect(JSON.stringify(node)).toContain('"count":0');
+    }
+    const logged = JSON.stringify(log.mock.calls);
+    log.mockRestore();
+    expect(logged).toContain("ERR_SQLITE_ERROR");
+    for (const secret of ["MENSAJE-PRIVADO", PHONE, a]) expect(logged).not.toContain(secret);
+  });
+});
+
+describe("de quién es lo escrito a medias", () => {
+  type Screen = React.ReactElement<{ children: React.ReactElement<{ owner?: string }>[] }>;
+  const ownerIn = async (page: typeof messagesPage, slug: string, phone: string) => {
+    jar.set(PARTNER_SESSION_COOKIE, signPartnerSession(phone));
+    const node = (await page.default({ params: Promise.resolve({ locale: "en", slug }) })) as Screen;
+    return node.props.children[1].props.owner;
+  };
+
+  it("el chat recibe una marca fija por persona y funeraria, que no dice quién es", async () => {
+    person(a);
+    person(b);
+    addPerson(a, { name: "Compañero", phone: "5165550102", locale: "en" });
+    const mine = await ownerIn(messagesPage, A, PHONE);
+    expect(mine).toMatch(/^[\w-]{20,}$/);
+    expect(await ownerIn(messagesPage, A, PHONE)).toBe(mine);
+    const others = [await ownerIn(messagesPage, A, "5165550102"), await ownerIn(messagesPage, B, PHONE)];
+    expect(new Set([mine, ...others]).size).toBe(3);
+    for (const secret of [PHONE, a]) expect(mine).not.toContain(secret);
   });
 });
 

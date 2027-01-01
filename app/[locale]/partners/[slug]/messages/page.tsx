@@ -10,7 +10,7 @@ export const generateMetadata = async ({ params }: PortalPageProps) => portalPag
 
 export default async function PortalMessagesPage({ params }: PortalPageProps) {
   const { locale, slug } = await params;
-  const { home, phone, unread } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/messages`);
+  const { home, phone, unread, owner } = await requirePortal(locale, slug, `/${locale}/partners/${slug}/messages`);
   const loadedAt = new Date().toISOString();
   const titles = Object.fromEntries(portalRequests(home.id).map(({ code, titles: [first, ...rest] }) =>
     [code, first[locale] + (rest.length > 0 ? ` +${rest.length}` : "")]));
@@ -18,9 +18,10 @@ export default async function PortalMessagesPage({ params }: PortalPageProps) {
     <>
       <UnreadNow {...unread} />
       <PortalChat
-        key={slug}
+        key={`${slug} ${owner}`}
         locale={locale}
         slug={slug}
+        owner={owner}
         initial={{ messages: readThread({ homeId: home.id, phone }) }}
         loadedAt={loadedAt}
         titles={titles}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { invalidBody, readBody } from "@/lib/funeral-partner-http";
-import { readThread, sendFromHome } from "@/lib/partner-chat";
+import { errorResponse, invalidBody, readBody } from "@/lib/funeral-partner-http";
+import { ChatError, readThread, sendFromHome } from "@/lib/partner-chat";
 import { withPortal, withPortalPerson } from "@/lib/partner-portal-http";
 import { messageInputSchema } from "@/schemas/partner-message";
 
@@ -18,7 +18,13 @@ export async function POST(req: Request, ctx: Context): Promise<Response> {
   return withPortalPerson(req, (await ctx.params).slug, async (home, person) => {
     const input = await readBody(req, messageInputSchema);
     if (!input) return invalidBody();
-    const { message, created } = sendFromHome({ homeId: home.id, phone: person.phone }, input);
-    return NextResponse.json({ message }, { status: created ? 201 : 200 });
+    try {
+      const { message, created } = sendFromHome({ homeId: home.id, phone: person.phone }, input);
+      return NextResponse.json({ message }, { status: created ? 201 : 200 });
+    } catch (e) {
+      // 404 is for whoever has no access, and the screen takes them out. Here it is the order, or the key.
+      if (e instanceof ChatError && e.code === "not_found") return errorResponse("refused", 409);
+      throw e;
+    }
   });
 }

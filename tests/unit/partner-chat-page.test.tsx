@@ -20,6 +20,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => router, usePathname: () => "/en/partners/alfa/messages", useSearchParams: () => new URLSearchParams(),
 }));
 
+/** Two people of the same funeral home, as the server names them. */
+const DORA = "duena-dora";
+const BETO = "duena-beto";
 const NOW = "2027-01-05T15:10:00.000Z";
 const message = (id: string, over: Partial<ChatMessage> = {}): ChatMessage =>
   ({ id, author: "shop", body: `cuerpo ${id}`, about: null, at: "2027-01-05T15:00:00.000Z", ...over });
@@ -65,10 +68,10 @@ afterEach(() => {
 type Locale = "en" | "es";
 const inLocale = (node: React.ReactNode, locale: Locale = "en") =>
   render(<NextIntlClientProvider locale={locale} messages={locale === "en" ? en : es}>{node}</NextIntlClientProvider>);
-const chat = (messages: ChatMessage[], locale: Locale = "en") => (
-  <PortalChat locale={locale} slug="alfa" initial={{ messages }} loadedAt={NOW} titles={{ AbCdEfGh: "Beloved Heart" }} />
+const chat = (messages: ChatMessage[], locale: Locale = "en", owner = DORA) => (
+  <PortalChat locale={locale} slug="alfa" owner={owner} initial={{ messages }} loadedAt={NOW} titles={{ AbCdEfGh: "Beloved Heart" }} />
 );
-const show = (messages: ChatMessage[] = [], locale: Locale = "en") => inLocale(chat(messages, locale), locale);
+const show = (messages: ChatMessage[] = [], locale: Locale = "en", owner = DORA) => inLocale(chat(messages, locale, owner), locale);
 const box = () => screen.getByRole("textbox");
 const sendButton = (name: RegExp | string = "Send") => screen.getByRole("button", { name });
 const saved = (over: Partial<ChatMessage> = {}) =>
@@ -127,7 +130,7 @@ describe("enviar", () => {
     expect(box()).toHaveValue("");
     expect(box()).toHaveFocus();
     expect(sentBodies()[0]).toEqual({ clientKey: expect.stringMatching(/^[0-9a-f-]{36}$/), body: "Hola" });
-    expect(readChatDraft("alfa")).toBeNull();
+    expect(readChatDraft("alfa", DORA)).toBeNull();
   });
 
   it("si falla, el texto sigue y reintentar usa la misma clientKey; cambiado, otra", async () => {
@@ -177,12 +180,125 @@ describe("enviar", () => {
     expect(sentBodies()[1].clientKey).toBe(sentBodies()[0].clientKey);
   });
 
+  it("lo escrito es de quien lo escribió: un compañero en la misma pestaña no lo ve ni usa su clave", async () => {
+    window.history.replaceState(null, "", `${PAGE}#order=4821`);
+    api.on("create", { status: 401, body: { error: "signed_out" } }, saved());
+    const dora = show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    dora.unmount();
+    const beto = show([], "en", BETO);
+    expect(box()).toHaveValue("");
+    expect(screen.queryByText("About #4821")).toBeNull();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    await waitFor(() => expect(sentBodies()).toHaveLength(2));
+    expect(sentBodies()[1].clientKey).not.toBe(sentBodies()[0].clientKey);
+    await waitFor(() => expect(box()).toHaveValue(""));
+    beto.unmount();
+    show();
+    expect(box()).toHaveValue("Hola");
+    expect(screen.getByText("About #4821")).toBeInTheDocument();
+  });
+
+  it("una clave que la tienda no acepta no lo saca: el siguiente toque lleva otra", async () => {
+    api.on("create", { status: 409, body: { error: "refused" } }, saved());
+    show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    await user.click(sendButton());
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(sentBodies()[1].clientKey).not.toBe(sentBodies()[0].clientKey);
+  });
+
+  it("con espacios al final es el mismo envío de principio a fin: al llegar, la caja queda vacía", async () => {
+    api.on("create", "offline", saved());
+    show();
+    await user.type(box(), "Hola ");
+    await user.click(sendButton());
+    await screen.findByRole("alert");
+    await user.click(box());
+    await user.type(box(), "{Backspace}");
+    await user.click(sendButton());
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Hola"));
+    expect(sentBodies()[1].clientKey).toBe(sentBodies()[0].clientKey);
+    expect(box()).toHaveValue("");
+    expect(readChatDraft("alfa", DORA)).toBeNull();
+  });
+
+  it("al salir y volver durante el envío, se quita lo enviado cuando el hilo lo muestra, y queda lo agregado", async () => {
+    api.on("create", new Promise(() => {}));
+    const before = message("x", { author: "home", body: "Hola" });
+    arrives(before);
+    const { unmount } = show([before]);
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    unmount();
+    show([before]);
+    await user.type(box(), " y gracias");
+    // The same words from before this send are another message.
+    await poll();
+    expect(box()).toHaveValue("Hola y gracias");
+    arrives(before, message("mine", { author: "home", body: "Hola", at: NOW }));
+    await poll();
+    expect(box()).toHaveValue("y gracias");
+    expect(readChatDraft("alfa", DORA)).toMatchObject({ body: "y gracias", attempt: null });
+  });
+
+  it("si al volver el hilo ya lo trae, la caja está vacía", async () => {
+    api.on("create", new Promise(() => {}));
+    const { unmount } = show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    unmount();
+    show([message("mine", { author: "home", body: "Hola", at: NOW })]);
+    await waitFor(() => expect(box()).toHaveValue(""));
+  });
+
+  it("si mientras sale el foco va a otra parte, se queda ahí; desde el botón, vuelve a la caja", async () => {
+    let answer = (_: unknown) => {};
+    const wait = () => api.on("create", new Promise((r) => { answer = r as typeof answer; }));
+    wait();
+    show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    const call = screen.getByRole("link", { name: "Call Maky" });
+    call.focus();
+    await act(async () => answer(saved()));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(call).toHaveFocus();
+    wait();
+    await user.type(box(), "Otra");
+    sendButton().focus();
+    await user.click(sendButton());
+    await act(async () => answer(saved({ id: "mine-2", body: "Otra" })));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(box()).toHaveFocus();
+  });
+
+  it("después de salir de la cuenta, el chat que sigue en pantalla no guarda nada", async () => {
+    const home = { slug: "alfa", name: "Alfa Funeral Home" };
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      url.endsWith("/sign-out") ? Promise.resolve(new Response("{}")) : api.fetch(url, init));
+    inLocale(<PortalShell locale="en" home={home} homes={[home]} unread={{ count: 0, at: NOW }}>{chat([])}</PortalShell>);
+    await user.type(box(), "Hola");
+    expect(window.sessionStorage).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en/partners"));
+    await user.type(box(), "!");
+    expect(box()).toHaveValue("Hola!");
+    expect(window.sessionStorage).toHaveLength(0);
+  });
+
   it("al salir del portal el borrador se borra", async () => {
     show();
     await user.type(box(), "Hola");
-    expect(readChatDraft("alfa")?.body).toBe("Hola");
+    expect(readChatDraft("alfa", DORA)?.body).toBe("Hola");
     clearDrafts();
-    expect(readChatDraft("alfa")).toBeNull();
+    expect(readChatDraft("alfa", DORA)).toBeNull();
   });
 
   it("si cambian de página mientras sale, el borrador se vacía al contestar la tienda", async () => {
@@ -193,7 +309,7 @@ describe("enviar", () => {
     await user.click(sendButton());
     unmount();
     await act(async () => answer(saved()));
-    await waitFor(() => expect(readChatDraft("alfa")).toBeNull());
+    await waitFor(() => expect(readChatDraft("alfa", DORA)).toBeNull());
   });
 
   it("vacío o con solo espacios no se envía", async () => {
@@ -253,6 +369,16 @@ describe("un mensaje que llega", () => {
     expect(scrolledTo).toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "New messages" })).toBeNull();
     await waitFor(() => expect(api.calls("read").map((c) => c.body)).toEqual([{ upTo: "a" }, { upTo: "b" }]));
+  });
+
+  it("estando abajo, una actualización sin nada nuevo no mueve la pantalla", async () => {
+    arrives(message("a"));
+    show([message("a")]);
+    await waitFor(() => expect(api.calls("read")).toHaveLength(1));
+    scrolledTo.mockClear();
+    await poll();
+    expect(api.calls("list")).toHaveLength(1);
+    expect(scrolledTo).not.toHaveBeenCalled();
   });
 
   it("leyendo arriba, avisa y no mueve ni marca; al tocar el aviso, baja y marca", async () => {
@@ -373,7 +499,7 @@ describe("preguntar por un pedido", () => {
 
   it("si la tienda no la acepta, no lo saca del portal: se quita y el mensaje sale con otra clave", async () => {
     window.history.replaceState(null, "", `${PAGE}#order=9999`);
-    api.on("create", { status: 404, body: { error: "not_found" } }, saved());
+    api.on("create", { status: 409, body: { error: "refused" } }, saved());
     show();
     await user.type(box(), "Hola");
     await user.click(sendButton());
@@ -385,6 +511,16 @@ describe("preguntar por un pedido", () => {
     await waitFor(() => expect(sentBodies()).toHaveLength(2));
     expect(sentBodies()[1]).toEqual({ clientKey: expect.any(String), body: "Hola" });
     expect(sentBodies()[1].clientKey).not.toBe(sentBodies()[0].clientKey);
+  });
+
+  it("sin acceso sale del portal, aunque pregunte por un pedido", async () => {
+    window.history.replaceState(null, "", `${PAGE}#order=4821`);
+    api.on("create", { status: 404, body: { error: "not_found" } });
+    show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en/partners"));
+    expect(readChatDraft("alfa", DORA)).toBeNull();
   });
 
   it("una dirección inventada no pone etiqueta", () => {
