@@ -296,7 +296,11 @@ export function redeem(cardId: string, orderId: string, amountCents: number): vo
   }
 }
 
-/** Credit balance back when an order paid by gift card is canceled/refunded. Idempotent per order. */
+/**
+ * Credit balance back when an order paid by gift card is canceled/refunded.
+ * Idempotent per order, and never more than the order took: a card applied to
+ * an order that was not paid with it was never charged.
+ */
 export function refund(cardId: string, orderId: string, amountCents: number): void {
   const db = getDb();
   db.exec("BEGIN");
@@ -314,7 +318,12 @@ export function refund(cardId: string, orderId: string, amountCents: number): vo
       return;
     }
 
-    const credit = Math.min(amountCents, card.initialCents - card.balanceCents);
+    const { taken } = db
+      .prepare(
+        "SELECT COALESCE(SUM(amount_cents), 0) AS taken FROM gift_card_redemptions WHERE gift_card_id = ? AND order_id = ? AND type = 'redeem'",
+      )
+      .get(cardId, orderId) as { taken: number };
+    const credit = Math.min(amountCents, taken, card.initialCents - card.balanceCents);
     if (credit <= 0) {
       db.exec("COMMIT");
       return;
