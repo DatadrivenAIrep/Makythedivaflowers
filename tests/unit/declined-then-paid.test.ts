@@ -9,7 +9,9 @@ import { createAccount } from "@/lib/house-account-storage";
 import { moveOrderToAccount, recordPayment } from "@/lib/house-account-ledger";
 import { planBulk } from "@/lib/ledger-bulk";
 import { changeFulfillmentStatus, markPaidManual } from "@/lib/order-mutations";
-import { getOrder } from "@/lib/order-storage";
+import { getPendingQueue } from "@/lib/order-queue";
+import { getOrder, listDeliveriesForDate } from "@/lib/order-storage";
+import { buildTvBoard } from "@/lib/tv-board";
 import type { Order } from "@/types/order";
 import { at, order, partner, refer } from "../helpers/funeral-sales";
 
@@ -101,6 +103,34 @@ describe("una tarjeta rechazada y luego aceptada", () => {
     moveOrderToAccount("w1", account.id, "maky");
     recordPayment({ accountId: account.id, amountCents: 20_000, method: "cash", actor: "maky" });
     expect(row()).toEqual({ status: "pending", payment: "paid" });
+  });
+
+  it("pasado a una cuenta de la casa vuelve a pendiente antes de cobrarse, y avanza", async () => {
+    await web();
+    await declined();
+    const account = createAccount({ name: "Iglesia", kind: "church" } as Parameters<typeof createAccount>[0]);
+    moveOrderToAccount("w1", account.id, "maky");
+    expect(row()).toEqual({ status: "pending", payment: "pending" });
+    await changeFulfillmentStatus("w1", "preparing");
+    expect(row()).toEqual({ status: "preparing", payment: "pending" });
+  });
+
+  it("uno que ya estaba atascado en una cuenta se lee como pendiente y avanza", async () => {
+    const account = createAccount({ name: "Iglesia", kind: "church" } as Parameters<typeof createAccount>[0]);
+    await web({ status: "failed", houseAccountId: account.id, paymentMethod: "house-account" });
+    const stuck = (await getOrder("w1"))!;
+    expect(stuck.status).toBe("pending");
+    expect(planBulk([stuck], { kind: "status", status: "preparing" }).run).toHaveLength(1);
+    expect(row()).toEqual({ status: "failed", payment: "pending" });
+    await changeFulfillmentStatus("w1", "preparing");
+    expect(row()).toEqual({ status: "preparing", payment: "pending" });
+  });
+
+  it("uno que ya estaba atascado y es para hoy sale en la tele, en la bandeja y en la hoja de reparto", async () => {
+    await web({ status: "failed", paymentStatus: "paid", paidAt: "2027-01-06T15:00:00.000Z", amountPaidCents: 20_000 });
+    expect((await buildTvBoard()).todo.map((c) => [c.orderId, c.fulfillmentStatus])).toEqual([["w1", "pending"]]);
+    expect((await getPendingQueue()).map((i) => [i.orderId, i.order.status])).toEqual([["w1", "pending"]]);
+    expect((await listDeliveriesForDate("2027-01-10")).map((o) => [o.id, o.status])).toEqual([["w1", "pending"]]);
   });
 
   it("uno que ya estaba atascado se lee como pendiente y avanza", async () => {

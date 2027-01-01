@@ -24,3 +24,19 @@ export function isOrderPaid(order: Pick<Order, "status" | "paymentStatus">): boo
     PAID_FULFILLMENT_STATUSES.has(order.status as string)
   );
 }
+
+/**
+ * Whether a web order still depends on its online payment alone: not paid, not
+ * even in part, not charged to an account, and not taken up by the shop. A
+ * declined card ("failed") leaves it waiting: the buyer can try another.
+ */
+export function awaitsOnlinePayment(
+  order: Pick<Order, "status" | "paymentStatus" | "amountPaidCents" | "houseAccountId">,
+): boolean {
+  return (
+    order.paymentStatus === "pending" &&
+    !order.amountPaidCents &&
+    !order.houseAccountId &&
+    (order.status === "pending" || order.status === "failed")
+  );
+}

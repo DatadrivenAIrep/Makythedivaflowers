@@ -11,6 +11,11 @@ import type { FulfillmentStatus, PaymentStatus } from "@/types/order";
 
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 15000;
+/** How long an order that arrives already declined is given the benefit of the doubt. */
+const DECLINE_GRACE_MS = 6000;
+/** Behind "payment not completed" it goes on asking: the good payment may only be late. */
+const FAILED_POLL_INTERVAL_MS = 5000;
+const FAILED_POLL_TIMEOUT_MS = 10 * 60_000;
 
 type Props = {
   orderId: string;
@@ -46,7 +51,9 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
   const t = useTranslations("confirmation");
   const router = useRouter();
   const clearCart = useCartStore((s) => s.clear);
-  const [display, setDisplay] = useState<DisplayState>(() => toDisplay(initialStatus));
+  const [display, setDisplay] = useState<DisplayState>(() =>
+    initialStatus === "failed" ? { kind: "processing" } : toDisplay(initialStatus),
+  );
 
   // Clear local cart whenever we land on a paid order (covers tab-close-after-pay edge case).
   useEffect(() => {
@@ -54,7 +61,9 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
   }, [display.kind, clearCart]);
 
   useEffect(() => {
-    if (display.kind !== "processing") return;
+    if (display.kind !== "processing" && display.kind !== "failed") return;
+    const saidFailed = display.kind === "failed";
+    const interval = saidFailed ? FAILED_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
     let cancelled = false;
     const start = Date.now();
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -66,7 +75,11 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
         if (res.ok) {
           const data = (await res.json()) as { status: string; paymentStatus?: string };
           const next = toDisplay(data.status, data.paymentStatus);
-          if (next.kind !== "processing") {
+          // "failed" may be an earlier card, with the good payment still on its way here.
+          const earlierDecline =
+            next.kind === "failed" && initialStatus === "failed" && Date.now() - start < DECLINE_GRACE_MS;
+          // Once it said "failed", only the payment changes what the buyer reads.
+          if (saidFailed ? next.kind === "paid" : next.kind !== "processing" && !earlierDecline) {
             if (cancelled) return;
             // Re-render the server page so the full paid confirmation renders and
             // fires the `purchase` analytics/conversion event. Without this, a
@@ -79,25 +92,30 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
       } catch {
         // network blip; keep polling
       }
-      if (Date.now() - start >= POLL_TIMEOUT_MS) {
+      if (cancelled) return;
+      if (saidFailed) {
+        if (Date.now() - start >= FAILED_POLL_TIMEOUT_MS) return;
+      } else if (Date.now() - start >= POLL_TIMEOUT_MS) {
         setDisplay({ kind: "timeout" });
         return;
       }
-      timer = setTimeout(poll, POLL_INTERVAL_MS);
+      timer = setTimeout(poll, interval);
     };
 
-    timer = setTimeout(poll, POLL_INTERVAL_MS);
+    timer = setTimeout(poll, interval);
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [display.kind, orderId, router]);
+  }, [display.kind, orderId, initialStatus, router]);
 
+  // Every state is the same live region (one div, never remounted), so a screen
+  // reader hears each change when it is done with what it was saying.
   if (display.kind === "paid") {
     // Page-level component renders the full ConfirmationView for paid orders. This branch
     // is a brief interim while router.refresh() swaps in the server-rendered paid view.
     return (
-      <div className="space-y-3">
+      <div role="status" className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-success">
           {t("paid_label")}
         </p>
@@ -108,7 +126,7 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
 
   if (display.kind === "processing") {
     return (
-      <div className="space-y-3">
+      <div role="status" className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink/55 animate-pulse">
           {t("processing_label")}
         </p>
@@ -119,7 +137,7 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
 
   if (display.kind === "timeout") {
     return (
-      <div className="space-y-3">
+      <div role="status" className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink/55">
           {t("processing_label")}
         </p>
@@ -130,7 +148,7 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
 
   if (display.kind === "failed") {
     return (
-      <div className="space-y-4">
+      <div role="status" className="space-y-4">
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-error">
           {t("failed_label")}
         </p>
@@ -144,7 +162,7 @@ export function ConfirmationPolling({ orderId, initialStatus, locale }: Props) {
 
   // canceled
   return (
-    <div className="space-y-4">
+    <div role="status" className="space-y-4">
       <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink/55">
         {t("canceled_label")}
       </p>

@@ -9,14 +9,21 @@ type ChangeRow = {
   kind: string; summary: string; changes_json: string | null;
 };
 
-export async function recordOrderChange(input: {
+type NewOrderChange = {
   orderId: string;
   actor: string;
   kind: OrderChangeKind;
   summary: string;
   changes?: FieldDiff[];
-}): Promise<OrderChange> {
+};
+
+export async function recordOrderChange(input: NewOrderChange): Promise<OrderChange> {
   runMigrations();
+  return insertOrderChange(input);
+}
+
+/** Synchronous and without migrations, to be part of a wider transaction. */
+export function insertOrderChange(input: NewOrderChange): OrderChange {
   const entry: OrderChange = {
     id: crypto.randomUUID(),
     orderId: input.orderId,
