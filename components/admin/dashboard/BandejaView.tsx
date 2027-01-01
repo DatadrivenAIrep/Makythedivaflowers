@@ -20,7 +20,7 @@ import AdminButton from "./AdminButton";
 import AttentionDrawer from "./AttentionDrawer";
 import SmsInboxWidget from "./SmsInboxWidget";
 import ReceivablesSection from "./ReceivablesSection";
-import { isChimeMuted, playChime, setChimeMuted, unlockChime } from "./chime";
+import { isChimeMuted, playChime, prepareChime, setChimeMuted, unlockChime } from "./chime";
 import { unreadSmsTotal } from "./useUnreadSmsCount";
 import { useDashboardPolling } from "./useDashboardPolling";
 import type { PendingReason } from "@/lib/order-queue";
@@ -45,7 +45,7 @@ export default function BandejaView({ locale }: { locale: string }) {
   const [inBrowser, setInBrowser] = useState(false);
   const [muted, setMuted] = useState(false);
 
-  useEffect(() => { setInBrowser(true); setMuted(isChimeMuted()); }, []);
+  useEffect(() => { setInBrowser(true); setMuted(isChimeMuted()); prepareChime(); }, []);
 
   function toggleMute() {
     setMuted((m) => {
@@ -125,7 +125,7 @@ export default function BandejaView({ locale }: { locale: string }) {
   }
 
   return (
-    <div onPointerDown={unlockChime}>
+    <div onPointerUp={unlockChime}>
       <DashboardShell
         locale={locale}
         lastUpdated={lastUpdated ? timeOf(lastUpdated) : undefined}
