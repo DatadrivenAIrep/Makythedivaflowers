@@ -5,6 +5,9 @@
 // short; `useGoogleWidget` puts the newest short ones from the live widget first.
 import { REVIEWS } from "@/data/reviews";
 
+/** The shop's Google listing, in a link short enough for a readable QR. */
+export const LISTING_URL = "https://www.google.com/maps?cid=18069234769216505325";
+
 export type ScreenReview = { author: string; text: string };
 
 /** Longest text that fits a small card, and the big one, at reading size from the counter. */

@@ -1,7 +1,7 @@
 import type { Product } from "@/types/product";
 import { isAvailableNow, sortProducts, startingPriceCents } from "@/data/product-helpers";
 import { REVIEWS_AGGREGATE } from "@/data/reviews";
-import { LONG_REVIEWS, SHORT_REVIEWS, type ScreenReview } from "@/data/vitrina-reviews";
+import { LISTING_URL, LONG_REVIEWS, SHORT_REVIEWS, type ScreenReview } from "@/data/vitrina-reviews";
 import { SITE } from "@/data/site";
 import { SUBSCRIPTION_PLANS } from "@/data/subscription-plans";
 import {
@@ -101,7 +101,8 @@ function heroLabel(p: Product, sales: ReadonlyMap<string, number>): string {
  */
 export function buildVerticalShowcase(
   products: readonly Product[],
-  opts: { visibility: TvVisibility; sales: ReadonlyMap<string, number>; now?: Date },
+  /** `reviewUrl`: the "leave us a review" link from Admin → Settings, if there is one. */
+  opts: { visibility: TvVisibility; sales: ReadonlyMap<string, number>; reviewUrl?: string | null; now?: Date },
 ): VerticalSlide[] {
   const now = opts.now ?? new Date();
   const forSale = products.filter((p) => isAvailableNow(p, now) && hasTvQualityCover(p));
@@ -183,7 +184,7 @@ export function buildVerticalShowcase(
       case "reviews": {
         const i = reviewIndex++;
         return {
-          kind: "reviews", key: `reviews-${i}`, url: REVIEWS_AGGREGATE.placeUrl, position: i,
+          kind: "reviews", key: `reviews-${i}`, url: opts.reviewUrl || LISTING_URL, position: i,
           rating: REVIEWS_AGGREGATE.rating, total: REVIEWS_AGGREGATE.total,
           long: LONG_REVIEWS[i % LONG_REVIEWS.length], short: SHORT_REVIEWS[i % SHORT_REVIEWS.length],
         };

@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import type { Product } from "@/types/product";
 import { PRODUCTS } from "@/data/products";
 import { CARD_COLUMNS, CUTOUTS, FILMS, LOOP, SHELVES, SYMPATHY_SLUGS, VALENTINE_SLUGS } from "@/data/vitrina-vertical";
-import { LONG_MAX, LONG_REVIEWS, SHORT_MAX, SHORT_REVIEWS } from "@/data/vitrina-reviews";
+import { LISTING_URL, LONG_MAX, LONG_REVIEWS, SHORT_MAX, SHORT_REVIEWS } from "@/data/vitrina-reviews";
 import { buildVerticalShowcase, scenePhoto, scenePrice, valentineCountdown, type VerticalSlide } from "@/lib/vitrina-vertical";
 
 const JAN = new Date("2027-01-15T17:00:00Z");
@@ -117,6 +117,14 @@ describe("reviews", () => {
     expect(new Set(authors).size).toBe(authors.length);
     for (const r of LONG_REVIEWS) expect(r.text.length).toBeLessThanOrEqual(LONG_MAX);
     for (const r of SHORT_REVIEWS) expect(r.text.length, r.author).toBeLessThanOrEqual(SHORT_MAX);
+  });
+});
+
+describe("the reviews QR", () => {
+  it("opens the review link from Settings, or the Google listing", () => {
+    expect(of(build(), "reviews")[0].url).toBe(LISTING_URL);
+    const reviewUrl = "https://g.page/r/abc/review";
+    expect(of(build({ reviewUrl }), "reviews")[0].url).toBe(reviewUrl);
   });
 });
 

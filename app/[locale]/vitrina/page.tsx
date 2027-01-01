@@ -5,6 +5,7 @@ import { getTvVisibility } from "@/lib/tv-showcase-storage";
 import { getPricedProducts } from "@/lib/product-prices";
 import { getAllImageOverrides, applyImageOverrides, type ImageOverride } from "@/lib/product-images";
 import { getSalesRanking } from "@/lib/product-sales";
+import { getSetting, SETTING_GOOGLE_REVIEW_URL } from "@/lib/settings-storage";
 import { qrSvgDataUri } from "@/lib/digital-card-qr";
 import { buildVerticalShowcase, type VerticalTvSlide } from "@/lib/vitrina-vertical";
 
@@ -32,7 +33,7 @@ export default async function VitrinaPage() {
   const [tv, vertical] = await Promise.all([
     Promise.all(buildShowcase(products, opts).map(async (s): Promise<TvSlide> => ({ ...s, qr: await qrSvgDataUri(s.url) }))),
     Promise.all(
-      buildVerticalShowcase(products, opts).map(
+      buildVerticalShowcase(products, { ...opts, reviewUrl: getSetting(SETTING_GOOGLE_REVIEW_URL) }).map(
         async (s): Promise<VerticalTvSlide> => ({ ...s, qr: s.url && (await qrSvgDataUri(s.url)) }),
       ),
     ),

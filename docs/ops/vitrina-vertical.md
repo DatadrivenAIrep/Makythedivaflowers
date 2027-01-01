@@ -26,7 +26,7 @@ El bloque de Sympathy va siempre al final. Sus piezas salen aunque en la TV est�
 
 ## Reseñas
 
-`data/vitrina-reviews.ts` guarda las reseñas, copiadas tal cual de Google. Se usan las largas siempre, y las cortas cuando el widget no carga. El total de respaldo está en `REVIEWS_AGGREGATE` (`data/reviews.ts`) y es el que usa el resto del sitio: ese se actualiza a mano.
+`data/vitrina-reviews.ts` guarda las reseñas, copiadas tal cual de Google. Se usan las largas siempre, y las cortas cuando el widget no carga. El QR abre el enlace para dejar reseña que esté guardado en Admin → Settings; si no hay, la ficha de Google. El total de respaldo está en `REVIEWS_AGGREGATE` (`data/reviews.ts`) y es el que usa el resto del sitio: ese se actualiza a mano.
 
 Designer's Choice no tiene foto propia (su portada es el logo), así que su nicho muestra el video de Maky en la nevera (`HERO_FILM_BY_SLUG`).
 
