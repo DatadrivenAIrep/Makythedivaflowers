@@ -1,19 +1,24 @@
 // Loaded with `node --require` before the test server (playwright.config.ts).
-// Stripe's address leads to the fake one in fake-stripe.ts, and nothing outside
-// this machine can be reached: no real charge, text message or email.
+// Stripe's and Twilio's addresses lead to the fake ones in fake-stripe.ts and
+// fake-twilio.ts, and nothing outside this machine can be reached: no real
+// charge, text message or email.
 const http = require("node:http");
 const https = require("node:https");
 const net = require("node:net");
 const { syncBuiltinESMExports } = require("node:module");
 
-const STRIPE_PORT = Number(process.env.E2E_STRIPE_PORT ?? 3399);
+const FAKES = {
+  "api.stripe.com": Number(process.env.E2E_STRIPE_PORT ?? 3399),
+  "api.twilio.com": Number(process.env.E2E_TWILIO_PORT ?? 3398),
+};
 const LOCAL = new Set(["localhost", "127.0.0.1", "::1", "0.0.0.0", "::"]);
 
 const secureRequest = https.request;
 https.request = function request(options, ...rest) {
-  if (options?.host !== "api.stripe.com") return secureRequest.call(https, options, ...rest);
+  const port = FAKES[options?.hostname ?? options?.host];
+  if (!port) return secureRequest.call(https, options, ...rest);
   const { path, method, headers } = options;
-  const req = http.request({ host: "127.0.0.1", port: STRIPE_PORT, path, method, headers }, ...rest);
+  const req = http.request({ host: "127.0.0.1", port, path, method, headers }, ...rest);
   // The Stripe client writes once a TLS socket is ready; this one is plain.
   req.once("socket", (socket) => socket.once("connect", () => socket.emit("secureConnect")));
   return req;
