@@ -2,6 +2,8 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import { CARD_COLUMNS, CLUB_REWARDS, CUTOUTS, type Wall } from "@/data/vitrina-vertical";
+import type { GoogleWidget } from "@/components/tv-showcase/useGoogleWidget";
+import { SHORT_REVIEWS, type ScreenReview } from "@/data/vitrina-reviews";
 import type { ScenePhoto, ScenePiece, ScenePrice, VerticalTvSlide } from "@/lib/vitrina-vertical";
 import s from "./vertical.module.css";
 
@@ -30,7 +32,7 @@ function Scan({ qr, children }: { qr: string | null; children: ReactNode }) {
 function Medal({ corner }: { corner?: boolean }) {
   return (
     <div className={cx(s.medal, corner && s.medalCorner)}>
-      <Image src={scene("logo")} alt="Maky the Diva Flowers" width={420} height={298} loading="eager" />
+      <Image src={scene("logo-peonies")} alt="Maky the Diva Flowers" width={560} height={560} loading="eager" />
     </div>
   );
 }
@@ -61,8 +63,22 @@ function Photo({ photo, sizes, className, style }: { photo: ScenePhoto; sizes: s
   );
 }
 
+function LoopingFilm({ name }: { name: string }) {
+  return <video src={`/vitrina/film/${name}.mp4`} muted playsInline loop autoPlay preload="auto" className={s.cover} />;
+}
+
 /** Wall, arched niche and marble counter with a piece on it. A photo without a cutout fills the niche instead. */
-function Niche({ piece }: { piece: ScenePiece }) {
+function Niche({ piece, film = null }: { piece: ScenePiece; film?: string | null }) {
+  if (film) {
+    return (
+      <>
+        <div className={s.wall} />
+        <div className={s.arch}><div className={s.archInner}><LoopingFilm name={film} /></div></div>
+        <div className={s.leaves} style={{ opacity: 0.45 }} />
+        <div className={s.counterTop} />
+      </>
+    );
+  }
   return (
     <>
       <div className={s.wall} />
@@ -96,7 +112,7 @@ function Hero({ slide }: { slide: Of<"hero"> }) {
   const { piece } = slide;
   return (
     <>
-      <Niche piece={piece} />
+      <Niche piece={piece} film={slide.film} />
       <Medal />
       <Petals count={6} seed={piece.name.en.length} />
       <div className={s.counter}>
@@ -134,7 +150,7 @@ function Shelf({ slide }: { slide: Of<"shelf"> }) {
       ))}
       {slide.pieces.map((p, i) => (
         <div key={p.id} className={s.tag} style={vars({ "--i": i + 2, left: i % 2 ? 576 : 74, top: BAYS[i >> 1].board + 26 })}>
-          <b style={{ fontSize: p.name.en.length > 18 ? 36 : 42 }}>{p.name.en}</b>
+          <b style={{ fontSize: p.name.en.length > 22 ? 32 : p.name.en.length > 18 ? 36 : 42 }}>{p.name.en}</b>
           {p.price.from && <small>From</small>}<span>{p.price.text}</span>
         </div>
       ))}
@@ -341,7 +357,53 @@ function Events({ slide }: { slide: Of<"events"> }) {
   );
 }
 
-function Maky({ slide }: { slide: Of<"maky"> }) {
+function Stars() {
+  return <span className={s.stars} role="img" aria-label="5 out of 5 stars">★★★★★</span>;
+}
+
+function ReviewCard({ review, big, i }: { review: ScreenReview; big?: boolean; i: number }) {
+  return (
+    <figure className={cx(s.review, s.rise, big && s.reviewBig)} style={vars({ "--i": i })}>
+      <Stars />
+      <blockquote>{review.text}</blockquote>
+      <figcaption>{review.author}<span>Google review</span></figcaption>
+    </figure>
+  );
+}
+
+/** The newest short reviews from the live widget, then those kept in the code. */
+function shortReview(widget: GoogleWidget | null, position: number): ScreenReview {
+  const recent = widget?.recent ?? [];
+  const authors = new Set(recent.map((r) => r.author));
+  const all = [...recent, ...SHORT_REVIEWS.filter((r) => !authors.has(r.author))];
+  return all[position % all.length];
+}
+
+function Reviews({ slide, widget }: { slide: Of<"reviews">; widget: GoogleWidget | null }) {
+  return (
+    <>
+      <Petals count={6} seed={slide.position + 5} />
+      <div className={s.reviewHead}>
+        <p className={s.score}>{widget?.rating ?? slide.rating}</p>
+        <div>
+          <Stars />
+          <p style={{ font: "500 56px/1.1 var(--serif)" }}>{widget?.total ?? slide.total} reviews on Google</p>
+          <p className={s.es} style={{ fontSize: 42 }}>Lo que dicen nuestros clientes</p>
+        </div>
+      </div>
+      <div className={s.reviews}>
+        <ReviewCard review={slide.long} big i={0} />
+        <ReviewCard review={shortReview(widget, slide.position)} i={3} />
+      </div>
+      <div className={s.foot}>
+        <Qr src={slide.qr} />
+        <div><b>Tell us how we did</b><p className={s.es}>Déjanos tu reseña en Google</p></div>
+      </div>
+    </>
+  );
+}
+
+function Maky({ slide, widget }: { slide: Of<"maky">; widget: GoogleWidget | null }) {
   return (
     <>
       <Window top={1300}><Image src={scene("maky")} alt="" width={1000} height={1333} loading="eager" className={cx(s.cover, s.zoom)} /></Window>
@@ -350,7 +412,7 @@ function Maky({ slide }: { slide: Of<"maky"> }) {
           <div className={s.rise}>
             <h2 className={s.title} style={{ fontSize: 112 }}>Made by hand, by Maky</h2>
             <p className={s.es}>Hecho a mano en Albertson desde 2014</p>
-            <p style={{ marginTop: 26, fontSize: 40 }}><b style={{ color: "#b8345e", font: "500 58px var(--serif)" }}>{slide.rating}</b> on Google, {slide.reviews} reviews</p>
+            <p style={{ marginTop: 26, fontSize: 40 }}><b style={{ color: "#b8345e", font: "500 58px var(--serif)" }}>{widget?.rating ?? slide.rating}</b> on Google, {widget?.total ?? slide.reviews} reviews</p>
           </div>
           <Scan qr={slide.qr}>Our story</Scan>
         </div>
@@ -387,7 +449,7 @@ function Subscriptions({ slide }: { slide: Of<"subscriptions"> }) {
 function Delivery({ slide }: { slide: Of<"delivery"> }) {
   return (
     <>
-      <Window top={1190}><video src="/vitrina/film/studio.mp4" muted playsInline loop autoPlay preload="auto" className={s.cover} /></Window>
+      <Window top={1190}><LoopingFilm name="studio" /></Window>
       <div className={s.counter} style={{ top: 1282 }}>
         <div className={s.split}>
           <div className={s.rise}>
@@ -422,7 +484,9 @@ function Sympathy({ slide }: { slide: Of<"sympathy"> }) {
   );
 }
 
-function Body({ slide, role, onFilmEnd }: { slide: VerticalTvSlide; role: Role; onFilmEnd: () => void }) {
+type ViewProps = { slide: VerticalTvSlide; role: Role; widget: GoogleWidget | null; onFilmEnd: () => void };
+
+function Body({ slide, role, widget, onFilmEnd }: ViewProps) {
   switch (slide.kind) {
     case "hero": return <Hero slide={slide} />;
     case "shelf": return <Shelf slide={slide} />;
@@ -432,7 +496,8 @@ function Body({ slide, role, onFilmEnd }: { slide: VerticalTvSlide; role: Role; 
     case "extras": return <Extras slide={slide} />;
     case "cards": return <Cards slide={slide} />;
     case "events": return <Events slide={slide} />;
-    case "maky": return <Maky slide={slide} />;
+    case "maky": return <Maky slide={slide} widget={widget} />;
+    case "reviews": return <Reviews slide={slide} widget={widget} />;
     case "subscriptions": return <Subscriptions slide={slide} />;
     case "delivery": return <Delivery slide={slide} />;
     case "sympathy": return <Sympathy slide={slide} />;
@@ -442,7 +507,8 @@ function Body({ slide, role, onFilmEnd }: { slide: VerticalTvSlide; role: Role; 
 function backgroundOf(slide: VerticalTvSlide): string | null {
   switch (slide.kind) {
     case "film": return slide.film.background;
-    case "club": return "blush";
+    case "club":
+    case "reviews": return "blush";
     case "valentine":
     case "cards": return "satin";
     default: return null;
@@ -454,7 +520,7 @@ function isOnDark(slide: VerticalTvSlide): boolean {
   return slide.kind === "shelf" || slide.kind === "valentine" || slide.kind === "cards" || slide.kind === "events";
 }
 
-export function VerticalSlideView({ slide, role, onFilmEnd }: { slide: VerticalTvSlide; role: Role; onFilmEnd: () => void }) {
+export function VerticalSlideView({ slide, role, widget, onFilmEnd }: ViewProps) {
   const background = backgroundOf(slide);
   return (
     <section
@@ -465,7 +531,7 @@ export function VerticalSlideView({ slide, role, onFilmEnd }: { slide: VerticalT
       className={cx(s.slide, role === "current" && s.current, role !== "next" && s.run, isOnDark(slide) && s.onDark)}
       style={{ ...("wall" in slide ? wallVars(slide.wall) : {}), ...(background ? { backgroundImage: `url(${scene(background)})` } : {}) }}
     >
-      <Body slide={slide} role={role} onFilmEnd={onFilmEnd} />
+      <Body slide={slide} role={role} widget={widget} onFilmEnd={onFilmEnd} />
     </section>
   );
 }

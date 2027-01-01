@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
+import { useGoogleWidget } from "@/components/tv-showcase/useGoogleWidget";
 import { useKiosk } from "@/components/tv-showcase/useKiosk";
 import { VerticalSlideView } from "@/components/tv-showcase/VerticalSlideView";
 import type { VerticalTvSlide } from "@/lib/vitrina-vertical";
@@ -40,6 +41,7 @@ export default function VerticalShowcase({
   const scale = useFit();
   const n = slides.length;
   const current = slides[index];
+  const { widget, holder } = useGoogleWidget();
   useKiosk(reload);
 
   const step = (by: number) => setIndex((i) => (i + by + n) % n);
@@ -72,10 +74,11 @@ export default function VerticalShowcase({
 
   return (
     <div className={s.screen}>
+      <div ref={holder} className={s.widget} aria-hidden="true" inert />
       <div className={s.stage} style={{ transform: `scale(${scale}) translate(-50%, -50%)` }}>
         {n === 0 && <Empty />}
         {[...roles].sort((a, b) => a[0] - b[0]).map(([i, role]) => (
-          <VerticalSlideView key={slides[i].key} slide={slides[i]} role={role} onFilmEnd={() => step(1)} />
+          <VerticalSlideView key={slides[i].key} slide={slides[i]} role={role} widget={widget} onFilmEnd={() => step(1)} />
         ))}
       </div>
     </div>
@@ -86,7 +89,7 @@ function Empty(): ReactNode {
   const box: CSSProperties = { position: "absolute", inset: 0, display: "grid", placeItems: "center" };
   return (
     <div style={box}>
-      <Image src="/vitrina/scene/logo.webp" alt="Maky the Diva Flowers" width={420} height={298} />
+      <Image src="/vitrina/scene/logo-peonies.webp" alt="Maky the Diva Flowers" width={560} height={560} />
     </div>
   );
 }
