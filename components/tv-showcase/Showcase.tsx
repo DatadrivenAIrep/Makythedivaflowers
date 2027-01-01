@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
+import { useKiosk } from "@/components/tv-showcase/useKiosk";
 import type { TvSlide } from "@/lib/tv-showcase";
 
 export const SLIDE_MS = 9000;
-export const REFRESH_MS = 30 * 60 * 1000;
+export { REFRESH_MS } from "@/components/tv-showcase/useKiosk";
 
 type Role = "prev" | "current" | "next";
 
@@ -61,37 +62,13 @@ export default function Showcase({
   const [index, setIndex] = useState(0);
   const n = slides.length;
 
-  // `reload` may be a new function every render; the refresh interval must not
-  // restart each slide change, so it reads the latest one through a ref.
-  const reloadRef = useRef(reload);
-  useEffect(() => { reloadRef.current = reload; });
+  useKiosk(reload);
 
   useEffect(() => {
     if (n < 2) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % n), SLIDE_MS);
     return () => clearInterval(id);
   }, [n]);
-
-  // New products and prices arrive with a reload. Only reload when the site
-  // answers, so a Wi-Fi drop keeps the slideshow up instead of an error page.
-  useEffect(() => {
-    const id = setInterval(() => {
-      fetch(window.location.href, { cache: "no-store" })
-        .then((res) => { if (res.ok) reloadRef.current(); })
-        .catch(() => {});
-    }, REFRESH_MS);
-    return () => clearInterval(id);
-  }, []);
-
-  // Keep the TV awake where the browser supports it (most TV browsers ignore this).
-  useEffect(() => {
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<unknown> } };
-    const ask = () => { nav.wakeLock?.request("screen").catch(() => {}); };
-    ask();
-    const onVisible = () => { if (document.visibilityState === "visible") ask(); };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, []);
 
   return (
     <div className="fixed inset-0 cursor-none overflow-hidden bg-mute-100 text-ink">
