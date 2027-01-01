@@ -276,6 +276,19 @@ describe("qué pasó con el SMS", () => {
   });
 });
 
+describe("el hilo dice si los SMS salen", () => {
+  it.each([["true", "false", false], ["true", "true", true], ["false", "false", true]])("encendidos %s, prueba %s", async (enabled, dryRun, smsOff) => {
+    vi.stubEnv("TWILIO_SMS_ENABLED", enabled);
+    vi.stubEnv("TWILIO_DRY_RUN", dryRun);
+    expect((await call(threadGet, threadKey(mine))).json.smsOff).toBe(smsOff);
+  });
+
+  it("una conversación normal no lo lleva", async () => {
+    insertInboundMessage({ fromPhone: "+15165550199", body: "Hola" });
+    expect((await call(threadGet, "5165550199")).json).not.toHaveProperty("smsOff");
+  });
+});
+
 describe("marcar leído", () => {
   it("marca hasta el último visto; sin él, 400 y nada cambia", async () => {
     const seen = readThread(mine).at(-1)!.id;

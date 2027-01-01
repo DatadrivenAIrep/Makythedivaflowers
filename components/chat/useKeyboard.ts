@@ -5,6 +5,13 @@ const KEYBOARD_PX = 120;
 /** With less than this, a menu leaves too little to read. */
 const SHORT_PX = 500;
 
+function clear() {
+  const root = document.documentElement;
+  delete root.dataset.keyboard;
+  root.style.removeProperty("--keyboard");
+  root.style.removeProperty("--view-top");
+}
+
 /**
  * While someone writes inside `boxRef` with the keyboard of a phone or a tablet open, `<html>` has
  * `data-keyboard`, and the part of the page's window left in view is between `--view-top` (from its
@@ -12,20 +19,20 @@ const SHORT_PX = 500;
  * `floorRef`, fixed at its bottom, does not move with the keyboard.
  */
 export function useKeyboard(boxRef: RefObject<HTMLElement | null>, floorRef: RefObject<HTMLElement | null>, onChange?: () => void): void {
+  // The box went away while they wrote, and its keyboard with it.
+  useEffect(() => {
+    if (!boxRef.current) clear();
+  });
+
   useEffect(() => {
     const root = document.documentElement;
     const view = window.visualViewport;
     let timer: ReturnType<typeof setTimeout>;
 
-    function clear() {
-      delete root.dataset.keyboard;
-      root.style.removeProperty("--keyboard");
-      root.style.removeProperty("--view-top");
-    }
     function measure() {
       const box = boxRef.current;
       const floor = floorRef.current;
-      if (!box || !floor) return;
+      if (!box || !floor) return clear();
       // Zoomed in, the visible part is small without any keyboard.
       const covered = view && view.scale < 1.05 ? floor.getBoundingClientRect().bottom - view.height : 0;
       const isOpen = box.contains(document.activeElement) && (covered > KEYBOARD_PX || window.innerHeight <= SHORT_PX);

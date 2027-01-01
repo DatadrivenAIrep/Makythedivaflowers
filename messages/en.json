@@ -2823,7 +2823,7 @@
   },
   "admin_messages": {
     "title": "Messages",
-    "intro": "SMS conversations with your customers.",
+    "intro": "Conversations with your customers and funeral homes.",
     "empty": "No messages yet.",
     "search": "Search by name or phone",
     "no_selection": "Pick a conversation to read it.",
@@ -2887,6 +2887,7 @@
     "reply_placeholder": "Write here",
     "reply_send": "Send",
     "reply_note": "Saved in the portal and sent by text.",
+    "reply_note_off": "Saved in the portal. Texts are off.",
     "reply_cut": "The text carries only the first {count} characters and the link to read the rest.",
     "reply_left": "{count, plural, =0 {No characters left} one {# character left} other {# characters left}}",
     "reply_over": "{count, plural, one {# character over the limit} other {# characters over the limit}}. Shorten the message, or send it in two.",

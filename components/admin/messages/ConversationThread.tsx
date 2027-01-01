@@ -121,8 +121,19 @@ export default function ConversationThread({ thread, loading, failed, onRetry, l
   useEffect(look, [thread, look]);
 
   useEffect(() => {
+    const view = window.visualViewport;
     document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
+    window.addEventListener("scroll", look, { passive: true });
+    window.addEventListener("resize", look);
+    view?.addEventListener("scroll", look);
+    view?.addEventListener("resize", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("scroll", look);
+      window.removeEventListener("resize", look);
+      view?.removeEventListener("scroll", look);
+      view?.removeEventListener("resize", look);
+    };
   }, [look]);
 
   // The customer's details open above the messages on narrow screens and take room from them.

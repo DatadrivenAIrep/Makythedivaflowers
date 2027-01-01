@@ -15,6 +15,7 @@ export type Stale = "offline" | "session";
 type Props = {
   conversationKey: string;
   canReply: boolean;
+  smsOff: boolean;
   thread: ThreadMessage[];
   loading: boolean;
   failed: boolean;
@@ -28,7 +29,7 @@ type Props = {
 };
 
 /** A funeral home's thread, the only kind that is answered from here. Give it the conversation as its `key`. */
-export default function PartnerChat({ conversationKey, canReply, thread, loading, failed, stale, label, locale, onRetry, onRefresh, onChanged }: Props) {
+export default function PartnerChat({ conversationKey, canReply, smsOff, thread, loading, failed, stale, label, locale, onRetry, onRefresh, onChanged }: Props) {
   const t = useTranslations("admin_messages");
   const view = useRef<ThreadHandle>(null);
   const [sent, setSent] = useState<ThreadMessage[]>([]);
@@ -53,7 +54,7 @@ export default function PartnerChat({ conversationKey, canReply, thread, loading
         )}
       </div>
       {ready && (
-        <ReplyBox conversationKey={conversationKey} canReply={canReply} messages={messages} locale={locale} onNoAccess={onRefresh}
+        <ReplyBox conversationKey={conversationKey} canReply={canReply} smsOff={smsOff} messages={messages} locale={locale} onNoAccess={onRefresh}
           onSent={(message) => {
             view.current?.toEnd();
             setSent((all) => [...all.filter((m) => m.id !== message.id), message]);

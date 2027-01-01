@@ -19,6 +19,8 @@ type Problem = "no_access" | "error_session" | "error_too_long" | "error_unknown
 type Props = {
   conversationKey: string;
   canReply: boolean;
+  /** Texts are turned off or in test mode: nobody gets one. */
+  smsOff: boolean;
   messages: ThreadMessage[];
   locale: string;
   onSent: (message: ThreadMessage) => void;
@@ -26,7 +28,7 @@ type Props = {
 };
 
 /** What the shop answers a funeral home: saved in the portal, and sent by SMS. Give it the conversation as its `key`. */
-export default function ReplyBox({ conversationKey, canReply, messages, locale, onSent, onNoAccess }: Props) {
+export default function ReplyBox({ conversationKey, canReply, smsOff, messages, locale, onSent, onNoAccess }: Props) {
   const t = useTranslations("admin_messages");
   const id = useId();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -48,14 +50,11 @@ export default function ReplyBox({ conversationKey, canReply, messages, locale, 
     explain: (answer) => {
       const { error } = (answer?.body ?? {}) as { error?: string };
       if (answer?.status === 401) return { problem: "error_session" };
-      if (error === "no_access") {
-        onNoAccess();
-        return { problem: "no_access" };
-      }
+      if (error === "no_access") return { problem: "no_access", then: onNoAccess };
       return { problem: error === "too_long" ? "error_too_long" : "error_unknown", newKey: error === "not_found" };
     },
   });
-  useGrowingField(fieldRef, draft.body);
+  useGrowingField(fieldRef, draft.body, canReply);
 
   const length = draft.body.trim().length;
   const left = MESSAGE_MAX - length;
@@ -120,8 +119,8 @@ export default function ReplyBox({ conversationKey, canReply, messages, locale, 
           </p>
         )}
         <p id={`${id}-note`} className="mt-1.5 text-[13px] text-mute-600">
-          <span>{t("reply_note")}</span>
-          {length > SMS_TEXT_MAX && <span> {t("reply_cut", { count: SMS_TEXT_MAX })}</span>}
+          <span>{t(smsOff ? "reply_note_off" : "reply_note")}</span>
+          {!smsOff && length > SMS_TEXT_MAX && <span> {t("reply_cut", { count: SMS_TEXT_MAX })}</span>}
         </p>
       </form>
       <div ref={floorRef} aria-hidden className="pointer-events-none fixed bottom-0 left-0 size-0" />

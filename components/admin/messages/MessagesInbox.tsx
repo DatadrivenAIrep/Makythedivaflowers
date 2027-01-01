@@ -31,6 +31,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
   const [thread, setThread] = useState<ThreadMessage[]>([]);
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadFailed, setThreadFailed] = useState(false);
+  const [smsOff, setSmsOff] = useState(false);
   const [stale, setStale] = useState<Stale | null>(null);
 
   // Only the newest list request may write state: a slow first load must not
@@ -81,8 +82,14 @@ export default function MessagesInbox({ locale }: { locale: string }) {
 
   // Same for the open conversation: a slow answer must not land on the one opened after it.
   const threadSeqRef = useRef(0);
+  const selectedRef = useRef<string | null>(null);
+  const threadRef = useRef<ThreadMessage[]>([]);
+  useEffect(() => {
+    threadRef.current = thread;
+  }, [thread]);
   const selectConversation = useCallback((key: string, unread = 0) => {
     const seq = ++threadSeqRef.current;
+    selectedRef.current = key;
     setSelectedKey(key);
     // Show the list's copy right away so the header and context never belong to the previous conversation.
     setSelectedConv(conversationsRef.current.find((c) => c.key === key) ?? null);
@@ -100,6 +107,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
         if (seq !== threadSeqRef.current) return;
         if (data.conversation) setSelectedConv(data.conversation);
         setThread(data.thread ?? []);
+        setSmsOff(data.smsOff === true);
       } catch {
         if (seq === threadSeqRef.current) setThreadFailed(true);
       } finally {
@@ -111,7 +119,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
   // Only a funeral home's thread is answered from here, so only it is kept up to date while open.
   const openThread = selectedKey && parseThreadKey(selectedKey) ? selectedKey : null;
   const refreshThread = useCallback(async () => {
-    if (!openThread) return;
+    if (!openThread || openThread !== selectedRef.current) return;
     const seq = ++threadSeqRef.current;
     const mine = new AbortController();
     const giveUp = setTimeout(() => mine.abort(), GIVE_UP_MS);
@@ -119,11 +127,18 @@ export default function MessagesInbox({ locale }: { locale: string }) {
     try {
       const res = await fetch(`/api/admin/messages/${encodeURIComponent(openThread)}`, { signal: mine.signal, cache: "no-store" });
       if (res.status === 401) why = "session";
+      // Removed before anybody wrote: nothing is left of them. With messages, it is the chat that cannot be read.
+      if (res.status === 404 && threadRef.current.length === 0 && seq === threadSeqRef.current) {
+        setSelectedConv((c) => c?.partner ? { ...c, partner: { ...c.partner, canReply: false } } : c);
+        setStale(null);
+        return;
+      }
       if (!res.ok) throw new Error();
       const data = await res.json();
       if (seq !== threadSeqRef.current) return;
       if (data.conversation) setSelectedConv(data.conversation);
       setThread(data.thread ?? []);
+      setSmsOff(data.smsOff === true);
       setThreadFailed(false);
       setStale(null);
     } catch {
@@ -192,7 +207,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-admin-line px-3 py-2.5 sm:px-5">
-                <button type="button" onClick={() => setSelectedKey(null)} aria-label={t("back")}
+                <button type="button" onClick={() => { selectedRef.current = null; setSelectedKey(null); }} aria-label={t("back")}
                   className="grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-admin-neutral focus-visible:outline-2 focus-visible:outline-rouge md:hidden">
                   <ArrowLeft size={20} weight="bold" />
                 </button>
@@ -214,7 +229,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
                   <ConversationContext key={open.phone} locale={locale} phone={open.phone} partner={open.partner} homes={open.homes} onOpen={selectConversation} />
                 )}
                 {openThread ? (
-                  <PartnerChat key={openThread} conversationKey={openThread} canReply={open?.partner?.canReply ?? false}
+                  <PartnerChat key={openThread} conversationKey={openThread} canReply={open?.partner?.canReply ?? false} smsOff={smsOff}
                     thread={thread} loading={threadLoading} failed={threadFailed} stale={stale} label={title} locale={locale}
                     onRetry={() => selectConversation(openThread)} onRefresh={() => void refreshThread()} onChanged={onChatChanged} />
                 ) : (

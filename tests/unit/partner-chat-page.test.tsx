@@ -248,6 +248,52 @@ describe("enviar", () => {
     expect(readChatDraft("alfa", DORA)).toMatchObject({ body: "y gracias", attempt: null });
   });
 
+  it("si vuelve antes de que conteste la tienda, sigue enviando, y al contestar sale de la caja lo enviado", async () => {
+    let answer = (_: { status: number; body: unknown }) => {};
+    api.on("create", new Promise((r) => { answer = r; }));
+    const { unmount } = show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    unmount();
+    show();
+    await user.type(box(), " y gracias");
+    await user.click(sendButton("Sending…"));
+    expect(sentBodies()).toHaveLength(1);
+    await act(async () => answer(saved()));
+    expect(box()).toHaveValue("y gracias");
+    expect(within(screen.getByRole("log")).getByText("Hola")).toBeInTheDocument();
+    expect(readChatDraft("alfa", DORA)).toMatchObject({ body: "y gracias", attempt: null });
+    expect(sendButton()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("si el hilo ya lo muestra, se puede enviar lo agregado sin esperar la respuesta, y su falla no alarma", async () => {
+    let answer = (_: "offline") => {};
+    api.on("create", new Promise<never>((_, no) => { answer = () => no(new TypeError("Failed to fetch")); }), saved({ id: "two", body: "más" }));
+    show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    arrives(message("mine", { author: "home", body: "Hola", at: NOW }));
+    await poll();
+    await user.type(box(), "más");
+    await act(async () => answer("offline"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(sendButton());
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(sentBodies().map((b) => b.body)).toEqual(["Hola", "más"]);
+  });
+
+  it("si la sesión venció mientras iba a otra página, también va al acceso", async () => {
+    let answer = (_: { status: number; body: unknown }) => {};
+    api.on("create", new Promise((r) => { answer = r; }));
+    const { unmount } = show();
+    await user.type(box(), "Hola");
+    await user.click(sendButton());
+    unmount();
+    await act(async () => answer({ status: 401, body: { error: "unauthorized" } }));
+    expect(router.replace).toHaveBeenCalled();
+    expect(readChatDraft("alfa", DORA)?.body).toBe("Hola");
+  });
+
   it("si al volver el hilo ya lo trae, la caja está vacía", async () => {
     api.on("create", new Promise(() => {}));
     const { unmount } = show();
@@ -398,6 +444,18 @@ describe("un mensaje que llega", () => {
     await waitFor(() => expect(api.calls("read").at(-1)?.body).toEqual({ upTo: "b" }));
     expect(screen.queryByRole("button", { name: "New messages" })).toBeNull();
     expect(screen.getByRole("log")).toHaveFocus();
+  });
+
+  it("lo que tapa el teclado no se marca leído", async () => {
+    const view = Object.assign(new EventTarget(), { height: 500, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", view);
+    bottoms = { a: 690 };
+    show([message("a")]);
+    fireEvent.scroll(window);
+    expect(api.calls("read")).toHaveLength(0);
+    view.height = 768;
+    await act(async () => { view.dispatchEvent(new Event("resize")); });
+    await waitFor(() => expect(api.calls("read").map((c) => c.body)).toEqual([{ upTo: "a" }]));
   });
 
   it("con la pestaña oculta no se marca leído; al volver, sí", async () => {

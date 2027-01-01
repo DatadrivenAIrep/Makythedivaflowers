@@ -35,6 +35,10 @@ it("a key that cannot be decoded is a 404 too", async () => {
   const res = await threadGet(new Request("http://x"), { params: Promise.resolve({ key: "%" }) });
   expect(res.status).toBe(404);
 });
+it("marking one read with a key that cannot be decoded is a 404", async () => {
+  const res = await readPost(new Request("http://x", { method: "POST" }), { params: Promise.resolve({ key: "%" }) });
+  expect(res.status).toBe(404);
+});
 it("returns a conversation nobody has written in yet", async () => {
   conversationThreadMock.mockReturnValue({ conversation: { key: "partner:fh_1:5165550130" }, thread: [] });
   const res = await threadGet(new Request("http://x"), { params: Promise.resolve({ key: "partner%3Afh_1%3A5165550130" }) });

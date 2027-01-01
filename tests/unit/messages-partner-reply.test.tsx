@@ -29,6 +29,7 @@ let calls: Call[];
 let replies: (Reply | Promise<Reply>)[];
 /** Set to answer the whole panel with this, or nothing at all. */
 let down: number | "offline" | null;
+let smsOff: boolean;
 let holdThread: ((key: string) => Promise<void>) | null;
 let user: ReturnType<typeof userEvent.setup>;
 let visibility: DocumentVisibilityState;
@@ -49,7 +50,7 @@ beforeEach(() => {
     [BETO]: { conversation: conv(BETO, "Beto · Funeraria Uno"), thread: [home("b1")] },
     [CARLA]: { conversation: conv(CARLA, "Carla", { phone: "5165550001", unread: 1 }), thread: [home("c1", { kind: "inbound" })] },
   };
-  calls = []; replies = [saved("Hola")]; down = null; holdThread = null; bottoms = {}; visibility = "visible";
+  calls = []; replies = [saved("Hola")]; down = null; smsOff = false; holdThread = null; bottoms = {}; visibility = "visible";
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const call = { url, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body as string) : null };
     calls.push(call);
@@ -66,7 +67,7 @@ beforeEach(() => {
     const key = decodeURIComponent(url.split("/").at(-1)!);
     const found = server[key] && structuredClone(server[key]);
     await holdThread?.(key);
-    return found ? Response.json(found) : Response.json({ error: "not_found" }, { status: 404 });
+    return found ? Response.json({ ...found, ...(key.startsWith("partner:") && { smsOff }) }) : Response.json({ error: "not_found" }, { status: 404 });
   }));
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
@@ -83,6 +84,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  delete document.documentElement.dataset.keyboard;
   vi.useRealTimers();
 });
 
@@ -313,6 +315,48 @@ describe("enviar", () => {
   });
 });
 
+describe("cómo están los SMS", () => {
+  it("apagados o en prueba, la nota lo dice y no promete un SMS; encendidos otra vez, vuelve", async () => {
+    smsOff = true;
+    show();
+    await open();
+    fireEvent.change(await box(), { target: { value: "a".repeat(301) } });
+    expect(screen.getByText("Se guarda en el portal. Los SMS están apagados.")).toBeInTheDocument();
+    expect(screen.queryByText(/se envía por SMS|primeras 300 letras/)).toBeNull();
+    smsOff = false;
+    await poll();
+    expect(screen.getByText("Se guarda en el portal y se envía por SMS.")).toBeInTheDocument();
+  });
+});
+
+describe("la caja que vuelve", () => {
+  it("con un borrador largo tiene su altura desde el principio", async () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLTextAreaElement) { return 20 + this.value.length; });
+    show();
+    await open();
+    fireEvent.change(await box(), { target: { value: "a".repeat(80) } });
+    expect((await box()).style.height).toBe("100px");
+    server[DORA].conversation.partner!.canReply = false;
+    await poll();
+    noBox();
+    server[DORA].conversation.partner!.canReply = true;
+    await poll();
+    expect((await box()).style.height).toBe("100px");
+  });
+
+  it("si se va con el teclado abierto, la pantalla deja de estar en modo teclado", async () => {
+    vi.stubGlobal("innerHeight", 400);
+    show();
+    await open();
+    await user.click(await box());
+    await waitFor(() => expect(document.documentElement.dataset.keyboard).toBe(""));
+    server[DORA].conversation.partner!.canReply = false;
+    await poll();
+    noBox();
+    expect(document.documentElement.dataset.keyboard).toBeUndefined();
+  });
+});
+
 describe("un mensaje que llega con el hilo abierto", () => {
   it("aparece a los 15 segundos, conserva el borrador y el foco, y se marca leído", async () => {
     const pinged = vi.fn();
@@ -356,6 +400,54 @@ describe("un mensaje que llega con el hilo abierto", () => {
     const el = readAbove();
     await poll();
     expect(el.scrollTop).toBe(300);
+  });
+
+  it("lo que queda fuera de la ventana no se marca hasta que se ve", async () => {
+    bottoms.h1 = 650;
+    vi.stubGlobal("innerHeight", 400);
+    show();
+    await open();
+    await box();
+    expect(reads(DORA)).toEqual([]);
+    bottoms.h1 = 350;
+    fireEvent.scroll(window);
+    await waitFor(() => expect(reads(DORA).map((c) => c.body)).toEqual([{ upTo: "h1" }]));
+  });
+
+  it("ni lo que tapa el teclado, hasta que se cierra", async () => {
+    bottoms.h1 = 650;
+    const view = Object.assign(new EventTarget(), { height: 400, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", view);
+    show();
+    await open();
+    await box();
+    expect(reads(DORA)).toEqual([]);
+    view.height = 768;
+    await act(async () => { view.dispatchEvent(new Event("resize")); });
+    await waitFor(() => expect(reads(DORA)).toHaveLength(1));
+  });
+
+  it("si al actualizar ya no existe, dice que no tiene acceso y deja a la vista lo escrito", async () => {
+    server[BETO] = { conversation: conv(BETO, "Beto · Funeraria Uno"), thread: [] };
+    show();
+    await open("Beto");
+    await user.type(await box(), "Buenos días");
+    delete server[BETO];
+    await poll();
+    expect(screen.getByText("Esta persona ya no tiene acceso al portal.")).toBeInTheDocument();
+    noBox();
+    expect(screen.getByText("Buenos días")).toBeInTheDocument();
+    expect(screen.queryByText(/No podemos ver si hay mensajes nuevos/)).toBeNull();
+  });
+
+  it("un hilo con mensajes que de pronto no se puede leer no pierde el acceso por eso", async () => {
+    show();
+    await open();
+    await box();
+    delete server[DORA];
+    await poll();
+    expect(screen.getByText(/No podemos ver si hay mensajes nuevos/)).toBeInTheDocument();
+    expect(await box()).toBeInTheDocument();
   });
 
   it("desde un enlace se marca al cargar y solo con la pestaña a la vista", async () => {
@@ -435,5 +527,63 @@ describe("cambiar de conversación", () => {
     await act(async () => release());
     expect(screen.queryByText("cuerpo h1")).toBeNull();
     expect(screen.getByRole("heading", { name: "Beto · Funeraria Uno" })).toBeInTheDocument();
+  });
+
+  const refused: Reply = { status: 409, body: { error: "no_access" } };
+  /** Writes to Dora and leaves before she is refused. */
+  async function leaveMidSend(to: string) {
+    let answer!: (r: Reply) => void;
+    replies = [new Promise<Reply>((r) => { answer = r; })];
+    show();
+    await open("Dora");
+    await user.type(await box(), "Para Dora");
+    await user.click(button());
+    await open(to);
+    return (r: Reply) => act(async () => answer(r));
+  }
+
+  it.each([["Beto", BETO, "b1"], ["Carla", CARLA, "c1"]])("un «sin acceso» que llega tarde no pone a Dora en la pantalla de %s", async (name, key, id) => {
+    const answer = await leaveMidSend(name);
+    await screen.findByText(`cuerpo ${id}`);
+    const before = gets(DORA).length;
+    await answer(refused);
+    expect(screen.getByText(`cuerpo ${id}`)).toBeInTheDocument();
+    expect(screen.queryByText("cuerpo h1")).toBeNull();
+    expect(screen.getByRole("heading", { name: server[key].conversation.name })).toBeInTheDocument();
+    expect(gets(DORA)).toHaveLength(before);
+    expect(reads(key).every((c) => !c.body || c.body.upTo === id)).toBe(true);
+  });
+
+  it.each([["Beto", BETO, "b1"], ["Carla", CARLA, "c1"]])("ni deja a %s sin cargar", async (name, key, id) => {
+    let release!: () => void;
+    holdThread = (k) => (k === key ? new Promise((r) => { release = r; }) : Promise.resolve());
+    const answer = await leaveMidSend(name);
+    await answer(refused);
+    await act(async () => release());
+    expect(await screen.findByText(`cuerpo ${id}`)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: server[key].conversation.name })).toBeInTheDocument();
+  });
+
+  it("al volver a mitad del envío sigue enviando; al contestar, sale de la caja lo enviado y queda lo agregado", async () => {
+    const answer = await leaveMidSend("Beto");
+    await open("Dora");
+    expect(await box()).toHaveValue("Para Dora");
+    await user.type(await box(), " y gracias");
+    await user.click(button("Enviando…"));
+    expect(sent()).toHaveLength(1);
+    await answer(saved("Para Dora", { sms: "skipped" }));
+    expect(await box()).toHaveValue("y gracias");
+    expect(within(log()).getByText("Para Dora")).toBeInTheDocument();
+    expect(within(log()).getByText(/^No recibe SMS/)).toBeInTheDocument();
+    expect(button()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("si al volver el envío falla, lo dice ahí", async () => {
+    const answer = await leaveMidSend("Beto");
+    await open("Dora");
+    await box();
+    await answer("offline");
+    expect(await screen.findByRole("alert")).toHaveTextContent("no llegará dos veces");
+    expect(await box()).toHaveValue("Para Dora");
   });
 });
