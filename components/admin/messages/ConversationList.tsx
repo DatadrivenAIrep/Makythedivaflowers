@@ -32,7 +32,8 @@ export default function ConversationList({ conversations, selectedKey, loaded, f
             className="min-h-11 w-full rounded-full border border-ink/15 bg-white pl-11 pr-4 text-base text-ink placeholder:text-mute-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rouge sm:text-[15px]" />
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative` keeps the hidden labels inside what scrolls. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         {failed ? (
           <div className="p-3"><Notice action={<AdminButton onClick={onRetry}>{t("retry")}</AdminButton>}>{t("load_error")}</Notice></div>
         ) : conversations.length === 0 && (

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { playChime } from "@/components/admin/dashboard/chime";
 import { withSent } from "@/components/chat/log";
 import { useReadMark } from "@/components/chat/useReadMark";
 import type { Answer } from "@/lib/partner-ask";
@@ -44,7 +45,7 @@ export default function PartnerChat({ conversationKey, canReply, smsOff, thread,
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ConversationThread ref={view} thread={messages} loading={loading} failed={failed} onRetry={onRetry} label={label} locale={locale}
-        onSeen={onSeen} empty={t("partner_empty")} />
+        onSeen={onSeen} onArrived={playChime} empty={t("partner_empty")} />
       <div role="status">
         {stale && ready && (
           <div className="flex flex-wrap items-center gap-x-3 border-t border-admin-line bg-admin-attention px-4 py-2 text-[15px] text-admin-attention-ink sm:px-5">

@@ -5,6 +5,7 @@ import {
   SLOT_LABEL_ES, SLOT_ICON, minutesUntilSlotStart, urgencyLevel, formatCountdown,
 } from "@/lib/tv-slots";
 import { formatClock } from "@/lib/format";
+import { parseThreadKey } from "@/lib/partner-thread";
 import { useTvPolling } from "./useTvPolling";
 import { useTvSound } from "./useTvSound";
 import { paginate } from "./tv-detect";
@@ -60,7 +61,7 @@ export default function TvBoard() {
       const first = items[0];
       setToast(
         first?.kind === "sms"
-          ? `Nuevo SMS · ${first.label.replace(/^SMS · /, "")}: ${(first.preview ?? "").slice(0, 60)}`
+          ? `${parseThreadKey(first.conversationKey ?? "") ? "Nuevo mensaje" : "Nuevo SMS"} · ${first.label.replace(/^(SMS|Funeraria) · /, "")}: ${(first.preview ?? "").slice(0, 60)}`
           : `Nueva solicitud · ${first?.label ?? ""}`,
       );
       window.setTimeout(() => setToast(null), 6000);

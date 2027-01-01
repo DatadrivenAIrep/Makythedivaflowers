@@ -458,6 +458,8 @@ Precisan lo anterior; donde no coincidan, vale esto.
    funeraria.
 7. **Un mensaje cuenta como leído cuando se ve en la pantalla**, no al abrir la conversación.
    Si llega uno mientras se lee más arriba, sale «Mensajes nuevos» y sigue sin leer.
+   En Mensajes, el que llega con la conversación abierta suena como los demás avisos y sigue
+   sin leer hasta que alguien toca la pantalla.
 8. **Cada respuesta de Maky dice qué pasó con su SMS:** «Enviado por SMS», «No recibe SMS»,
    «SMS falló», «Sin confirmar», «SMS apagado» o «Modo de prueba: no se envió». En todos los
    casos la respuesta queda en el portal.

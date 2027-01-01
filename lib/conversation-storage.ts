@@ -53,7 +53,7 @@ export type Conversation = PartnerInfo & {
 };
 
 /** A conversation with customer replies nobody has opened yet. */
-export type UnreadConversation = PartnerInfo & {
+export type UnreadConversation = Pick<PartnerInfo, "partner"> & {
   key: string;
   name: string;
   phone: string;
@@ -269,7 +269,7 @@ function partnerRead<T>(read: () => T, fallback: T): T {
   }
 }
 
-function withHomes<C extends Conversation | UnreadConversation>(conversations: C[]): C[] {
+function withHomes(conversations: Conversation[]): Conversation[] {
   if (conversations.length === 0) return conversations;
   const byPhone = partnerRead(() => homesByPhone(shopDateStr(new Date())), new Map<string, Partner[]>());
   return conversations.map((c) => {
@@ -355,7 +355,7 @@ export function listUnreadConversations(): UnreadConversation[] {
   const portal = partnerRead(
     () => listThreads({ unreadOnly: true }).map((t): UnreadConversation => ({ ...fromThread(t), lastId: t.last.id })), [],
   );
-  return [...withHomes([...map.values()]), ...portal].sort(newestFirst);
+  return [...map.values(), ...portal].sort(newestFirst);
 }
 
 /**

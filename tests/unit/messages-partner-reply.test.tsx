@@ -33,6 +33,7 @@ let smsOff: boolean;
 let holdThread: ((key: string) => Promise<void>) | null;
 let user: ReturnType<typeof userEvent.setup>;
 let visibility: DocumentVisibilityState;
+let rings: () => number;
 /** Where the end of each message is on the screen: the thread goes from 100 to 700. */
 let bottoms: Record<string, number>;
 
@@ -76,6 +77,13 @@ beforeEach(() => {
     if (this.dataset.message) { const b = bottoms[this.dataset.message] ?? 500; return rect(b - 40, b); }
     return this.getAttribute("role") === "log" ? rect(100, 700) : rect(0, 60);
   });
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue(undefined);
+  // The silent one is the tap that asks the browser for permission.
+  play.mockImplementation(async function (this: HTMLMediaElement) { if (!this.muted) heard++; });
+  let heard = 0;
+  rings = () => heard;
+  window.localStorage.clear();
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/es/admin/messages");
   user = userEvent.setup();
@@ -161,6 +169,27 @@ describe("quién se puede contestar", () => {
     show();
     await open();
     expect(await screen.findByRole("link", { name: "Ver la funeraria" })).toHaveAttribute("href", "/es/admin/funeral-homes/fh_1");
+  });
+});
+
+describe("teléfono y hora", () => {
+  const zone = process.env.TZ;
+  beforeEach(() => { process.env.TZ = "America/Los_Angeles"; });
+  afterEach(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
+
+  it("de una funeraria, el teléfono se lee como en el resto del panel y la hora es la de Nueva York", async () => {
+    show();
+    await open();
+    expect(await within(await screen.findByRole("log")).findByText(/10:00/)).toBeInTheDocument();
+    expect(screen.getByText("(516) 555-0130")).toBeInTheDocument();
+  });
+
+  it("los de un cliente siguen como estaban", async () => {
+    show();
+    await open("Carla");
+    await screen.findByText("cuerpo c1");
+    expect(screen.getByText(/, 7:00/)).toBeInTheDocument();
+    expect(screen.getByText("5165550001")).toBeInTheDocument();
   });
 });
 
@@ -358,7 +387,7 @@ describe("la caja que vuelve", () => {
 });
 
 describe("un mensaje que llega con el hilo abierto", () => {
-  it("aparece a los 15 segundos, conserva el borrador y el foco, y se marca leído", async () => {
+  it("aparece a los 15 segundos, conserva el borrador y el foco, y se marca leído cuando alguien toca", async () => {
     const pinged = vi.fn();
     window.addEventListener(SMS_READ_EVENT, pinged);
     show();
@@ -370,9 +399,120 @@ describe("un mensaje que llega con el hilo abierto", () => {
     expect(within(log()).getByText("cuerpo h2")).toBeInTheDocument();
     expect(await box()).toHaveValue("Estoy escribi");
     expect(await box()).toHaveFocus();
+    await poll();
+    expect(reads(DORA).map((c) => c.body)).toEqual([{ upTo: "h1" }]);
+    expect(pinged).toHaveBeenCalledTimes(1);
+    await user.keyboard("endo");
     await waitFor(() => expect(reads(DORA).map((c) => c.body)).toEqual([{ upTo: "h1" }, { upTo: "h2" }]));
     await waitFor(() => expect(pinged).toHaveBeenCalledTimes(2));
     window.removeEventListener(SMS_READ_EVENT, pinged);
+  });
+
+  const arrives = async (id = "h2") => { server[DORA].thread.push(home(id, { at: NOW })); await poll(); };
+  const readTo = () => reads(DORA).map((c) => c.body!.upTo);
+  const opened = async () => { show(); await open(); await box(); await waitFor(() => expect(readTo()).toEqual(["h1"])); };
+
+  it.each<[string, () => unknown]>([
+    ["un dedo o el ratón", () => fireEvent.pointerDown(document.body)],
+    ["una tecla", () => fireEvent.keyDown(document.body, { key: "a" })],
+    ["un toque", () => fireEvent.touchStart(log())],
+    ["un dedo que ya estaba", () => fireEvent.touchMove(log())],
+    ["la rueda", () => fireEvent.wheel(log())],
+    ["el dictado", async () => fireEvent.input(await box(), { target: { value: "Hola" } })],
+    ["la barra de desplazamiento", () => { log().scrollTop = 40; fireEvent.scroll(log()); }],
+  ])("se marca con %s, y el siguiente vuelve a esperar", async (_, touch) => {
+    await opened();
+    await arrives();
+    expect(readTo()).toEqual(["h1"]);
+    await act(async () => { await touch(); });
+    await waitFor(() => expect(readTo()).toEqual(["h1", "h2"]));
+    await arrives("h3");
+    expect(readTo()).toEqual(["h1", "h2"]);
+  });
+
+  it("sin nadie delante sigue sin leer: ni tocar antes, ni bajar solo, ni volver la pestaña, ni un cambio de tamaño lo marcan", async () => {
+    await opened();
+    fireEvent.pointerDown(document.body);
+    Object.defineProperty(log(), "scrollHeight", { configurable: true, value: 2000 });
+    server[DORA].conversation.unread = 0;
+    server[DORA].thread.push(home("h2", { at: NOW }));
+    server[DORA].conversation.unread = 1;
+    await poll();
+    expect(log().scrollTop).toBe(2000);
+    fireEvent.scroll(log());
+    fireEvent.scroll(window);
+    fireEvent(window, new Event("resize"));
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await poll();
+    expect(readTo()).toEqual(["h1"]);
+    expect(within(await row("Dora.*Funeraria")).getByRole("img", { name: "Sin leer" })).toBeInTheDocument();
+  });
+
+  it("si la rueda que lo sube se nota cuando ya no está a la vista, se marca: lo tuvo delante", async () => {
+    await opened();
+    await arrives();
+    bottoms.h2 = 760;
+    fireEvent.wheel(log());
+    await waitFor(() => expect(readTo()).toEqual(["h1", "h2"]));
+  });
+
+  it("tocar no marca lo que no está a la vista", async () => {
+    await opened();
+    bottoms.h2 = 900;
+    await arrives();
+    fireEvent.pointerDown(document.body);
+    expect(readTo()).toEqual(["h1"]);
+    bottoms.h2 = 650;
+    fireEvent.scroll(window);
+    await waitFor(() => expect(readTo()).toEqual(["h1", "h2"]));
+  });
+
+  it("contestar cuenta como tocar", async () => {
+    await opened();
+    await user.type(await box(), "Ya va");
+    await arrives();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(readTo()).toEqual(["h1", "h2"]));
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("si no se pudo abrir y llega solo más tarde, también espera", async () => {
+    down = 500;
+    window.history.replaceState(null, "", `/es/admin/messages?c=${encodeURIComponent(DORA)}`);
+    show();
+    await screen.findAllByRole("alert");
+    down = null;
+    await poll();
+    expect(within(log()).getByText("cuerpo h1")).toBeInTheDocument();
+    expect(readTo()).toEqual([]);
+    expect(rings()).toBe(0);
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(readTo()).toEqual(["h1"]));
+  });
+
+  it("suena una vez por llegada, no al abrir ni por lo que contesta Maky", async () => {
+    await opened();
+    expect(rings()).toBe(0);
+    server[DORA].thread.push(shop("s1", { at: NOW }));
+    await poll();
+    expect(rings()).toBe(0);
+    server[DORA].thread.push(home("h2", { at: NOW }));
+    await arrives("h3");
+    expect(rings()).toBe(1);
+    await poll();
+    expect(rings()).toBe(1);
+    await open("Beto");
+    await screen.findByText("cuerpo b1");
+    await open("Dora");
+    await screen.findByText("cuerpo h3");
+    expect(rings()).toBe(1);
+  });
+
+  it("callado en la Bandeja, callado aquí", async () => {
+    window.localStorage.setItem("diva_dashboard_muted", "1");
+    await opened();
+    await arrives();
+    expect(rings()).toBe(0);
   });
 
   it("leyendo arriba no mueve ni marca: avisa, y al tocar el aviso baja y marca", async () => {

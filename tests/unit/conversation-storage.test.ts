@@ -8,6 +8,7 @@ import { setPartnerStatus } from "@/lib/funeral-partners";
 import { insertInboundMessage } from "@/lib/inbound-storage";
 import { insertMessage, updateMessage } from "@/lib/message-storage";
 import { addMessage, threadKey, type Thread } from "@/lib/partner-chat";
+import * as people from "@/lib/partner-people";
 import { addPerson, removePerson } from "@/lib/partner-people";
 import {
   groupConversations,
@@ -276,7 +277,8 @@ describe("a funeral home's chat", () => {
     expect(listUnreadConversations()).toEqual([
       { key: threadKey(mine), name: "Dora Ejemplo · Funeraria Uno", phone: PHONE, unread: 2, lastAt: T(3).toISOString(),
         lastPreview: "Otra del portal", lastId: last, partner },
-      expect.objectContaining({ key: customer.id, unread: 1, homes }),
+      { key: customer.id, name: "Dora Clienta", phone: PHONE, unread: 1, lastAt: T(1).toISOString(),
+        lastPreview: "Mi pedido personal", lastId: expect.any(String) },
     ]);
     expect(conversationThread(customer.id).thread.map((m) => m.text)).toEqual(["Mi pedido personal"]);
     expect(conversationThread(customer.id).conversation?.homes).toEqual(homes);
@@ -370,6 +372,15 @@ describe("a funeral home's chat", () => {
     readPartner.mockClear();
     listUnreadConversations();
     expect(readPartner.mock.calls.map(([id]) => id).sort()).toEqual([mine.homeId, other.homeId].sort());
+  });
+
+  it("the alerts, asked for all day, do not look up whose portal each customer gets into", () => {
+    inbound("SMS", 1);
+    const homesByPhone = vi.spyOn(people, "homesByPhone");
+    expect(listUnreadConversations()).toHaveLength(1);
+    expect(homesByPhone).not.toHaveBeenCalled();
+    listConversations();
+    expect(homesByPhone).toHaveBeenCalledTimes(1);
   });
 
   it("a chat that cannot be read leaves the customers alone and logs only a code", () => {

@@ -1,6 +1,6 @@
 "use client";
 import { whatsappHref } from "@/lib/format";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bell, BellSlash, CheckCircle } from "@phosphor-icons/react/dist/ssr";
 import { useTranslations } from "next-intl";
 import Card from "@/components/admin/ui/Card";
@@ -20,6 +20,7 @@ import AdminButton from "./AdminButton";
 import AttentionDrawer from "./AttentionDrawer";
 import SmsInboxWidget from "./SmsInboxWidget";
 import ReceivablesSection from "./ReceivablesSection";
+import { isChimeMuted, playChime, setChimeMuted, unlockChime } from "./chime";
 import { unreadSmsTotal } from "./useUnreadSmsCount";
 import { useDashboardPolling } from "./useDashboardPolling";
 import type { PendingReason } from "@/lib/order-queue";
@@ -32,8 +33,6 @@ function timeOf(ts: string): string {
 
 export default function BandejaView({ locale }: { locale: string }) {
   const t = useTranslations("admin_dashboard");
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUnlockedRef = useRef(false);
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
   const [attnId, setAttnId] = useState<string | null>(null);
   const [delivering, setDelivering] = useState<Order | null>(null);
@@ -45,25 +44,15 @@ export default function BandejaView({ locale }: { locale: string }) {
   // The server may already be in tomorrow, so the date is only written in the browser.
   const [inBrowser, setInBrowser] = useState(false);
   const [muted, setMuted] = useState(false);
-  const mutedRef = useRef(false);
-  mutedRef.current = muted;
 
-  useEffect(() => { setInBrowser(true); setMuted(localStorage.getItem("diva_dashboard_muted") === "1"); }, []);
+  useEffect(() => { setInBrowser(true); setMuted(isChimeMuted()); }, []);
 
   function toggleMute() {
     setMuted((m) => {
       const next = !m;
-      localStorage.setItem("diva_dashboard_muted", next ? "1" : "0");
+      setChimeMuted(next);
       return next;
     });
-  }
-
-  function playChime() {
-    if (mutedRef.current) return;
-    const a = audioRef.current;
-    if (!a) return;
-    a.currentTime = 0;
-    a.play().catch(() => {});
   }
 
   function flashTitle(count: number) {
@@ -89,15 +78,6 @@ export default function BandejaView({ locale }: { locale: string }) {
 
   const smsTotal = unreadSmsTotal(attention);
   const loaded = lastUpdated !== null;
-
-  function unlockAudio() {
-    if (audioUnlockedRef.current) return;
-    const a = audioRef.current;
-    if (!a) return;
-    const wasMuted = a.muted;
-    a.muted = true;
-    a.play().then(() => { a.pause(); a.muted = wasMuted; audioUnlockedRef.current = true; }).catch(() => {});
-  }
 
   async function onAction(orderId: string, action: PendingActionId) {
     switch (action) {
@@ -145,8 +125,7 @@ export default function BandejaView({ locale }: { locale: string }) {
   }
 
   return (
-    <div onPointerDown={unlockAudio}>
-      <audio ref={audioRef} src="/sounds/new-order.mp3" preload="auto" />
+    <div onPointerDown={unlockChime}>
       <DashboardShell
         locale={locale}
         lastUpdated={lastUpdated ? timeOf(lastUpdated) : undefined}

@@ -5,8 +5,9 @@ import { ArrowLeft, WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
 import AdminButton from "@/components/admin/dashboard/AdminButton";
 import Avatar from "@/components/admin/ui/Avatar";
 import PageHeading from "@/components/admin/ui/PageHeading";
-import { whatsappHref } from "@/lib/format";
+import { formatPhoneUS, whatsappHref } from "@/lib/format";
 import { parseThreadKey } from "@/lib/partner-thread";
+import { unlockChime } from "@/components/admin/dashboard/chime";
 import { SMS_READ_EVENT } from "@/components/admin/dashboard/useUnreadSmsCount";
 import ConversationContext from "./ConversationContext";
 import ConversationList from "./ConversationList";
@@ -190,7 +191,8 @@ export default function MessagesInbox({ locale }: { locale: string }) {
   const title = open?.name ?? t("conversation");
 
   return (
-    <div className="mx-auto max-w-[1152px] pt-2 sm:pt-4">
+    // Not on the way down: for a finger, Safari only takes its lifting as permission for sound.
+    <div onPointerUp={unlockChime} className="mx-auto max-w-[1152px] pt-2 sm:pt-4">
       <PageHeading title={t("title")} description={t("intro")} />
 
       <div className="mt-5 flex h-[calc(100dvh-16.5rem)] min-h-[420px] overflow-hidden rounded-admin-card border border-admin-line bg-white shadow-admin-card [[data-keyboard]_&]:fixed [[data-keyboard]_&]:inset-x-0 [[data-keyboard]_&]:bottom-(--keyboard) [[data-keyboard]_&]:top-(--view-top) [[data-keyboard]_&]:z-40 [[data-keyboard]_&]:mt-0 [[data-keyboard]_&]:h-auto [[data-keyboard]_&]:min-h-0 [[data-keyboard]_&]:rounded-none">
@@ -214,7 +216,7 @@ export default function MessagesInbox({ locale }: { locale: string }) {
                 <span className="hidden sm:block">{/* Of the person, without the funeral home. */}<Avatar name={openThread ? title.split(" · ")[0] : title} /></span>
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-[15px] font-bold text-ink">{title}</h2>
-                  {open?.phone && <div className="truncate text-[13px] text-mute-600">{open.phone}</div>}
+                  {open?.phone && <div className="truncate text-[13px] text-mute-600">{openThread ? formatPhoneUS(open.phone) : open.phone}</div>}
                 </div>
                 {open?.phone && (
                   <AdminButton icon={WhatsappLogo} href={whatsappHref(open.phone)} target="_blank" rel="noreferrer">

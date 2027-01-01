@@ -207,6 +207,28 @@ for (const locale of ["en", "es"] as const) {
       const html = await portal.content();
       for (const secret of [orderId, "Zenobia Quillfeather", "9175550911"]) expect(html).not.toContain(secret);
 
+      // A conversation longer than its card scrolls inside it: with hidden room in the card, a browser could slide its header away.
+      inDb((db) => {
+        const at = (i: number) => new Date(Date.now() - (40 - i) * 60_000).toISOString();
+        const portalMessage = db.prepare("INSERT INTO partner_messages (id, client_key, home_id, phone, author, body, created_at, read_at) VALUES (?, ?, ?, ?, 'home', ?, ?, ?)");
+        const sms = db.prepare("INSERT INTO inbound_messages (id, from_phone, body, created_at, read_at) VALUES (?, ?, ?, ?, ?)");
+        for (let i = 0; i < 30; i++) {
+          portalMessage.run(`long-${unique}-${i}`, `long-${unique}-${i}`, homeId, director, `Long ${i}`, at(i), at(i));
+          sms.run(`long-sms-${unique}-${i}`, `+1${director}`, `Long ${i}`, at(i), at(i));
+        }
+      });
+      for (const [key, role] of [[threadKey, "log"], [director, "region"]] as const) {
+        await page.goto(`/${locale}/admin/messages?c=${encodeURIComponent(key)}`);
+        const messages = page.getByRole(role, { name: homeName }).or(page.getByRole(role, { name: director }));
+        await expect(messages.getByText("Long 29")).toBeVisible();
+        for (const size of [PHONE_SIZE, { width: 1280, height: 900 }]) {
+          await page.setViewportSize(size);
+          expect(await messages.evaluate((el) => el.scrollHeight > el.clientHeight), "the messages do not fit").toBe(true);
+          const card = messages.locator("xpath=ancestor::div[contains(@class, 'rounded-admin-card')]");
+          expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight), `hidden room in the card, ${role} at ${size.width}px`).toBe(0);
+        }
+      }
+
       await theirs.close();
     } finally {
       putBack();
