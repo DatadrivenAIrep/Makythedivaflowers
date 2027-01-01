@@ -6,6 +6,7 @@ import { insertOrderChange } from "@/lib/order-history";
 import { orderToRow, rowToOrder, statusOncePaid, type OrderRow } from "@/lib/order-row";
 import { withTransaction } from "@/lib/db-tx";
 import { updateJsonList } from "@/lib/json-file";
+import { awaitsOnlinePayment } from "@/lib/order-paid";
 import { recordPaymentRow, type PaymentRowInput } from "@/lib/payments-storage";
 import type { Order, FulfillmentStatus } from "@/types/order";
 
@@ -210,8 +211,6 @@ function logStripeCollection(
   }
 }
 
-const TERMINAL_FULFILLMENT: FulfillmentStatus[] = ["delivered", "canceled"];
-
 export async function updateOrderStatusByPaymentIntent(
   paymentIntentId: string,
   status: FulfillmentStatus | "paid",
@@ -235,10 +234,9 @@ export async function updateOrderStatusByPaymentIntent(
     };
   } else {
     // Stripe does not promise the order of its events: an earlier decline can
-    // arrive after the payment that followed it.
-    if (status === "failed" && cur.paymentStatus === "paid") return;
-    if (TERMINAL_FULFILLMENT.includes(cur.status) && cur.status !== status) return;
-    if (cur.status === status) return;
+    // arrive after the payment that followed it. A decline or a cancelation only
+    // moves an order still waiting for that payment.
+    if (cur.status === status || !awaitsOnlinePayment(cur)) return;
     next = { ...next, status };
   }
   if (status === "paid") {

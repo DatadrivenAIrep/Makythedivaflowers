@@ -315,8 +315,11 @@ export function moveOrderToAccount(orderId: string, accountId: string, actor: st
     if (remaining <= 0) throw new Error("nothing_due");
     const balanceBefore = accountBalanceCents(accountId);
     const now = new Date().toISOString();
-    getDb().prepare("UPDATE orders SET house_account_id = ?, payment_method = 'house-account', updated_at = ? WHERE id = ?")
-      .run(accountId, now, orderId);
+    getDb().prepare(
+      `UPDATE orders SET house_account_id = ?, payment_method = 'house-account',
+         fulfillment_status = CASE fulfillment_status WHEN 'failed' THEN 'pending' ELSE fulfillment_status END,
+         updated_at = ? WHERE id = ?`,
+    ).run(accountId, now, orderId);
     const e = insertEntry({ accountId, kind: "charge", amountCents: remaining, orderId, note: MOVED_TO_ACCOUNT_NOTE, actor })!;
     if (balanceBefore < 0) applyToOrders(accountId, Math.min(-balanceBefore, remaining), e.id, actor);
     insertOrderChange(orderId, actor, "house_account", `Pasada a cuenta ${account.name} · ${money(remaining)}`);
