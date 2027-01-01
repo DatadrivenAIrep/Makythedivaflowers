@@ -50,10 +50,10 @@
 .archInner { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 427px 427px 0 0; background: radial-gradient(620px 640px at 50% 46%, var(--niche), var(--shade) 96%); }
 .archInner::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 44px 80px #0008, inset 34px 0 60px -20px #0007, inset -34px 0 60px -20px #0004; }
 .cover { display: block; width: 100%; height: 100%; object-fit: cover; }
-.medal { left: 50%; top: 72px; width: 236px; height: 236px; margin-left: -118px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 38% 28%, #7a1a3f, #3a0a1e 78%); box-shadow: 0 14px 30px -6px #000a, inset 0 0 0 5px var(--gold), inset 0 0 0 9px #3a0a1e, inset 0 0 0 11px #c9a24e88; }
-.medal img { width: 158px; height: auto; }
-.medalCorner { left: auto; right: 56px; top: 56px; width: 200px; height: 200px; margin: 0; }
-.medalCorner img { width: 134px; }
+.medal { left: 50%; top: 56px; width: 264px; height: 264px; margin-left: -132px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #fefefe; box-shadow: 0 0 0 7px var(--gold), 0 0 0 9px #fff6, 0 18px 34px -4px #0009; }
+.medal img { width: 222px; height: auto; margin-top: 6px; }
+.medalCorner { left: auto; right: 52px; top: 52px; width: 220px; height: 220px; margin: 0; }
+.medalCorner img { width: 186px; }
 
 /* ── Marble counter ─────────────────────────────────────── */
 .counterTop { left: 0; right: 0; top: 1300px; height: 92px; background: linear-gradient(#0003, #0000 45%), var(--marble) 0 0/1080px; box-shadow: 0 -1px 0 #fff8; }
@@ -121,6 +121,19 @@
 .extras div { display: flex; align-items: baseline; justify-content: space-between; padding: 17px 0 15px; border-top: 2px solid #1a181633; font: 500 43px/1.05 var(--serif); }
 .extras b { color: #b8345e; font-weight: 500; white-space: nowrap; }
 .extras i { display: block; margin-top: 4px; color: var(--soft); font-size: 31px; }
+
+/* ── Google reviews ─────────────────────────────────────── */
+.widget { position: absolute; left: -3000px; top: 0; width: 1280px; height: 700px; overflow: hidden; }
+.reviewHead { left: 64px; right: 64px; top: 70px; display: flex; align-items: center; gap: 44px; color: #6b1535; }
+.score { color: #b8345e; font: 500 230px/0.9 var(--serif); letter-spacing: -0.04em; }
+.stars { display: block; color: #d9a21b; font-size: 46px; line-height: 1.1; letter-spacing: 4px; }
+.reviews { left: 64px; right: 64px; top: 356px; bottom: 322px; display: flex; flex-direction: column; justify-content: space-evenly; }
+.review { padding: 36px 46px 34px; border-radius: 30px; background: var(--paper) center/1400px; box-shadow: 0 26px 40px -16px #5e123077, inset 0 0 0 2px #c9a24e88; }
+.review blockquote { margin: 12px 0 18px; font: 500 42px/1.24 var(--serif); text-wrap: pretty; }
+.reviewBig blockquote { font-size: 50px; line-height: 1.22; }
+.review figcaption { display: flex; align-items: baseline; justify-content: space-between; color: #b8345e; font: 500 38px/1.1 var(--serif); }
+.review figcaption span { color: var(--soft); font: 500 27px var(--font-sans); }
+.review .stars { font-size: 34px; }
 
 /* ── Framed event photos ────────────────────────────────── */
 .frame { padding: 12px; background: var(--foil) center/700px; box-shadow: 0 34px 50px -14px #000c; }

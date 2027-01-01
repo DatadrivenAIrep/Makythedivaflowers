@@ -1,10 +1,11 @@
 import type { Product } from "@/types/product";
 import { isAvailableNow, sortProducts, startingPriceCents } from "@/data/product-helpers";
 import { REVIEWS_AGGREGATE } from "@/data/reviews";
+import { LONG_REVIEWS, SHORT_REVIEWS, type ScreenReview } from "@/data/vitrina-reviews";
 import { SITE } from "@/data/site";
 import { SUBSCRIPTION_PLANS } from "@/data/subscription-plans";
 import {
-  CUTOUTS, EXTRAS, FILMS, HERO_COUNT, HERO_WALLS, LOOP, SHELVES, SYMPATHY_SLUGS, VALENTINE_LEAD_DAYS,
+  CUTOUTS, EXTRAS, FILMS, HERO_COUNT, HERO_FILM_BY_SLUG, HERO_WALLS, LOOP, SHELVES, SYMPATHY_SLUGS, VALENTINE_LEAD_DAYS,
   VALENTINE_ONLY, VALENTINE_SLUGS, WALLS, WALL_BY_SLUG,
   type FilmConfig, type FilmId, type LoopEntry, type ShelfConfig, type ShelfId, type Wall,
 } from "@/data/vitrina-vertical";
@@ -26,7 +27,7 @@ export type ScenePiece = { id: string; name: L; price: ScenePrice; photo: SceneP
 type Base = { key: string; url: string | null };
 
 export type VerticalSlide =
-  | (Base & { kind: "hero"; label: string; piece: ScenePiece; wall: Wall })
+  | (Base & { kind: "hero"; label: string; piece: ScenePiece; wall: Wall; film: string | null })
   | (Base & { kind: "shelf"; title: L; wall: Wall; sympathy: boolean; pieces: ScenePiece[] })
   | (Base & { kind: "film"; film: Omit<FilmConfig, "demo">; price: string | null })
   | (Base & { kind: "club" })
@@ -35,6 +36,8 @@ export type VerticalSlide =
   | (Base & { kind: "cards"; price: string | null })
   | (Base & { kind: "events"; wall: Wall })
   | (Base & { kind: "maky"; wall: Wall; rating: number; reviews: number })
+  /** `position` counts the review slides, so each one shows a different short review. */
+  | (Base & { kind: "reviews"; position: number; rating: number; total: number; long: ScreenReview; short: ScreenReview })
   | (Base & { kind: "subscriptions"; wall: Wall; plans: { name: string; price: string }[] })
   | (Base & { kind: "delivery"; wall: Wall; cutoff: string; phone: string })
   | (Base & { kind: "sympathy"; wall: Wall; piece: ScenePiece; phone: string });
@@ -119,6 +122,7 @@ export function buildVerticalShowcase(
 
   const heroes = ranked.slice(0, HERO_COUNT);
   let heroIndex = 0;
+  let reviewIndex = 0;
 
   function shelf(id: ShelfId): VerticalSlide | null {
     const cfg: ShelfConfig = SHELVES[id];
@@ -151,6 +155,7 @@ export function buildVerticalShowcase(
         return {
           kind: "hero", key: `hero-${p.id}`, url: piece.url, label: heroLabel(p, opts.sales), piece,
           wall: WALL_BY_SLUG[p.slug] ?? HERO_WALLS[i % HERO_WALLS.length],
+          film: HERO_FILM_BY_SLUG[p.slug] ?? null,
         };
       }
       case "club":
@@ -175,6 +180,14 @@ export function buildVerticalShowcase(
           kind: "maky", key: "maky", url: screenUrl("/story"), wall: WALLS.maky,
           rating: REVIEWS_AGGREGATE.rating, reviews: REVIEWS_AGGREGATE.total,
         };
+      case "reviews": {
+        const i = reviewIndex++;
+        return {
+          kind: "reviews", key: `reviews-${i}`, url: REVIEWS_AGGREGATE.placeUrl, position: i,
+          rating: REVIEWS_AGGREGATE.rating, total: REVIEWS_AGGREGATE.total,
+          long: LONG_REVIEWS[i % LONG_REVIEWS.length], short: SHORT_REVIEWS[i % SHORT_REVIEWS.length],
+        };
+      }
       case "subscriptions":
         return {
           kind: "subscriptions", key: "subscriptions", url: screenUrl("/subscriptions"), wall: WALLS.subscriptions,

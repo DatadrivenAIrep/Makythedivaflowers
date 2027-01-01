@@ -3,7 +3,7 @@
 `/en/vitrina` sirve para las dos pantallas de la tienda y elige sola:
 
 - **Horizontal** → la presentación de la TV, sin cambios.
-- **Vertical** → el recorrido de 33 pantallas del monitor del mostrador.
+- **Vertical** → el recorrido de 40 pantallas del monitor del mostrador.
 
 ## Qué se actualiza solo
 
@@ -12,7 +12,8 @@ La página se recarga cada 30 minutos y lee del sitio:
 - los precios y las fotos de Admin → Productos;
 - los 10 arreglos más vendidos, con el mismo orden que "Recomendados" en la tienda;
 - el interruptor **"En la TV"**: un producto oculto tampoco sale aquí, y en las repisas entra el siguiente candidato;
-- la cuenta regresiva. Las pantallas de San Valentín aparecen a mediados de diciembre y se van el 15 de febrero.
+- la cuenta regresiva. Las pantallas de San Valentín aparecen a mediados de diciembre y se van el 15 de febrero;
+- las reseñas de Google: la calificación, el total y las reseñas cortas recientes salen del widget de Elfsight, que se consulta dos veces al día.
 
 El bloque de Sympathy va siempre al final. Sus piezas salen aunque en la TV estén ocultas por defecto; para quitar una, apágala a mano.
 
@@ -22,6 +23,12 @@ El bloque de Sympathy va siempre al final. Sus piezas salen aunque en la TV est�
 - `SHELVES`: las repisas por tema y sus candidatos.
 - `EXTRAS`: sin `productId` el precio dice "Ask us".
 - `FILMS`: las tarjetas grabadas. El hilo rojo lleva a `/digital-cards` mientras su demo no esté publicada; al publicarla, pon su dirección en `demo`.
+
+## Reseñas
+
+`data/vitrina-reviews.ts` guarda las reseñas, copiadas tal cual de Google. Se usan las largas siempre, y las cortas cuando el widget no carga. El total de respaldo está en `REVIEWS_AGGREGATE` (`data/reviews.ts`) y es el que usa el resto del sitio: ese se actualiza a mano.
+
+Designer's Choice no tiene foto propia (su portada es el logo), así que su nicho muestra el video de Maky en la nevera (`HERO_FILM_BY_SLUG`).
 
 ## Fotos recortadas
 

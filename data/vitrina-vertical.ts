@@ -23,6 +23,15 @@ const wall = (light: string, shade: string, niche: string): Wall => ({ light, sh
  */
 export const CUTOUTS = cutouts as unknown as Record<string, [src: string, width: number, height: number]>;
 
+/**
+ * Pieces without a photo of their own, whose catalog cover is the logo: the
+ * niche plays Maky choosing flowers in the cooler instead.
+ */
+export const HERO_FILM_BY_SLUG: Record<string, string> = {
+  "designers-choice": "studio",
+  "designers-choice-maky": "studio",
+};
+
 /** How many best sellers get a slide of their own. */
 export const HERO_COUNT = 10;
 
@@ -106,18 +115,46 @@ export const SHELVES = {
     wall: wall("#a32a50", "#3a0819", "#e58aa5"),
     slugs: ["wrapped-red-roses", "scarlet-romance", "pink-teddy-hug", "teddy-love-basket", "100-roses"],
   },
-  tributes: {
-    title: { en: "Standing tributes", es: "Homenajes para el servicio" },
+  crosses: {
+    title: { en: "Crosses and wreaths", es: "Cruces y coronas" },
     path: "/sympathy",
     wall: wall("#a9aea6", "#565f5b", "#dfe3dc"),
-    slugs: ["cloud-cross", "chapel-white", "garden-halo-wreath", "crimson-heart"],
+    slugs: ["cloud-cross", "faithful-cross-wreath", "crimson-grace-cross", "garden-halo-wreath", "tranquil-skies-wreath"],
+    sympathy: true,
+  },
+  hearts: {
+    title: { en: "Hearts", es: "Corazones" },
+    path: "/sympathy",
+    wall: wall("#b0a3a6", "#5f5055", "#e6dcde"),
+    slugs: ["crimson-heart", "heart-of-devotion", "tender-heart", "heart-in-full-color", "beloved-heart", "love-and-remembrance-heart"],
+    sympathy: true,
+  },
+  sprays: {
+    title: { en: "Standing sprays", es: "Arreglos de pie" },
+    path: "/sympathy",
+    wall: wall("#a3adb5", "#4d5963", "#dae1e6"),
+    slugs: ["chapel-white", "pastel-grace-spray", "golden-grace", "blush-embrace-spray"],
+    sympathy: true,
+  },
+  color: {
+    title: { en: "A life in full color", es: "Una vida llena de color" },
+    path: "/sympathy",
+    wall: wall("#b5ab99", "#63594a", "#e9e1d3"),
+    slugs: ["sunflower-tribute", "peach-tribute-spray", "blue-remembrance", "orchid-sunburst-spray"],
+    sympathy: true,
+  },
+  grand: {
+    title: { en: "To remember always", es: "Para recordar siempre" },
+    path: "/sympathy",
+    wall: wall("#a8a3b3", "#555063", "#dfdbe7"),
+    slugs: ["orchid-pedestal", "twilight-orchid", "garden-heart-wreath", "beloved-heart", "love-and-remembrance-heart"],
     sympathy: true,
   },
   home: {
     title: { en: "For the family’s home", es: "Para la casa de la familia" },
     path: "/sympathy",
     wall: wall("#b4b0a4", "#625f55", "#e8e5db"),
-    slugs: ["celestial-peace", "serene-lavender", "monstera-mood", "green-obelisk"],
+    slugs: ["celestial-peace", "serene-lavender", "paradise-sympathy-basket", "monstera-mood", "green-obelisk"],
     sympathy: true,
   },
 } satisfies Record<string, ShelfConfig>;
@@ -220,6 +257,7 @@ export type LoopEntry =
   | "cards"
   | "events"
   | "maky"
+  | "reviews"
   | "subscriptions"
   | "delivery"
   | "sympathy"
@@ -230,10 +268,10 @@ export type LoopEntry =
 export const LOOP: LoopEntry[] = [
   "hero", "club", "hero", "film:thread", "shelf:under100",
   "hero", "valentine", "shelf:valentine", "hero", "extras", "film:birthday",
-  "hero", "shelf:orchids", "hero", "film:sky", "hero", "club", "shelf:romantic",
+  "hero", "reviews", "shelf:orchids", "hero", "film:sky", "hero", "club", "shelf:romantic",
   "hero", "cards", "events", "hero", "shelf:tropical", "film:quince",
-  "maky", "hero", "shelf:purple", "film:rose", "subscriptions", "delivery",
-  "sympathy", "shelf:tributes", "shelf:home",
+  "maky", "reviews", "hero", "shelf:purple", "film:rose", "subscriptions", "delivery", "reviews",
+  "sympathy", "shelf:crosses", "shelf:hearts", "shelf:sprays", "shelf:color", "shelf:grand", "shelf:home",
 ];
 
 /** Only from mid-December through February 14. */
