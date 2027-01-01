@@ -2,6 +2,7 @@ import "server-only";
 import path from "node:path";
 import { getDb } from "@/lib/db";
 import { runMigrations } from "@/lib/db-migrate";
+import { insertOrderChange } from "@/lib/order-history";
 import { orderToRow, rowToOrder, statusOncePaid, type OrderRow } from "@/lib/order-row";
 import { withTransaction } from "@/lib/db-tx";
 import { updateJsonList } from "@/lib/json-file";
@@ -259,39 +260,93 @@ export async function updateOrderCheckoutSessionId(
   ensureSchema();
   const db = getDb();
   const now = new Date().toISOString();
+  // Once paid, it names the link that paid it: one still being made does not replace it.
   db.prepare(
-    `UPDATE orders SET stripe_checkout_session_id = ?, updated_at = ? WHERE id = ?`,
+    `UPDATE orders SET stripe_checkout_session_id = ?, updated_at = ? WHERE id = ? AND payment_status != 'paid'`,
   ).run(sessionId, now, orderId);
 }
 
-export async function getOrderByCheckoutSessionId(sessionId: string): Promise<Order | null> {
-  ensureSchema();
-  const row = getDb()
-    .prepare("SELECT * FROM orders WHERE stripe_checkout_session_id = ? LIMIT 1")
-    .get(sessionId) as OrderRow | undefined;
-  return row ? rowToOrder(row) : null;
+export type OnlinePaymentResult = {
+  order: Order;
+  /**
+   * - `paid`: it paid the order, which goes on to be made.
+   * - `unexpected`: the order was cancelled, or already paid some other way. The shop has to look at it.
+   * - `on_account`: nothing is written here; the money belongs in the account's ledger.
+   * - `repeated`: Stripe telling again of a charge already dealt with.
+   *
+   * The first two come once per charge, whatever Stripe repeats.
+   */
+  outcome: "paid" | "unexpected" | "on_account" | "repeated";
+  receivedCents: number;
+  dueCents: number;
+};
+
+/** Leaves in an order's history a charge that did not pay it. False when it was there already. */
+function noteCharge(orderId: string, what: string, chargeId: string, cents: number): boolean {
+  const mark = ` · ${chargeId}`;
+  const noted = getDb()
+    .prepare("SELECT 1 FROM order_changes WHERE order_id = ? AND actor = 'stripe' AND substr(summary, -length(?)) = ? LIMIT 1")
+    .get(orderId, mark, mark);
+  if (noted) return false;
+  insertOrderChange({ orderId, actor: "stripe", kind: "payment", summary: `${what} · $${(cents / 100).toFixed(2)}${mark}` });
+  return true;
 }
 
-export async function updateOrderPaidByCheckoutSession(sessionId: string): Promise<void> {
+function noteUnexpectedCharge(order: Order, chargeId: string, cents: number): boolean {
+  const what = order.status === "canceled" ? "Cobro en línea con la orden cancelada" : "Otro cobro en línea con la orden ya pagada";
+  return noteCharge(order.id, what, chargeId, cents);
+}
+
+/** The same for a charge whose order is not here: the history is the only place left to keep it. */
+export function noteChargeWithoutOrder(orderId: string, chargeId: string, cents: number): boolean {
+  ensureSchema();
+  return noteCharge(orderId, "Cobro en línea sin orden", chargeId, cents);
+}
+
+/**
+ * Records the money of a payment link, by its Checkout Session. An order can have
+ * been sent several and only keeps the last one, so any other finds it by the id
+ * the link carries. Null when there is no such order.
+ */
+export async function updateOrderPaidByCheckoutSession(
+  sessionId: string,
+  receivedCents?: number,
+  orderId?: string,
+): Promise<OnlinePaymentResult | null> {
   ensureSchema();
   const db = getDb();
   const now = new Date().toISOString();
-  withTransaction(() => {
-    const cur = db
-      .prepare(
-        "SELECT id, total_cents, amount_paid_cents FROM orders WHERE stripe_checkout_session_id = ? AND payment_status != 'paid'",
-      )
-      .get(sessionId) as { id: string; total_cents: number; amount_paid_cents: number | null } | undefined;
-    if (!cur) return; // already paid (Stripe retry) or unknown session: nothing moved
+  const find = (where: string, value: string): Order | null => {
+    const row = db.prepare(`SELECT * FROM orders WHERE ${where} LIMIT 1`).get(value) as OrderRow | undefined;
+    return row ? rowToOrder(row) : null;
+  };
+  return withTransaction((): OnlinePaymentResult | null => {
+    const cur = find("stripe_checkout_session_id = ?", sessionId) ?? (orderId ? find("id = ?", orderId) : null);
+    if (!cur) return null;
+    // A payment link asks for everything still unpaid.
+    const dueCents = cur.totals.totalCents - (cur.amountPaidCents ?? 0);
+    const received = receivedCents ?? dueCents;
+    const result = (outcome: OnlinePaymentResult["outcome"], order = cur) => ({ order, outcome, receivedCents: received, dueCents });
+
+    const paidByThisLink = cur.stripeCheckoutSessionId === sessionId && !!db
+      .prepare("SELECT 1 FROM payments WHERE order_id = ? AND source = 'stripe_checkout' AND kind = 'payment' LIMIT 1")
+      .get(cur.id);
+    if (paidByThisLink) return result("repeated");
+    if (cur.houseAccountId) return result("on_account");
+    if (cur.paymentStatus !== "pending") return result(noteUnexpectedCharge(cur, sessionId, received) ? "unexpected" : "repeated");
+
+    db.prepare("UPDATE orders SET stripe_checkout_session_id = ? WHERE id = ?").run(sessionId, cur.id);
     db.prepare(
       `UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, ?), amount_paid_cents = total_cents,
          fulfillment_status = CASE fulfillment_status WHEN 'failed' THEN 'pending' ELSE fulfillment_status END,
          updated_at = ? WHERE stripe_checkout_session_id = ? AND payment_status != 'paid'`,
     ).run(now, now, sessionId);
-    // A payment link charges total − amount paid and never redeems a gift card,
-    // so the whole delta is card money collected by Stripe.
-    const delta = cur.total_cents - (cur.amount_paid_cents ?? 0);
-    logStripeCollection(cur.id, delta, 0, undefined, "stripe_checkout");
+    // What came in, which is not what was due when the order changed after the link.
+    db.prepare("UPDATE orders SET amount_paid_cents = ? WHERE id = ?").run((cur.amountPaidCents ?? 0) + received, cur.id);
+    // A payment link never redeems a gift card: all of it is card money collected by Stripe.
+    logStripeCollection(cur.id, received, 0, undefined, "stripe_checkout");
+    if (cur.status === "canceled") noteUnexpectedCharge(cur, sessionId, received);
+    return result(cur.status === "canceled" ? "unexpected" : "paid", find("id = ?", cur.id)!);
   });
 }
 

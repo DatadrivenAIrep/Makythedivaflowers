@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe-server";
-import { getOrder, getOrderByPaymentIntent, updateOrderStatusByPaymentIntent, getOrderByCheckoutSessionId, updateOrderPaidByCheckoutSession } from "@/lib/order-storage";
+import { getOrder, getOrderByPaymentIntent, noteChargeWithoutOrder, updateOrderStatusByPaymentIntent, updateOrderPaidByCheckoutSession } from "@/lib/order-storage";
 import { dispatchPaymentConfirmed } from "@/lib/order-dispatch";
 import { notifyOrderPaid } from "@/lib/order-notifications";
 import { onWebOrderPaid } from "@/lib/on-web-order-paid";
@@ -15,6 +15,8 @@ import { sendPurchaseToGA4 } from "@/lib/analytics-server";
 import { resolveCartLines } from "@/lib/cart-helpers";
 import { resolvedLineToAnalyticsItem, centsToDollars } from "@/lib/analytics-types";
 import { getPricedProducts } from "@/lib/product-prices";
+import { formatMoneyCents } from "@/lib/format";
+import { notifyOwner } from "@/lib/notify-owner";
 import { settleRequest } from "@/lib/partner-request-paid";
 import { recordStripeStatementPayment, recordPayment } from "@/lib/house-account-ledger";
 import type { Order } from "@/types/order";
@@ -48,6 +50,9 @@ async function queueLoyaltyStamp(orderId: string): Promise<void> {
     console.error("[loyalty] webhook enqueue failed", { name, code, status });
   }
 }
+
+const orderRef = (order: Order) => (order.orderNumber != null ? `#${order.orderNumber}` : order.id);
+const usd = (cents: number) => formatMoneyCents(cents, "en");
 
 export async function POST(req: Request) {
   const signature = req.headers.get("stripe-signature");
@@ -169,35 +174,56 @@ export async function POST(req: Request) {
           await settleRequest(session.metadata.requestId ?? "", session);
           break;
         }
-        const orderId = (session.metadata?.orderId ?? session.client_reference_id) ?? null;
-        if (!orderId) {
+        // Only the metadata says which order it is: on a Payment Link, whoever opens
+        // it can write client_reference_id in the address.
+        const orderId = session.metadata?.orderId;
+        if (!(orderId ?? session.client_reference_id)) {
           console.log(JSON.stringify({ event: "checkout_session_completed_no_orderid", sessionId: session.id }));
           break;
         }
-        const csOrder = await getOrderByCheckoutSessionId(session.id);
-        if (!csOrder) break;
+        const payment = await updateOrderPaidByCheckoutSession(session.id, session.amount_total ?? undefined, orderId);
+        if (!payment) {
+          if (!orderId) break;
+          // Answered 200 all the same: repeating it would not make the order appear.
+          const cents = session.amount_total ?? 0;
+          console.error(JSON.stringify({ event: "checkout_session_order_not_found", sessionId: session.id, orderId }));
+          if (noteChargeWithoutOrder(orderId, session.id, cents)) {
+            const inStripe = typeof session.payment_intent === "string" ? session.payment_intent : session.id;
+            await notifyOwner(`Entró un pago en línea de ${usd(cents)} y no hay ninguna orden para él. Búscalo en Stripe: ${inStripe} — Diva Flowers`);
+          }
+          break;
+        }
+        const { order: csOrder, outcome, receivedCents, dueCents } = payment;
+        const canceled = csOrder.status === "canceled";
+        let unexpected = outcome === "unexpected";
         // An account order paid through a stale order checkout link: the money
         // goes to the account ledger (allocated oldest-first like any payment),
-        // never straight onto the order. Idempotent by session id. Checked before
-        // the paid short-circuit: the order may already be covered by the account.
-        if (csOrder.houseAccountId) {
-          recordPayment({
-            accountId: csOrder.houseAccountId,
+        // never straight onto the order. Idempotent by session id. The order may
+        // already be covered by the account: then it stays there as credit.
+        if (outcome === "on_account") {
+          const { entry } = recordPayment({
+            accountId: csOrder.houseAccountId!,
             amountCents: session.amount_total ?? 0,
             method: "stripe",
             note: `Stripe · pedido ${csOrder.orderNumber ?? csOrder.id}`,
             actor: "stripe",
             stripeSessionId: session.id,
           });
-          break;
-        }
-        if (csOrder.paymentStatus === "paid") {
+          unexpected = entry !== null && (canceled || csOrder.paymentStatus === "paid");
+        } else if (!canceled) {
           await queueLoyaltyStamp(csOrder.id);
-          break; // idempotent
         }
 
-        await updateOrderPaidByCheckoutSession(session.id);
-        await queueLoyaltyStamp(csOrder.id);
+        if (unexpected) {
+          await notifyOwner(
+            canceled
+              ? `Orden ${orderRef(csOrder)}: estaba cancelada y después entró un pago en línea de ${usd(receivedCents)}. Sigue cancelada; revisa en Stripe si hay que devolverlo. — Diva Flowers`
+              : `Orden ${orderRef(csOrder)}: ya estaba pagada y entró otro cobro en línea de ${usd(receivedCents)}. Revísalo en Stripe por si hay que devolverlo. — Diva Flowers`,
+          );
+        } else if (outcome === "paid" && receivedCents !== dueCents) {
+          await notifyOwner(`Orden ${orderRef(csOrder)}: se cobraron ${usd(receivedCents)} en línea y faltaban ${usd(dueCents)}. Quedó como pagada; revísala en el panel. — Diva Flowers`);
+        }
+        if (outcome !== "paid") break; // nothing else goes out: not for a repeated event, nor for a second payment
         // Payment-link orders (intake, and web resend) redeem the promo here —
         // the payment_intent.succeeded branch above never fires for them.
         if (csOrder.promoId && csOrder.totals.discountCents > 0) {
@@ -215,7 +241,7 @@ export async function POST(req: Request) {
           await onWebOrderPaid(csOrder.id);
         } else {
           // Intake orders already have a CRM customer + chosen channel.
-          await dispatchPaymentConfirmed({ ...csOrder, paymentStatus: "paid", paidAt: csOrder.paidAt ?? new Date().toISOString() });
+          await dispatchPaymentConfirmed(csOrder);
         }
         break;
       }
