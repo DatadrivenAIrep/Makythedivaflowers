@@ -63,18 +63,34 @@ function Photo({ photo, sizes, className, style }: { photo: ScenePhoto; sizes: s
   );
 }
 
-function LoopingFilm({ name }: { name: string }) {
-  return <video src={`/vitrina/film/${name}.mp4`} muted playsInline loop autoPlay preload="auto" className={s.cover} />;
+/** As long as the slide's fade in the stylesheet. */
+const FADE_MS = 1200;
+
+/** Plays only while its slide is on screen or fading out: a hidden video slows the one that shows. */
+function LoopingFilm({ name, role }: { name: string; role: Role }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (role === "current") {
+      v.currentTime = 0;
+      v.play()?.catch(() => {});
+      return;
+    }
+    const id = setTimeout(() => v.pause(), FADE_MS);
+    return () => clearTimeout(id);
+  }, [name, role]);
+  return <video ref={ref} src={`/vitrina/film/${name}-30.mp4`} muted playsInline loop preload="auto" className={s.cover} />;
 }
 
 /** Wall, arched niche and marble counter with a piece on it. A photo without a cutout fills the niche instead. */
-function Niche({ piece, film = null }: { piece: ScenePiece; film?: string | null }) {
+function Niche({ piece, film = null, role = "current" }: { piece: ScenePiece; film?: string | null; role?: Role }) {
   if (film) {
     return (
       <>
-        <div className={s.wall} />
-        <div className={s.arch}><div className={s.archInner}><LoopingFilm name={film} /></div></div>
-        <div className={s.leaves} style={{ opacity: 0.45 }} />
+        {/* No grain, leaves or petals here: blending them on every frame makes the video stutter. */}
+        <div className={cx(s.wall, s.wallPlain)} />
+        <div className={s.arch}><div className={s.archInner}><LoopingFilm name={film} role={role} /></div></div>
         <div className={s.counterTop} />
       </>
     );
@@ -93,12 +109,12 @@ function Niche({ piece, film = null }: { piece: ScenePiece; film?: string | null
 }
 
 /** Wall with a tall arched window and the counter below it. */
-function Window({ top, children }: { top: number; children: ReactNode }) {
+function Window({ top, film = false, children }: { top: number; film?: boolean; children: ReactNode }) {
   return (
     <>
-      <div className={s.wall} />
+      <div className={cx(s.wall, film && s.wallPlain)} />
       <div className={cx(s.arch, s.archTall)}><div className={s.archInner}>{children}</div></div>
-      <div className={s.leaves} style={{ opacity: 0.45 }} />
+      {!film && <div className={s.leaves} style={{ opacity: 0.45 }} />}
       <div className={s.counterTop} style={{ top }} />
     </>
   );
@@ -108,13 +124,13 @@ function From({ price }: { price: ScenePrice }) {
   return <>{price.from && <small>From</small>}{price.text}</>;
 }
 
-function Hero({ slide }: { slide: Of<"hero"> }) {
+function Hero({ slide, role }: { slide: Of<"hero">; role: Role }) {
   const { piece } = slide;
   return (
     <>
-      <Niche piece={piece} film={slide.film} />
+      <Niche piece={piece} film={slide.film} role={role} />
       <Medal />
-      <Petals count={6} seed={piece.name.en.length} />
+      {!slide.film && <Petals count={6} seed={piece.name.en.length} />}
       <div className={s.counter}>
         <div className={s.split}>
           <div className={s.rise}>
@@ -446,10 +462,10 @@ function Subscriptions({ slide }: { slide: Of<"subscriptions"> }) {
   );
 }
 
-function Delivery({ slide }: { slide: Of<"delivery"> }) {
+function Delivery({ slide, role }: { slide: Of<"delivery">; role: Role }) {
   return (
     <>
-      <Window top={1190}><LoopingFilm name="studio" /></Window>
+      <Window top={1190} film><LoopingFilm name="studio" role={role} /></Window>
       <div className={s.counter} style={{ top: 1282 }}>
         <div className={s.split}>
           <div className={s.rise}>
@@ -488,7 +504,7 @@ type ViewProps = { slide: VerticalTvSlide; role: Role; widget: GoogleWidget | nu
 
 function Body({ slide, role, widget, onFilmEnd }: ViewProps) {
   switch (slide.kind) {
-    case "hero": return <Hero slide={slide} />;
+    case "hero": return <Hero slide={slide} role={role} />;
     case "shelf": return <Shelf slide={slide} />;
     case "film": return <Film slide={slide} role={role} onEnd={onFilmEnd} />;
     case "club": return <Club slide={slide} />;
@@ -499,7 +515,7 @@ function Body({ slide, role, widget, onFilmEnd }: ViewProps) {
     case "maky": return <Maky slide={slide} widget={widget} />;
     case "reviews": return <Reviews slide={slide} widget={widget} />;
     case "subscriptions": return <Subscriptions slide={slide} />;
-    case "delivery": return <Delivery slide={slide} />;
+    case "delivery": return <Delivery slide={slide} role={role} />;
     case "sympathy": return <Sympathy slide={slide} />;
   }
 }

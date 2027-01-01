@@ -10,7 +10,8 @@ const PLATFORM_SRC = "https://elfsightcdn.com/platform.js";
 const CACHE_KEY = "vitrina-google-reviews";
 /** The screen reloads 48 times a day and Elfsight bills by views: ask it twice a day. */
 const CACHE_MS = 12 * 60 * 60 * 1000;
-const GIVE_UP_MS = 60_000;
+const LOOK_EVERY_MS = 1000;
+const GIVE_UP_MS = 30_000;
 
 /**
  * Reads the rendered widget by its accessible labels ("Rating: 4.8 out of 5",
@@ -46,6 +47,12 @@ export function parseWidget(root: ParentNode): GoogleWidget | null {
   return { rating, total: Number(total.replace(/,/g, "")), recent };
 }
 
+/** Elfsight draws inside a shadow root, which selectors on the page do not reach. */
+function widgetRoot(node: ParentNode): ParentNode {
+  const host = [...node.querySelectorAll("*")].find((el) => el.shadowRoot);
+  return host?.shadowRoot ?? node;
+}
+
 function readCache(): GoogleWidget | null {
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null") as { at: number; data: GoogleWidget } | null;
@@ -66,16 +73,19 @@ export function useGoogleWidget(): { widget: GoogleWidget | null; holder: RefObj
   useEffect(() => {
     const node = holder.current;
     if (!node) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const stop = () => { observer.disconnect(); clearTimeout(timer); };
-    const observer = new MutationObserver(() => {
-      const data = parseWidget(node);
-      if (!data || data.recent.length === 0) return;
-      stop();
+    const startedAt = Date.now();
+    let timer: ReturnType<typeof setInterval>;
+    const look = () => {
+      const data = parseWidget(widgetRoot(node));
+      if (!data || data.recent.length === 0) {
+        if (Date.now() - startedAt > GIVE_UP_MS) { clearInterval(timer); node.replaceChildren(); }
+        return;
+      }
+      clearInterval(timer);
       setWidget(data);
       try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch { /* private mode: ask again next time */ }
       node.replaceChildren();
-    });
+    };
 
     const cached = readCache();
     if (cached) {
@@ -86,15 +96,14 @@ export function useGoogleWidget(): { widget: GoogleWidget | null; holder: RefObj
     const mount = document.createElement("div");
     mount.className = `elfsight-app-${ELFSIGHT_APPS.siteReviews}`;
     node.replaceChildren(mount);
-    observer.observe(node, { childList: true, subtree: true });
-    timer = setTimeout(() => { stop(); node.replaceChildren(); }, GIVE_UP_MS);
+    timer = setInterval(look, LOOK_EVERY_MS);
     if (!document.querySelector(`script[src="${PLATFORM_SRC}"]`)) {
       const script = document.createElement("script");
       script.src = PLATFORM_SRC;
       script.async = true;
       document.body.appendChild(script);
     }
-    return stop;
+    return () => clearInterval(timer);
   }, []);
 
   return { widget, holder };
